@@ -1,0 +1,886 @@
+# AIGC Media Hub v3 — 模块布局全景图
+
+> **版本**: v3.0.0-alpha.21  
+> **日期**: 2026-07-06  
+> **核心理念**: 平台是壳（资产/AI路由/任务队列/标签体系），插件是肉（剧本创作台/视频编辑/无限画布/...），零侵入扩展
+
+---
+
+## 0. 设计哲学：借鉴 Lobechat / Hermes 的插件模式
+
+```
+                         ┌───────────────────────────────┐
+ Lobechat 怎么做:          │  Hermes 怎么做:                │
+  核心 = 聊天引擎 + 模型路由  │  核心 = 工作空间 + 文件管理     │
+  插件 = 搜索/画图/翻译/...  │  插件 = AI能力按需接入         │
+  每个插件 = 独立的能力单元   │  平台不关心插件内部怎么实现     │
+                         └───────────────────────────────┘
+
+ v3.0 怎么做:
+  核心 = 资产管理 + OpenAI兼容端点 + 任务队列 + 标签分类体系
+  插件 = 剧本创作台 / 视频编辑 / 无限画布 / 虚拟人管理 / ...
+  每个插件 = 独立的 AIGC 应用，通过 SDK 使用平台能力
+  平台对插件: "我给你资产、任务、标签，你用它们做什么，我不关心"
+```
+
+**核心铁律**: 一行插件代码都不应侵入 `src-tauri/src/` 的核心模块。主框架不 import 任何插件代码。
+
+---
+
+## 1. 总体架构全景图
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│                    AIGC Media Hub v3 (Tauri桌面壳)                  │
+│                                                                       │
+│  ┌─────────────────────────────────────────────────────────────┐     │
+│  │                     插件层 (Plugins)                         │     │
+│  │                                                              │     │
+│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐       │     │
+│  │  │剧本创作台 │ │视频编辑器 │ │无限画布   │ │虚拟人管理 │  ...  │     │
+│  │  │DramaBench │ │VideoEdit │ │Canvas    │ │Avatar    │       │     │
+│  │  └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘       │     │
+│  │       │            │            │            │              │     │
+│  │       └────────────┼────────────┼────────────┘              │     │
+│  │                    │            │                            │     │
+│  │           ┌────────┴────────────┴────────┐                  │     │
+│  │           │     平台共享模块 (Shared)      │  ← 插件唯一入口   │     │
+│  │           │   src/shared/api-client.ts    │  API调用封装      │     │
+│  │           │   src/shared/hooks/           │  React Hooks     │     │
+│  │           │   src/shared/components/      │  可复用UI组件     │     │
+│  │           │   src/shared/types/           │  类型定义        │     │
+│  │           └────────┬─────────────────────┘                  │     │
+│  └────────────────────┼────────────────────────────────────────┘     │
+│                       │ HTTP REST + SSE + 事件回调                    │
+│  ┌────────────────────┼────────────────────────────────────────┐     │
+│  │              平台核心 (Platform Core)                         │     │
+│  │                                                              │     │
+│  │  ┌──────────────────────────────────────────────────┐      │     │
+│  │  │  Plugin Registry  ← 管理所有插件的生命周期          │      │     │
+│  │  │  - 注册(register) / 启用(enable) / 禁用(disable)   │      │     │
+│  │  │  - 插件元信息(manifest) 持久化                     │      │     │
+│  │  │  - 插件 Tag 维度注册  /  插件 UI 贡献点收集        │      │     │
+│  │  └──────────────────────────────────────────────────┘      │     │
+│  │                                                              │     │
+│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐      │     │
+│  │  │ 资产管理  │ │ AI服务    │ │ 任务队列  │ │ 标签系统  │      │     │
+│  │  │ Service  │ │ Service  │ │ Service  │ │ Service  │      │     │
+│  │  └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘      │     │
+│  │       │             │             │             │           │     │
+│  │  ┌────┴─────┐  ┌───┴──────┐  ┌───┴──────┐                 │     │
+│  │  │ 扫描引擎  │  │ Provider │  │ 队列引擎  │                 │     │
+│  │  │ +元数据   │  │ Registry │  │ +SSE广播  │                 │     │
+│  │  │ +缩略图   │  │ +Adapter │  │ +池调度   │                 │     │
+│  │  └──────────┘  └──────────┘  └──────────┘                 │     │
+│  └────────────────────────────────────────────────────────────┘     │
+│                              │                                       │
+│  ┌────────────────────────────────────────────────────────────┐     │
+│  │  基础抽象层: Storage trait / Crypto / EventBus (broadcast) │     │
+│  └────────────────────────────────────────────────────────────┘     │
+│                              │                                       │
+│  ┌────────────────────────────────────────────────────────────┐     │
+│  │  持久化层: SQLite + SQLx                                    │     │
+│  │                                                              │     │
+│  │  核心表:                                                     │     │
+│  │  assets │ aigc_meta │ tags │ asset_tags │ tag_categories    │     │
+│  │  ai_service_configs │ ai_service_keys                      │     │
+│  │  aigc_tasks │ pool_configs │ storage_mounts                 │     │
+│  │  plugin_registry │ system_settings                          │     │
+│  │  [09 新增] models │ capabilities │ quality_scores            │     │
+│  │  recommendations │ dependencies │ model_tags                │     │
+│  │  scan_history │ schema_version                              │     │
+│  └────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+### 1.1 后端模块实现状态
+
+> **当前阶段**: 阶段 1 (资产管理) — ✅ 全部完成。02-asset-management + 03-default-asset-mount 双 change 均已 Review APPROVED 并实现完成。  
+> **02-asset-management**: ✅ 全流水线完成（contract → plan → code → review → doc-sync）。241 tests pass，0 failures，TypeScript 0 errors。Review 4.71/5.0 A级。  
+> **03-default-asset-mount**: ✅ 全流水线完成（proposal → spec → design → code → review）。is_default 字段 + 启动自动创建 + DELETE 403 保护。52 后端 tests + 45 前端 tests。Review 4.43/5.0 B级。  
+> **基础层**: 01-scaffold-foundation — ✅ 已完成。Review 评分 4.580/5 CONDITIONAL PASS。Rust 后端 29 文件 + 前端 18 文件已产出，tsc 0 errors + vitest 34/34 通过。  
+> **框架层 (UI/UX)**: 10-app-shell — ✅ Implement 完成（215/216 测试通过，TSC 0 errors）。23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件。参见 §3.0a。
+
+#### 01-scaffold-foundation 模块
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **config** | `src-tauri/src/config.rs` | figment 四层配置合并（default → config.toml → env → cli），AppConfig 结构体 | 🟢 已实现 |
+| **db/pool** | `src-tauri/src/db/pool.rs` | SQLx SQLite 连接池，WAL 模式 + FK 启用 | 🟢 已实现 |
+| **db/migrations** | `src-tauri/src/db/migrations/` | 12 张核心表 DDL（与 schema.sql 1:1），sqlx::migrate! 幂等执行 | 🟢 已实现 |
+| **models** | `src-tauri/src/models/` | ApiResponse\<T\>、HealthCheckResponse 等通用 DTO + 资产/扫描/挂载模型 | 🟢 已实现 |
+| **services/plugin_registry** | `src-tauri/src/services/plugin_registry.rs` | 插件扫描/启用/禁用/重扫，内存缓存 + broadcast 事件广播 | 🟢 已实现 |
+| **api/health** | `src-tauri/src/api/health.rs` | `GET /api/v1/health` — DB 连接检查 + 版本信息 | 🟢 已实现 |
+| **api/plugins** | `src-tauri/src/api/plugins.rs` | `GET/POST /api/v1/plugins/*` — 6 REST 端点（列表/详情/toggle/维度/重扫） | 🟢 已实现 |
+| **api/events** | `src-tauri/src/api/events.rs` | `GET /api/v1/events/plugin` — SSE 事件流（plugin:enabled/plugin:disabled + 30s heartbeat） | 🟢 已实现 |
+| **utils/error** | `src-tauri/src/utils/error.rs` | AppError 四级分类（Critical/Error/Warning/Info）+ IntoResponse | 🟢 已实现 |
+| **utils/tracing_init** | `src-tauri/src/utils/tracing_init.rs` | tracing-subscriber + tracing-appender 日志系统 | 🟢 已实现 |
+
+#### 02-asset-management 新增模块
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **models/asset** | `src-tauri/src/models/asset.rs` | AssetRow/AssetSummary/AssetDetail + AssetFileType 枚举（含 from_ext 扩展名推断） | 🟢 已实现 |
+| **models/aigc_meta** | `src-tauri/src/models/aigc_meta.rs` | AigcMetaSummary（sqlx::FromRow，不含 id/asset_id） | 🟢 已实现 |
+| **models/storage_mount** | `src-tauri/src/models/storage_mount.rs` | StorageMountRow/StorageMountDetail + CreateMountRequest/UpdateMountRequest | 🟢 已实现 |
+| **models/scanner** | `src-tauri/src/models/scanner.rs` | ScanEvent 枚举（5 变体：Started/Progress/Completed/Error/Stopped）+ ScannerProgress | 🟢 已实现 |
+| **services/storage** | `src-tauri/src/services/storage/` | Storage trait（6 方法：list/get/put/delete/exists/stat）+ LocalStorage 实现 | 🟢 已实现 |
+| **services/scanner** | `src-tauri/src/services/scanner/` | ScannerService（walkdir 遍历 + 三级跳过 mtime/size/SHA256 + 批量事务 + 并发控制 + 取消支持） | 🟢 已实现 |
+| **services/scanner/metadata** | `src-tauri/src/services/scanner/metadata/` | 5 个提取器：png/video/audio/text/model3d（MetadataExtractor trait + ExtractedMeta） | 🟢 已实现 |
+| **services/scanner/thumbnail** | `src-tauri/src/services/scanner/thumbnail.rs` | 缩略图生成（image-rs + ffmpeg → WebP 400px） | 🟢 已实现 |
+| **api/assets** | `src-tauri/src/api/assets.rs` | 6 REST 端点：list/get/delete/toggle_favorite/batch_delete + SSE scan_stream | 🟢 已实现 |
+| **api/storage_mounts** | `src-tauri/src/api/storage_mounts.rs` | 5 CRUD 端点 + scan + verify（含路径规范化+重复检测） | 🟢 已实现 |
+
+#### 09-model-management 新增模块（📐 Plan 完成，待 Implement）
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **models/model_management** | `src-tauri/src/models/model_management/` | 8 个域模型 struct（Model/Capability/QualityScore/Recommendation/Dependency/ModelTag/ScanHistory/SchemaVersion）+ enums | 📐 Plan 完成 |
+| **services/model_management** | `src-tauri/src/services/model_management/` | 10 个 service（ModelService 门面 + Scanner/Hash/Metadata/Recommend/Dependency/Archive/Download/Orphan/DiskUsage） | 📐 Plan 完成 |
+| **api/models** | `src-tauri/src/api/models/` | 13 handler 文件（~18 REST 端点 + SSE 扫描/归档进度） | 📐 Plan 完成 |
+| **db/migrations** | `src-tauri/src/db/migrations/20260706_09_model_management.sql` | 8 张新表 DDL（models/capabilities/quality_scores/recommendations/dependencies/model_tags/scan_history/schema_version） | 📐 Plan 完成 |
+| **前端 ModelsPage** | `src/pages/ModelsPage.tsx` | B 级 Workbench 模块入口（icon=Boxes, order=60），懒加载 | 📐 Plan 完成 |
+| **前端 components/models** | `src/components/models/` | 12 个 UI 组件（ModelCard/ModelDetail/FilterBar/ScannerDialog/TagPicker/DependencyList/RecommendPanel/ArchiveDialog/DiskUsagePanel/DownloadDialog/JSONViewer/OrphanList） | 📐 Plan 完成 |
+
+> **变更范围**: 预估 ~14-19 天，35 task 按 7 capability 拆分（c1 Data Layer → c2 Scanner → c3 Detail View → c4 Organization → c5 Recommend → c6 Cold Storage → c7 Ecosystem）。依赖 04-tag-system（复用 tags 主表）、03-task-queue（扩展 Capability::ModelDownload）、01-asset-management（复用 Storage trait）。详见 [09-model-management.md](modules/09-model-management.md)。
+
+#### 03-default-asset-mount 新增模块（ADDITIVE 增量，✅ 已完成）
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **db/migrations/012** | `src-tauri/src/db/migrations/012_default_mount.sql` | `ALTER TABLE storage_mounts ADD COLUMN is_default` + `CREATE UNIQUE INDEX base_path` | 🟢 已实现 |
+| **db/migrations/013** | `src-tauri/src/db/migrations/013_default_mount.sql` | 补充迁移（幂等创建默认挂载点数据） | 🟢 已实现 |
+| **models/storage_mount** | `src-tauri/src/models/storage_mount.rs` | StorageMountRow/Detail 追加 `is_default: bool` | 🟢 已实现 |
+| **config** | `src-tauri/src/config.rs` | `AppConfig::default_assets_dir()` — 读取 `DEFAULT_ASSETS_DIR` 环境变量 | 🟢 已实现 |
+| **lib.rs 启动钩子** | `src-tauri/src/lib.rs` | `init_default_mount()` — 步骤 4.5（migration 后、plugin scan 前），幂等创建默认挂载点 | 🟢 已实现 |
+| **api/storage_mounts** | `src-tauri/src/api/storage_mounts.rs` | `delete_mount` 加 `is_default` 检查 → 403 保护 | 🟢 已实现 |
+| **前端 MountCard** | `src/components/assets/MountCard.tsx` | `is_default` badge + 条件隐藏删除按钮 | 🟢 已实现 |
+| **前端 types** | `src/shared/types/asset.ts` | `StorageMountDetail` 追加 `is_default: boolean` | 🟢 已实现 |
+
+> **变更范围**: 9 个文件（2 新增 migration + 7 修改），方案 A（内联迁移 — 最小侵入）。父变更: 02-asset-management ✅。Review 4.43/5.0 B级。后端 52 tests + 前端 45 tests pass。
+
+**前端共享模块实现**：
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **api-client** | `src/shared/api-client.ts` | ApiClient 门面（get/post/put/patch/delete + EventSource） | 🟢 已实现 |
+| **events** | `src/shared/events.ts` | EventBus（SSE → CustomEvent 分发，含 EventSource 管理器） | 🟢 已实现 |
+| **sse-bridge** | `src/shared/sse-bridge.ts` | SSE EventSource 桥接（扫描进度/事件流，自动重连） | 🟢 已实现（02） |
+| **types** | `src/shared/types/` | common.ts（ApiResponse）+ plugin.ts（PluginInfo/PluginManifest）+ asset.ts（Asset/AssetDetail/AigcMeta/StorageMount 前端 DTO） | 🟢 已实现 |
+| **stores** | `src/shared/stores/` | layoutStore（侧边栏）+ pluginStore（插件列表/菜单）+ assetStore（资产列表/选中/筛选 Zustand 5） | 🟢 已实现 |
+| **hooks** | `src/shared/hooks/` | useHealth（健康检查）+ usePlugin（插件管理）+ useAssets（资产列表+筛选）+ useAssetDetail（资产详情）+ useScanProgress（SSE 扫描进度） | 🟢 已实现 |
+| **components/assets** | `src/components/assets/` | 16 个组件：AssetGrid/AssetList/AssetCard/AssetLightbox/AssetToolbar/BatchToolbar/BatchDeleteDialog/SearchBar/FilterBar/SortSelector/FavoriteButton/MediaRenderer/MetadataSidebar/LoadingSkeleton/EmptyState/ErrorState | 🟢 已实现（02） |
+| **components/plugins** | `src/components/plugins/` | PluginManager.tsx（插件管理面板）+ PluginOutlet.tsx（动态路由出口+Error Boundary） | 🟢 已实现 |
+| **support/feedback** | `src/support/feedback.ts` | FeedbackIncident / FeedbackBundle 类型 + 环形缓冲（FIFO max 20）+ 去重 Map（max 50, 3s 窗口）+ build/serialize 诊断包 | 🟢 已实现（07-diagnostic-feedback） |
+| **support/feedbackNotifier** | `src/support/feedbackNotifier.ts` | 错误归一化（网络/超时/HTTP 三类）+ reportApiError / reportReactError / reportUnhandledRejection + installGlobalErrorCapture + toast 通知 | 🟢 已实现（07-diagnostic-feedback） |
+| **components/ErrorBoundary** | `src/components/ErrorBoundary.tsx` | React Class Component ErrorBoundary + ErrorFallback（路由级）+ GlobalErrorFallback（全局兜底）+ "复制诊断"/"重试"按钮 | 🟢 已实现（07-diagnostic-feedback） |
+
+> **架构决策**: Axum HTTP server 运行于 `127.0.0.1:18080`，与 Tauri 进程共享 Tokio runtime（ADR-002）。前端通过 `ApiClient`（fetch 门面）统一调用，不依赖 Tauri IPC。启动流程（9 步：tracing → config → pool → migrate → PluginRegistry scan → AppState → Axum Router → bind → Tauri 窗口）参见 [lib.rs](../src-tauri/src/lib.rs) 实现。
+
+---
+
+## 2. Agent 层
+
+> **决策依据**: ADR-018 采用 DeepAgents 作为 Agent 框架。  
+> **参考来源**: [REASONIX 综合集成报告](references/REASONIX/comprehensive-integration-report.md) §3
+
+AIGC Media Hub v3 引入 AI Agent 能力，让用户通过自然语言与资产管理、任务提交、标签操作、插件调用进行交互。Agent 层是平台核心与 AI 对话之间的桥梁，设计上遵循"主 Agent 协调 + 插件专属 SubAgent"的两级架构。
+
+### 2.1 主 Agent + SubAgent 两级架构
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    Main Orchestrator Agent                       │
+│  system_prompt: "你是AIGC Media Hub的主协调助手..."                │
+│  tools: [asset_query, task_submit, tag_manage, plugin_invoke]     │
+│  subagents: [drama_agent, video_agent, comfyui_agent, ...]       │
+│  backend: FilesystemBackend(root_dir=".", virtual_mode=true)      │
+│  checkpointer: SqliteSaver(conn)  ← 复用项目的 SQLite             │
+└──────────────────────────┬──────────────────────────────────────┘
+                           │ task tool 委派
+           ┌───────────────┼───────────────┬───────────────────┐
+           ▼               ▼               ▼                   ▼
+    ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌──────────────┐
+    │ drama_agent │ │video_agent  │ │comfyui_agent│ │ bug-triage   │
+    │ (SubAgent)  │ │ (SubAgent)  │ │ (SubAgent)  │ │ (Bug Triage) │
+    │             │ │             │ │             │ │              │
+    │ 剧本创作     │ │ 视频编辑     │ │ ComfyUI     │ │ 诊断包解析   │
+    │ 角色管理     │ │ 时间线操作   │ │ 工作流管理   │ │ 复现 + 截图  │
+    │ 分镜策划     │ │ 转场特效     │ │ LoRA训练    │ │ 根因分析     │
+    └─────────────┘ └─────────────┘ └─────────────┘ └──────────────┘
+```
+
+**核心设计**:
+
+| 层级 | 职责 | 框架/组件 |
+|------|------|-----------|
+| **Main Orchestrator Agent** | 协调助手：接收用户意图，通过 tool 调用分发到资产查询/任务提交/标签管理/插件调用 | DeepAgents `create_deep_agent()` |
+| **SubAgent** | 插件专属 Agent：每个 AIGC 插件可声明自己的 Agent 配置，上下文隔离，独立运行 | DeepAgents SubAgent 模式 |
+| **Checkpointer** | 会话持久化：保存 Agent 对话状态，支持中断恢复 | `SqliteSaver`，复用项目已有 SQLite |
+| **FilesystemBackend** | 文件访问沙箱：控制 Agent 可读写的目录范围，实现插件间文件隔离 | `virtual_mode=true` |
+
+### 2.2 与现有插件体系的融合
+
+Agent 体系不是独立于插件体系的新系统，而是对现有插件体系的**能力扩展**：
+
+```
+现有: PluginRegistry → manifest.json → 插件入口(React组件) → @shared/ API调用
+新增: PluginRegistry → AgentConfig → create_deep_agent(subagent=plugin_agent)
+      → 插件内通过 @shared/agent.ts 与主 Agent 对话
+```
+
+**插件 manifest 扩展** — `agent_config` 字段：
+
+```json
+{
+  "agent_config": {
+    "enabled": true,
+    "system_prompt": "你是剧本创作助手...",
+    "skills": ["./plugins/drama-bench/skills/"],
+    "tools": ["asset_query", "tag_manage", "task_submit"],
+    "permissions": {
+      "allow": ["/workspace/drama-bench/**"],
+      "deny": ["/workspace/other-plugins/**"]
+    }
+  }
+}
+```
+
+> **说明**: `agent_config` 是对 [manifest-schema.json](contracts/manifest-schema.json) 的扩展。插件声明自己的 Agent 后，PluginRegistry 在注册插件时同步创建对应的 SubAgent 实例。插件前端通过 `@shared/agent.ts` 与自己的 SubAgent 通信。
+
+### 2.3 Agent 通信层设计
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                      Rust Backend                                │
+│                                                                  │
+│  PluginRegistry ──→ AgentManager (新增)                          │
+│    ├── register_agent(plugin_id, config)                         │
+│    ├── get_agent(plugin_id) → DeepAgent instance                 │
+│    ├── send_message(plugin_id, content)                          │
+│    └── stream_events(plugin_id) → SSE stream                     │
+│                                                                  │
+│  AgentManager                                                    │
+│    ├── 管理 DeepAgents 实例生命周期                               │
+│    ├── 通过 broadcast channel 推送事件到前端                      │
+│    └── 复用已有 SqlitePool 做 Checkpoint 持久化                   │
+└──────────────────────────────────────────────────────────────────┘
+         │                                      │
+    Tauri invoke                             SSE stream
+         │                                      │
+┌────────┴──────────────────────────────────────┴──────────────────┐
+│                      Frontend                                    │
+│                                                                  │
+│  @shared/agent.ts (新增)                                         │
+│    ├── invoke('send_message', { pluginId, content })             │
+│    ├── subscribe(pluginId, onEvent) → EventSource               │
+│    └── useAgent(pluginId) → { messages, send, isStreaming }      │
+│                                                                  │
+│  事件流: agent:thinking → agent:text → agent:tool_call            │
+│         → agent:tool_result → agent:turn_done                     │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+**通信路径**:
+
+| 方向 | 方式 | 说明 |
+|------|------|------|
+| 前端 → Agent | Tauri `invoke('send_message', ...)` | 发送用户消息到指定插件的 SubAgent |
+| Agent → 前端 | SSE stream (EventSource) | 实时推送 thinking/text/tool_call/tool_result/turn_done 事件 |
+| Agent 内部 | Python sidecar 进程 | DeepAgents 在独立 Python 进程中运行，通过 HTTP localhost + SSE 与 Rust 后端通信 |
+| Agent ↔ 数据库 | SQLite (SqliteSaver) | 复用项目已有的 SQLite 连接池做 Checkpoint 持久化 |
+
+### 2.4 关键决策
+
+| ADR | 决策 | 说明 |
+|-----|------|------|
+| **ADR-018** | 采用 DeepAgents 作为 Agent 框架 | `create_deep_agent()` + SubAgent 模式；替代方案为自研 Agent 循环（如 REASONIX）或 LangGraph 手工搭建；理由：上下文隔离、Skills 渐进加载、Checkpoint 持久化开箱即用 |
+| — | Python sidecar 通信方案 | DeepAgents 运行在独立 Python 进程，通过 HTTP localhost + SSE 与 Rust 后端通信；替代方案为 Rust FFI（PyO3），评估中 |
+
+### 2.5 CodeBuddy Agent 清单（`.codebuddy/agents/`）
+
+> **实施状态**: 🟢 已实施（07-diagnostic-feedback 阶段新增 bug-triage）
+
+| Agent | 文件 | 职责 | 流水线 | 状态 |
+|-------|------|------|--------|:--:|
+| **implementer** | `implementer.md` | 代码实现：按 tasks.md 逐任务执行 TDD 循环 | implement → verify → report | 🟢 |
+| **planner** | `planner.md` | 方案设计：proposal → spec → contract → design → tasks | plan → contracts → design → tasks | 🟢 |
+| **reviewer** | `reviewer.md` | 代码审查：implementer 量化汇报 + contracts/ 对齐验证 | review → acceptance-scorecard | 🟢 |
+| **doc-updater** | `doc-updater.md` | 文档同步：DOC SYNC 协议 + Cockpit 维护 + prototypes/回流 + archive/维护 + 索引重建 | update → verify → completion-report | 🟢 |
+| **bug-triage** | `bug-triage.md` | Bug 诊断：诊断包解析 → 编号 → 复现 → 截图 → 根因分析 → 结构化报告 | 5 步流水线（diagnostic/bugs/ 目录） | 🟢 |
+
+> **AGENTS.md**: 项目根目录 `AGENTS.md` 注册所有 agent 的委派场景和不可委派边界。
+
+---
+
+## 3. UI 布局
+
+> **决策依据**: ADR-019 参考 REASONIX 7 分区方案；ADR-020 状态管理 5 Store 拆分；ADR-021 OKLCH 暗色优先 + 工业克制风格。  
+> **参考来源**: [REASONIX 综合集成报告](references/REASONIX/comprehensive-integration-report.md) §4  
+> **实施状态**: 00-base-prepare 已完成（2026-07-06），当前为简化的 AppShell 布局（TitleBar + Sidebar + 主内容区 + StatusBar），7 分区方案将在 01-scaffold-foundation 阶段逐步演进。
+
+AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token 体系，适配 AIGC 资产管理场景。核心原则：**分区独立订阅、暗色优先、工业克制、内联交互**。
+
+### 3.0 当前实施状态（00-base-prepare 交付 → 10-app-shell 实现完成）
+
+> **10-app-shell**: ✅ Implement 完成（215/216 测试通过，TSC 0 errors）。当前 AppShell 已升级为 VS Code/Trae 风格的 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel），详见 §3.0a。
+
+```
+当前 src/ 实际结构:
+src/
+├── main.tsx              — ThemeProvider + BrowserRouter 入口
+├── App.tsx               — React Router 路由表（9 个页面 + AppShell 布局壳 + 404 专用页面）
+├── index.css             — Tailwind v4 + @theme 深色色板（slate-950/900）+ green-500 CTA
+├── components/
+│   ├── layout/
+│   │   ├── AppShell.tsx   — 四区布局：TitleBar + Sidebar + <Outlet/> + StatusBar（10-app-shell 将重构为 DesktopShell/MobileShell 切换）
+│   │   ├── TitleBar.tsx   — 顶栏（应用标题 + 窗口控制预留）
+│   │   ├── Sidebar.tsx    — 侧边栏导航（Home/Assets/AIServices/Tasks/Tags/Plugins/Diagnostic）
+│   │   └── StatusBar.tsx  — 底栏状态占位
+│   └── ui/ (16 个)        — shadcn/ui 组件封装（button/card/dialog/input/select/sheet/skeleton/table/tabs/toast/tooltip 等）
+└── pages/ (9 个)
+    ├── HomePage.tsx            — 首页占位
+    ├── AssetsPage.tsx          — 资产管理占位
+    ├── AIServicesPage.tsx      — AI 服务占位
+    ├── TasksPage.tsx           — 任务队列占位
+    ├── TagsPage.tsx            — 标签系统占位
+    ├── PluginsPage.tsx         — 插件管理占位
+    ├── PluginPage.tsx          — 插件动态路由页面（01-scaffold-foundation）
+    ├── DiagnosticTestPage.tsx  — 诊断测试页面（07-diagnostic-feedback，7 个测试场景 + ErrorBoundary 隔离区 + 诊断缓冲）
+    └── NotFoundPage.tsx        — 404 页面（FileQuestion 图标 + "页面未找到" + "返回首页"按钮，替代 Navigate 重定向）
+
+设计 Token（当前）:
+  - 深色主题：Tailwind v4 @theme 变量，slate-950 背景 + slate-900 面板 + green-500 CTA
+  - 字体：Fira Code (monospace) + Fira Sans (sans-serif)
+  - UI 原语：@base-ui/react（非 Radix UI）
+  - 图标：lucide-react
+
+src-tauri/:
+  - main.rs + lib.rs + Cargo.toml（Tauri v2 模板，零业务 Rust 代码）
+```
+
+### 3.0a Workbench App Shell（10-app-shell — ✅ 实现完成，215/216 测试通过）
+
+10-app-shell 实现了 VS Code/Trae 风格的盒型 Workbench 布局，统一所有业务模块的容器。以下是实现后的架构描述：
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ TitleBar                                                  [搜索] [命令面板]   │
+├────┬──────────┬──────────────────────────────┬────────────┬──────────────────┤
+│Act │ Sidebar  │   WorkbenchTabBar            │ RightPanel │                  │
+│Bar │ (260px)  │ [资产管理] [AI服务] [任务]    │ (可选260px)│                  │
+│    │          ├──────────────────────────────┤            │                  │
+│48px│┌────────┐│                              │ 元数据/属性 │                  │
+│    ││Explorer││   WorkbenchArea              │ /标签      │                  │
+│    ││ Filter ││   ┌──────────────────────┐   │            │                  │
+│    ││        ││   │ SplitRoot (递归分屏)  │   │            │                  │
+│    ││        ││   │  ┌────────┐┌───────┐ │   │            │                  │
+│    ││        ││   │  │TabPane ││TabPane│ │   │            │                  │
+│    ││        ││   │  │(资产)  ││(AI)   │ │   │            │                  │
+│    ││        ││   │  └────────┘└───────┘ │   │            │                  │
+│    │└────────┘│   └──────────────────────┘   │            │                  │
+│    │          │                              │            │                  │
+├────┴──────────┴──────────────────────────────┴────────────┴──────────────────┤
+│ BottomPanel (可折叠 200px)                                       [∧ 折叠]     │
+│ [日志] [终端] [输出] [问题] [队列]                                              │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ StatusBar  🟢 已连接 │ 资产 1,247 │ 任务 2/5 │ 模型 │ v3.0.0-alpha            │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**核心设计要素**:
+
+| 区域 | 宽度 | 组件 | 职责 |
+|------|------|------|------|
+| **ActivityBar** | 48px | `ActivityBar.tsx` | 左侧图标栏，模块切换入口，点击展开 Sidebar |
+| **Sidebar** | 260px (可拖拽) | `Sidebar.tsx` + `SidebarHeader/TabBar/Content` | 模块专属侧边栏（Explorer/Filter 等多 Tab） |
+| **WorkbenchTabBar** | 全宽 | `WorkbenchTabBar.tsx` | 顶部模块 Tab 栏，支持关闭/右键菜单/拖拽 |
+| **WorkbenchArea** | flex-1 | `WorkbenchArea.tsx` → `SplitRoot` → `TabPane` | 递归分屏容器，多模块并行渲染 |
+| **RightPanel** | 260px (可选) | `RightPanel.tsx` | 右侧辅助抽屉（元数据/属性/标签） |
+| **BottomPanel** | 200px (可折叠) | `BottomPanel.tsx` | 底部面板（日志/终端/输出/问题/队列） |
+| **StatusBar** | 全宽 28px | `StatusBar.tsx` | 连接状态、资产计数、任务计数、版本号 |
+
+**状态管理（4 Store 拆分 + 已有 Store 共存）**:
+
+| Store | 职责 | 实现 |
+|-------|------|------|
+| `layoutStore`（扩展） | 纯几何状态（宽度/高度/折叠/响应式断点）+ `isMobile`/`isTablet` 标志 | 已有扩展，含 `setResponsive(width)` action |
+| `workbenchStore` | Tab 打开/关闭/移动/分屏（递归 SplitNode 树，~625 行） | 新增，含 DnD 状态（`draggingTab`/`dropZone`） |
+| `panelStore` | 各面板内 Tab 切换状态（Sidebar/RightPanel/BottomPanel） | 新增 |
+| `moduleRegistryStore` | 模块注册表（`Map<string, ModuleDef>`） | 新增，含 `registerModule`/`unregisterModule` |
+
+> **注**: `assetStore`、`pluginStore` 等业务 Store 与上述 4 Store 并存，各自独立。
+
+**模块注册协议（ModuleDef）**:
+
+业务模块通过 `moduleRegistryStore.registerModule()` 接入 Workbench：
+- `id`: 唯一标识（如 `"assets"`, `"ai-services"`）
+- `name`: 显示名称（如 "资产管理"）
+- `icon`: Lucide 图标名（字符串，ActivityBar/Tab 中使用）
+- `order?`: 排序权重（越小越靠前，默认 999）
+- `component`: 主视图组件
+- `sidebarTabs?`: Sidebar 内注册的 Tab 组（`{ id, label, icon, component }[]`）
+- `rightPanelComponent?`: 右侧辅助面板组件（可选）
+
+> 📘 **接入标准**: 下游模块接入前必须阅读 [模块接入标准 v1.0](specs/changes/10-app-shell/module-integration-standard.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 命名约定 + 验证清单）。
+
+**与 02-asset-management 的嵌入关系**:
+- `AssetsPage` → `AssetsModuleView`（Workbench 中的模块 Tab）
+- `AssetSidebar`（MountTree/Filter） → Sidebar 抽屉中的 `sidebarTabs`
+- `Gallery` → `ModuleViewRenderer` 渲染的 `AssetsModuleView` 主体
+- `Lightbox` → 在 `AssetsModuleView` 内部以全屏遮罩打开
+
+**分屏机制**:
+- 递归 `SplitNode` 树（`LeafNode | SplitBranch`），支持 `row`/`column` 方向任意嵌套
+- 原生 HTML5 DnD + 九宫格落点（`computeDropZone` 算法，`src/shared/utils/dropZone.ts`）
+- 最小 Leaf 宽度 300px / 高度 200px 约束
+- 通过 `SplitRoot` 组件递归渲染，每个 Leaf 渲染为 `TabPane`（含本地 TabBar + `ModuleViewRenderer`）
+
+**响应式**:
+- 桌面 (≥1024px): 完整 Workbench（`DesktopShell`）
+- 平板 (768~1023px): Sidebar 默认折叠，RightPanel 关闭
+- 移动 (<768px): `MobileShell` 汉堡菜单 + 全屏页面栈，禁用分屏/拖拽
+- 实现：`useResponsive()` hook + `matchMedia` + `layoutStore.setResponsive()`
+
+**Workbench 组件树（实际实现）**:
+```
+AppShell.tsx
+├── useResponsive() + useWorkbenchShortcuts()
+├── isMobile ? MobileShell : DesktopShell
+│
+DesktopShell.tsx
+├── TitleBar.tsx (重构 — 搜索/命令面板入口)
+├── ActivityBar.tsx (48px, 模块图标栏)
+├── Sidebar.tsx (重构 — 抽屉容器，含 SidebarHeader/TabBar/Content)
+├── ResizeHandle (V — Sidebar 宽度拖拽)
+├── WorkbenchTabBar.tsx (Tab 标签栏，DnD + 右键 ContextMenu)
+├── WorkbenchArea.tsx (条件: root空→WelcomePanel / SplitRoot)
+│   ├── WelcomePanel.tsx (快捷入口卡片)
+│   ├── SplitRoot.tsx (递归渲染 SplitNode 树)
+│   │   └── TabPane.tsx (Leaf 区域 + 本地 TabBar)
+│   │       └── ModuleViewRenderer.tsx (React.lazy + Suspense + ErrorBoundary)
+│   └── DropZoneOverlay.tsx (DnD 九宫格覆盖层)
+├── RightPanel.tsx (可选 260px)
+├── BottomPanel.tsx (可折叠 200px, BottomPanelTabBar + Content)
+└── StatusBar.tsx (扩展 — 面板展开按钮)
+```
+
+**关键数据**:
+- 10-app-shell change 目录: `docs/specs/changes/10-app-shell/`
+- 工件: spec.md ✅ + contracts/ (domain-models.md + events.md) ✅ + design.md ✅ + tasks.md ✅ (25 任务 / 7 Phase / ~59h)
+- 原型: 6 个（workbench / tab-dragging / module-embedding / bottom-panel / side-effects / README）
+- 实际新增/修改: 23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件
+- 测试: 215/216 通过（1 预存失败），TSC 0 errors
+- 关键修复: Zustand v5 默认 equality `Object.is` → selector 需 `useShallow` 包装
+
+### 3.1 目标 7 分区布局方案
+
+```
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ TitleBar                                                           [─] [□] [×]│
+│ [🏠资产] [🤖AI服务] [📋任务] [🏷标签] [🔌插件] [⚙设置]        [DeepSeek-V3 ▼] │
+├──────────┬────────────────────────┬────────────────────┬──────────────────────┤
+│AssetPanel│   PreviewPanel (flex)  │  AgentPanel (320px)│  DetailPanel (260px) │
+│(260px)   │                        │                    │                      │
+│          │                        │ [💬 Chat] [📋Todo] │ [📋属性][🏷标签][🤖AI]  │
+│ 🔍 搜索   │  ┌──────────────────┐ │                    │                      │
+│ ──────── │  │                  │ │ ────────────────── │  📋 文件属性           │
+│          │  │                  │ │                    │  文件名: gen_001.png   │
+│ 📂 本地存储│  │   资产预览区域    │ │ Agent 正在分析...   │  尺寸: 1024×1024      │
+│  ├ 📁角色 │  │   (图片/视频/3D) │ │                    │  格式: PNG            │
+│  │ ├ gen01│  │                  │ │ 这张图使用了       │  大小: 2.3MB          │
+│  │ └ gen02│  └──────────────────┘ │ SD XL 模型,        │                       │
+│  ├ 📁场景 │                        │ prompt 是...       │  🏷 标签              │
+│  └ 📁风格 │  [←] [→] [↻] [🔍]    │                    │  [角色:主角] [场景:城市]│
+│          │                        │ ────────────────── │  [风格:赛博朋克]       │
+│ 📂 SFTP  │                        │ @agent 分析这张图  │                       │
+│ ──────── │                        │ [输入...]    [发送] │  🤖 AI 元数据          │
+│ + 挂载存储│                        │                    │  Model: SD XL         │
+│          │                        │                    │  Seed: 1234567890     │
+│          │                        │                    │  Steps: 30            │
+├──────────┴────────────────────────┴────────────────────┴──────────────────────┤
+│ BottomPanel (可折叠)                                            [∧ 折叠]       │
+│ [📋任务队列] [📊进度] [📜日志] [🔍产出]                                          │
+│ ┌───────────────────────────────────────────────────────────────────────────┐ │
+│ │ 任务ID        │ 类型    │ 状态      │ 进度  │ 模型          │ 创建时间      │ │
+│ │ task_001      │ 文生图   │ ✅ 完成   │ 100%  │ SD XL        │ 2分钟前       │ │
+│ │ task_002      │ 图生视频 │ 🔄 处理中 │ 67%   │ Wan2.1       │ 5分钟前       │ │
+│ │ task_003      │ TTS     │ ⏳ 排队中 │ 0%    │ CosyVoice    │ 10分钟前      │ │
+│ └───────────────────────────────────────────────────────────────────────────┘ │
+├───────────────────────────────────────────────────────────────────────────────┤
+│ StatusBar                                                                     │
+│ 🟢 已连接 │ 资产 1,247 │ DeepSeek-V3 │ 任务队列 2/5 │ 缓存 82% │ Ln 12        │
+└───────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 3.2 七分区对照表
+
+| 分区 | 宽度 | 职责 | 对应组件 |
+|------|------|------|----------|
+| **TitleBar** | 全宽 44px | 功能模块切换（资产/AI服务/任务/标签/插件/设置）+ 模型选择 | `TitleBar.tsx` |
+| **AssetPanel** | 260px | 存储挂载树 + 标签分类筛选 + 搜索 | `AssetPanel.tsx` → `StorageTree.tsx` |
+| **PreviewPanel** | flex | 资产预览区域（图片/视频/3D），多 Tab 资产切换 | `AssetPreview.tsx` + `AssetTabBar.tsx` |
+| **AgentPanel** | 320px | AI 对话（Chat + Todo Tab）、@asset 引用、/skill 命令 | `AgentChat.tsx` + `AgentComposer.tsx` |
+| **DetailPanel** | 260px | 文件属性、标签编辑、AI 元数据（三 Tab） | `DetailPanel.tsx` → `MetadataPanel.tsx` + `TagEditor.tsx` |
+| **BottomPanel** | 200px（可折叠） | 任务队列 / 进度 / 日志 / 产出（四 Tab） | `BottomPanel.tsx` → `TaskQueuePanel.tsx` + `TaskProgressPanel.tsx` |
+| **StatusBar** | 全宽 28px | 连接状态、资产数、当前模型、队列状态 | `StatusBar.tsx` |
+
+### 3.3 设计 Token — OKLCH 色彩系统 + 暗色优先
+
+采纳 REASONIX 的 OKLCH 色彩系统与"工业克制"风格（ADR-021）。核心原则：
+
+- **暗色默认 + 亮色覆盖**：创作者长时间盯屏幕，暗色减少眼疲劳
+- **面板层次靠背景色而非阴影**：`bg → bg-soft → bg-elev → bg-elev-2` 四级递进
+- **单色 Lucide 图标**：已有依赖 `lucide-react`，标签可半彩色区分维度
+
+```css
+:root {
+  --bg: oklch(0.15 0.01 260);
+  --bg-soft: oklch(0.18 0.01 260);
+  --bg-elev: oklch(0.22 0.01 260);
+  --bg-elev-2: oklch(0.26 0.01 260);
+  --fg: oklch(0.90 0.01 260);
+  --fg-dim: oklch(0.65 0.01 260);
+  --fg-faint: oklch(0.45 0.01 260);
+  --accent: oklch(0.65 0.20 260);
+  --accent-soft: oklch(0.25 0.10 260);
+  /* AIGCMediaDesktop 专属扩展 */
+  --asset-card-bg: oklch(0.16 0.01 260);
+  --tag-chip-bg: oklch(0.22 0.08 200);
+  --task-processing: oklch(0.60 0.15 220);
+  --task-completed: oklch(0.55 0.20 150);
+  --task-failed: oklch(0.55 0.20 25);
+}
+```
+
+**主题策略**: 3 套主题（Dark / Light / Aubergine），3 级字号缩放（小/标准/大）。
+
+### 3.4 状态管理 — 5 Store 拆分
+
+依据 ADR-020，采用 Zustand 5 Store 拆分策略，避免交叉重渲染：
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│                   Zustand Store 拆分                           │
+│                                                               │
+│  ┌──────────────────┐  ┌──────────────────┐                  │
+│  │ layout.ts         │  │ assetCache.ts    │                  │
+│  │ (纯几何状态)       │  │ (资产缓存)        │                  │
+│  │ ─────────────────│  │ ──────────────── │                  │
+│  │ assetPanelWidth   │  │ entries: Map     │                  │
+│  │ agentPanelWidth   │  │ activeAssetId    │                  │
+│  │ detailPanelWidth  │  │ maxDomTabs: 3    │                  │
+│  │ bottomPanelHeight │  │ LRU 淘汰         │                  │
+│  └──────────────────┘  └──────────────────┘                  │
+│                                                               │
+│  ┌──────────────────┐  ┌──────────────────┐                  │
+│  │ panels.ts         │  │ assetTabs.ts     │                  │
+│  │ (面板状态)         │  │ (资产Tab)        │                  │
+│  │ ─────────────────│  │ ──────────────── │                  │
+│  │ bottomPanelOpen   │  │ openAssets[]     │                  │
+│  │ bottomPanelTab    │  │ activeAsset      │                  │
+│  │ detailPanelTab    │  │ dirtyFlags       │                  │
+│  │ titleBarMode      │  │ previewCache     │                  │
+│  └──────────────────┘  └──────────────────┘                  │
+│                                                               │
+│  ┌──────────────────┐                                         │
+│  │ taskStore.ts      │  ← @tanstack/react-query 管理          │
+│  │ (任务队列数据)     │     SSE 实时更新 + 乐观更新             │
+│  └──────────────────┘                                         │
+└───────────────────────────────────────────────────────────────┘
+```
+
+| Store | 职责 | 技术 |
+|-------|------|------|
+| `layout.ts` | 面板宽度/高度等纯几何状态 | Zustand |
+| `assetCache.ts` | 资产元数据缓存，LRU 淘汰，DOM 缓存策略 | Zustand |
+| `panels.ts` | 面板展开/折叠、Tab 切换、TitleBar 模式 | Zustand |
+| `assetTabs.ts` | 打开的资产 Tab 列表、活跃 Tab、脏标记 | Zustand |
+| `taskStore.ts` | 任务队列数据，SSE 实时更新 | `@tanstack/react-query` |
+
+**DOM 缓存策略**: 活跃 Tab `display:block` 完整渲染；后台 Tab（最多 2 个）`display:none` 保留 DOM；冷 Tab（其余）卸载 DOM 保留元数据，切换时重建。
+
+### 3.5 关键决策
+
+| ADR | 决策 | 说明 |
+|-----|------|------|
+| **ADR-019** | UI 布局参考 REASONIX 7 分区方案 | AssetPanel \| PreviewPanel \| AgentPanel \| DetailPanel \| BottomPanel \| TitleBar \| StatusBar；替代方案为传统两栏（sidebar + content）或单页全屏；理由：同时展示资产、AI 对话、属性，无需切换视图 |
+| **ADR-020** | 状态管理 5 Store 拆分策略 | layout / assetCache / panels / assetTabs / taskStore（react-query）；理由：避免交叉重渲染，精确订阅 |
+| **ADR-021** | 设计 Token 采用 OKLCH 暗色优先 + 工业克制风格 | 从 REASONIX UI_UX_DESIGN_PURE.md 迁移核心变量，3 套主题（Dark/Light/Aubergine） |
+
+---
+
+## 4. 核心模块职责边界
+
+### 4.1 插件系统（平台核心第零模块）
+
+> 这是 v3.0 最重要的架构决策：**插件体系不是 Phase 2 的功能，而是平台基因的一部分。**
+
+**职责**: 管理所有 AIGC 应用插件的生命周期，提供插件与平台之间的通信桥梁。
+
+**设计模式**:
+- **注册表模式 (Registry Pattern)**: `PluginRegistry` 维护所有已注册插件
+- **观察者模式**: 任务/资产事件通过 broadcast channel 推送给插件的回调函数
+- **策略模式**: 不同插件加载方式 (内联组件/lazy import) 可替换
+
+```
+插件生命周期:
+  开发者创建插件目录 → 放到 src/plugins/ 下
+    → 目录结构: drama-bench/
+        ├── manifest.json   (声明元信息、权限、标签维度、UI贡献点)
+        ├── index.tsx       (插件入口组件)
+        └── ...             (插件自己的组件/逻辑)
+
+    → 平台启动时 PluginRegistry 扫描 src/plugins/ 目录
+    → 读取每个插件的 manifest.json
+    → 写入 plugin_registry 表 (enabled=false，首次需用户启用)
+    → 用户在设置中启用 → enabled=true
+
+    → 平台根据 manifest 做三件事:
+        1. 注册侧边栏菜单 + React Router 路由
+        2. 根据 tag_dimensions 声明自动创建标签维度和预置值
+        3. 将插件入口组件挂载到对应路由
+
+    → 插件运行时通过 src/shared/ 模块调用平台能力:
+        ├── api-client.ts   → 调 REST API (查资产、提交任务、管理标签)
+        ├── hooks/          → useAssets / useTasks / useTags
+        ├── components/     → AssetPicker / TagSelector 等可复用UI
+        └── events.ts       → 订阅平台事件(任务完成/资产创建)
+
+    → 任务完成时: 平台通过 events.ts 的通知机制告知插件
+        (不需要 webhook — 插件在同一进程中，直接用回调/事件总线)
+```
+
+**插件 manifest.json 示例**:
+```json
+{
+  "id": "drama-bench",
+  "name": "剧本创作台",
+  "version": "1.0.0",
+  "description": "AI辅助剧本创作工具",
+  "platform_version": ">=3.0.0",
+  "entry": "index.tsx",
+  "permissions": ["assets:read", "tasks:create", "tasks:read", "tags:read", "tags:write"],
+  "tag_dimensions": [
+    { "key": "drama_role", "name": "剧本角色", "parent": null,
+      "preset_values": ["主角", "配角", "群演"] },
+    { "key": "drama_episode", "name": "剧本集数", "parent": null },
+    { "key": "drama_scene_type", "name": "分镜类型", "parent": "scene_type" }
+  ],
+  "ui_contributions": {
+    "sidebar_menu": { "label": "剧本创作", "icon": "drama", "order": 1 },
+    "routes": ["/plugins/drama-bench/*"]
+  }
+}
+```
+> **说明**: `tag_dimensions` 中的 `preset_values` 在 manifest 解析时自动写入数据库，不需要插件运行时再调 API 注册。`permissions` 声明了插件需要的能力，平台在 API 层做权限校验。
+
+**插件与平台的隔离边界**:
+
+| 边界 | 插件可以 | 插件不可以 |
+|------|----------|------------|
+| 数据访问 | 通过 SDK 调用 REST API | 直接访问 SQLite 数据库 |
+| 文件系统 | 读写自身插件目录 | 访问其他插件的目录或平台核心文件 |
+| AI 调用 | 通过平台的任务队列提交任务 | 直接持有 Provider 的 API Key |
+| 标签 | CRUD 自己注册的维度的标签 | 修改其他插件注册的标签维度定义 |
+| 事件 | 订阅平台广播的任务/资产事件 | 修改其他插件的任务或数据 |
+
+---
+
+### 4.2 平台共享模块 (`src/shared/`) + 诊断反馈 (`src/support/`)
+
+**职责**: 插件与平台通信的**唯一入口**。这是项目内的共享代码目录，不是外部发布的包。插件通过 TypeScript path alias (`@shared/`) 引用。
+
+**组成**:
+```
+src/shared/
+├── api-client.ts      — HTTP客户端 (封装 fetch + 自动附加 X-Plugin-ID + onApiError 回调注入)
+├── events.ts           — 事件总线 (基于 CustomEvent，插件订阅任务/资产事件)
+├── hooks/
+│   ├── useAssets.ts    — 资产列表/详情/筛选
+│   ├── useTasks.ts     — 任务提交/进度/结果
+│   └── useTags.ts      — 标签查询/维度管理
+├── components/
+│   ├── AssetPicker.tsx      — 资产选择弹窗
+│   ├── TagSelector.tsx      — 标签选择器(多维度筛选)
+│   └── TaskProgressCard.tsx — 任务进度卡片
+└── types/
+    ├── asset.ts        — 与后端 DTO 对齐的前端类型
+    ├── task.ts
+    └── tag.ts
+
+src/support/                    ← 07-diagnostic-feedback 新增
+├── feedback.ts          — 纯数据层：类型定义 + 环形缓冲 + 诊断包构建/序列化
+└── feedbackNotifier.ts  — 行为层：错误归一化 + 通知 + 全局捕获安装
+
+src/components/
+└── ErrorBoundary.tsx    — 视图层：React ErrorBoundary + Fallback UI（路由级 + 全局兜底）
+```
+
+**设计模式**:
+- **门面模式**: `api-client.ts` 封装所有 HTTP 请求的通用逻辑
+- **观察者模式**: `events.ts` 基于浏览器 CustomEvent，插件通过 `addEventListener` 订阅
+
+**tsconfig.json 路径别名**:
+```json
+{ "compilerOptions": { "paths": { "@shared/*": ["./src/shared/*"] } } }
+```
+
+这样插件代码中直接 `import { useAssets } from '@shared/hooks/useAssets'`。
+
+---
+
+### 4.3 核心模块概览
+
+各模块详细设计见 `modules/` 子目录。此处仅做架构级索引，标注核心业务流。
+
+| 编号 | 模块 | 文档 | 核心业务流 |
+|------|------|------|------------|
+| 0 | 插件系统 | — | 详见 §4.1：扫描→注册→启用→路由挂载→事件通知 |
+| 1 | 资产管理 | [01-asset-management.md](modules/01-asset-management.md) | 挂载存储→扫描文件→提取元数据/缩略图→写入 assets/aigc_meta→SSE 进度推送；[ADDITIVE 03] 含默认挂载点保护（is_default 字段 + 启动自动创建 + 不可删除） | ✅ 已完成 (02-asset-management 4.71/5.0 A级 + 03-default-asset-mount 4.43/5.0 B级，双 change 全部实现) |
+| 2 | AI 服务配置 | [02-ai-services.md](modules/02-ai-services.md) | 配置 OpenAI 兼容端点→加密存储 API Key→Key 轮询策略→模型自动发现→供任务队列消费 |
+| 3 | 任务队列 | [03-task-queue.md](modules/03-task-queue.md) | 插件提交→入队→Worker 消费→状态变更 SSE 广播→完成/失败→产出自动入库 |
+| 4 | 标签系统 | [04-tag-system.md](modules/04-tag-system.md) | 平台预置 system 维度 + 插件注册 app:{id} 维度→多维打标（手动/自动/AI）→筛选资产 |
+| 5 | 共享模块 | — | 详见 §4.2：@shared/ 作为插件唯一入口，api-client + hooks + events 事件总线 |
+| 6 | AIGC 能力集成 | [06-aigc-capabilities.md](modules/06-aigc-capabilities.md) | 能力枚举(Chat/Image/TTS/ASR/Vision/Embedding)→端点路由→输出适配→任务队列执行 |
+| 7 | ComfyUI 集成 | [07-comfyui-integration.md](modules/07-comfyui-integration.md) | WebSocket 连接→提交工作流→轮询进度→多类型输出解析→自动入库 |
+| 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
+
+### 4.4 模块间依赖关系
+
+```
+                    ┌──────────────┐
+                    │ 0. 插件系统   │ ← 平台基因：扫描/注册/启用插件
+                    └──────┬───────┘
+                           │ manifest 解析 → 自动创建标签维度
+                           ▼
+     ┌─────────────────────────────────────────────────┐
+     │           4. 标签系统（多维分类树）                │
+     │   scope: system / app:{id} / user               │
+     └──────────────────┬──────────────────────────────┘
+                        │ 标签筛选依赖资产
+                        ▼
+ ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
+ │ 1. 资产管理       │  │ 2. AI 服务配置    │  │ 3. 任务队列       │
+ │ Storage trait    │  │ OpenAI兼容端点   │  │ 状态机 + 调度     │
+ │ 扫描/元数据/缩略图 │  │ 端点管理/Key轮询  │  │ SSE + 事件总线    │
+ └──────┬───────────┘  └────────┬─────────┘  └────────┬─────────┘
+        │                       │                     │
+        │                       ├─────────────────────┤
+        │                       ▼                     ▼
+        │              ┌──────────────────────────────────┐
+        │              │ 6. AIGC 能力集成                  │
+        │              │ REST AI 服务管道                │
+        │              │ Capability枚举/端点路由/输出适配   │
+        │              └──────────────────────────────────┘
+        │                                │
+        ├────────────────────────────────┤
+        │                                │
+        ▼                                ▼
+ ┌──────────────────┐           ┌──────────────────┐
+ │ 9. 模型管理       │           │ 5. 平台共享模块   │
+ │ 8 张表+BLAKE3/   │           │ @shared/*         │
+ │ SHA256+冷热分层   │           └──────────────────┘
+ │ 复用 Storage/标签  │
+ │ /下载(Capability)  │
+ └────────┬─────────┘
+          │ 暴露模型选择 API
+          ▼
+ ┌──────────────────┐
+ │ 7. ComfyUI 集成   │
+ │ WebSocket 客户端  │
+ └──────────────────┘
+```
+
+### 4.5 跨模块通信方式
+
+| 方向 | 方式 | 说明 |
+|------|------|------|
+| 前端 → Rust 后端 | HTTP REST (fetch) | CRUD 操作 |
+| Rust 后端 → 前端 | SSE (EventSource) | 扫描进度、任务进度 |
+| Rust 后端 → 前端（插件） | CustomEvent (events.ts) | 插件专属事件 |
+| Rust 模块间 | 直接调用 + broadcast channel | 同步数据库操作、异步事件广播 |
+| 前端模块间（平台 ↔ 插件） | @shared/ 共享模块 | 通过 API client + hooks |
+| 插件间 | 无直接通信 | 插件隔离原则 |
+| 前端 → Agent | Tauri invoke | 发送消息到指定插件 SubAgent |
+| Agent → 前端 | SSE stream (EventSource) | Agent 事件流（thinking/text/tool_call/tool_result/turn_done） |
+| Agent ↔ 后端 | HTTP localhost + SSE | Python sidecar 进程通过 HTTP 与 Rust AgentManager 通信 |
+| ApiClient → feedbackNotifier | `onApiError` 回调注入 | `main.tsx` 启动时注入 `reportApiError`；零循环依赖（ApiClient 不 import feedback 模块） |
+| ErrorBoundary / window.onerror → feedbackNotifier | 直接函数调用 | `reportReactError()` / `reportUnhandledRejection()` → toast + 环形缓冲 |
+| 用户 → 诊断包 | `navigator.clipboard.writeText()` | 用户点击"复制诊断"→ `buildFeedbackBundle()` → `serializeBundleToText()` → 剪贴板 |
+
+### 4.6 架构级章节索引
+
+以下章节属于架构顶层设计，不归入具体模块：
+
+| 章节 | 内容 | 关键决策 |
+|------|------|----------|
+| §2 Agent 层 | 主 Agent + SubAgent 两级架构、插件 Agent 融合、通信层设计 | ADR-018 (DeepAgents) |
+| §3 UI 布局 | 7 分区布局、OKLCH 设计 Token、5 Store 状态管理 | ADR-019~021 |
+
+---
+
+## 5. 设计模式映射表（更新版）
+
+| 模块 | 场景 | 使用模式 |
+|------|------|----------|
+| 插件系统 | 插件生命周期管理 | **注册表模式** |
+| 插件系统 | 不同加载方式 | **策略模式** |
+| 共享模块 | 统一API入口 | **门面模式** |
+| 共享模块 | 插件事件通知 | **观察者模式** |
+| 文件系统抽象层 | 多存储后端 | **策略模式** + **适配器模式** |
+| 资产管理 | 多资产类型元数据提取 | **注册表模式** |
+| 资产管理 | SSE进度推送 | **观察者模式** |
+| 标签系统 | 层次化分类树 | **组合模式** |
+| 标签系统 | 标签实例共享 | **享元模式** |
+| AI服务 | 端点管理 + Key轮询 | **工厂方法** + **策略模式** |
+| 任务队列 | 任务状态生命周期 | **状态模式** |
+| 任务队列 | SSE广播+事件回调 | **观察者模式** |
+| 任务队列 | 任务对象 | **命令模式** |
+| AIGC元数据 | 与资产1:1绑定 | **值对象** |
+| 模型管理 | 7 子 service 聚合 | **门面模式** |
+| 模型管理 | BLAKE3/SHA256 双路径降级 | **策略模式** |
+| 模型管理 | 可取消扫描操作 | **命令模式** |
+| 模型管理 | 模型 lifecycle_state | **状态模式** |
+| 平台事件 | 插件回调 | **发布-订阅** |
+| 平台事件 | 外部AI API隔离 | **防腐层** |
+| Agent 层 | SubAgent 上下文隔离 | **委派模式** + **策略模式** |
+| Agent 层 | 会话状态持久化 | **备忘录模式** (Checkpointer) |
+| Agent 层 | Agent 事件流推送 | **观察者模式** (SSE stream) |
+| UI 布局 | 分区独立订阅 | **观察者模式** (Zustand selector) |
+| UI 布局 | DOM 缓存 + LRU 淘汰 | **缓存模式** |
+| UI 布局 | 设计 Token 变量化 | **策略模式** (OKLCH 主题切换) |
+
+---
+
+## 6. 暂不包含的模块（明确排除）
+
+| 模块 | 原因 | 处理 |
+|------|------|------|
+| 本地模型库管理 | 功能零散，非平台核心 | 后续由 ComfyUI 插件整合 |
+| 用户认证 | MVP为单用户桌面应用 | Plugin Registry 预留 user_id 字段 |
+| ONNX本地推理 | Rust ONNX生态不成熟 | Phase 4 |
+| 插件市场/商店 | 需要平台成熟后再建 | Phase 3 |
+
+---
+
+## 变更记录
+
+| 日期 | 版本 | 变更 |
+|------|------|------|
+| 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1 (09-model-management Plan 后知识回流)：§1.1 新增 09-model-management 模块表（6 模块全部 📐 Plan 完成）。§4.3 核心模块概览表新增 09 模型管理行。§4.4 依赖关系图新增 09 模块节点（复用 Storage/标签/下载 + 暴露 API 给 07 ComfyUI）。§5 设计模式映射表新增 4 行（门面/策略/命令/状态）。持久化层核心表新增 8 张 09 表名。变更记录追加 |
+| 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2 (10-app-shell Implement 后同步)：§3.0 更新为「实现完成」；§3.0a 更新为「✅ 实现完成」+ 补充实际组件树 + 实现细节（workbenchStore ~625 行、Zustand v5 useShallow 修复、DnD 状态字段、测试数据 215/216）+ 完整 DesktopShell 组件渲染树；§1.1 框架层状态更新为 ✅ Implement 完成；变更记录追加 |
+| 2026-07-06 | v3.0.0-alpha.17 | DOC SYNC #2 (02-asset-management + 03-default-asset-mount 双 Review APPROVED 后)：§1.1 实施状态段更新为阶段 1 全部完成（02 4.71/5.0 A级 + 03 4.43/5.0 B级）。§1.1 03 模块表全部 8 模块从 🟡 待实现 → 🟢 已实现（含 migration 013 补充）。§4.3 资产管理行更新为 ✅ 已完成（02+03 双 change，含默认挂载点保护）。变更范围更新为 9 文件（2 migrations + 7 修改），测试数据更新（52 后端 + 45 前端） |
+| 2026-07-06 | v3.0.0-alpha.16 | DOC SYNC #2 (07-diagnostic-feedback E2E 验收后)：§3.0 pages/ 从 7 个更新为 9 个（新增 DiagnosticTestPage + NotFoundPage 从占位升级为完整实现 + PluginPage）；App.tsx 路由表描述更新（9 页面 + 404 专用页面）；Sidebar 导航更新（新增 Diagnostic 菜单项，链接 /diagnostic-test）；§2.1 架构图新增 bug-triage agent；新增 §2.5 CodeBuddy Agent 清单（5 个 agent + AGENTS.md 注册） |
+| 2026-07-06 | v3.0.0-alpha.15 | DOC SYNC #1 (03-default-asset-mount plan 后知识回流)：§1.1 新增 03-default-asset-mount 模块表（7 个模块，全部 🟡 待实现）+ 变更范围摘要。§4.3 资产管理行追加 [ADDITIVE 03] 默认挂载点保护标注。实施状态段新增 03 下一阶段信息 |
+| 2026-07-06 | v3.0.0-alpha.14 | DOC SYNC #2 (02-asset-management 代码完成后审计)：§4.3 资产管理行从"Contract 完成"更新为"✅ 已完成（241 tests, 0 failures）"。§1.1 拆分为基础层 + 02 新增模块两部分，新增 10 个后端模块（models/asset/aigc_meta/storage_mount/scanner + services/storage/scanner/metadata/thumbnail + api/assets/storage_mounts）标记 🟢。前端表新增 sse-bridge + types/asset.ts + assetStore + useAssets/useAssetDetail/useScanProgress + components/assets（16 组件）。所有端点与 contracts 1:1 对齐（11 endpoints）。 |
+| 2026-07-06 | v3.0.0-alpha.13 | DOC SYNC #1 (02-asset-management Contract 后审计)：§4.3 核心模块概览表资产管理行新增"Contract 完成 (02-asset-management)"标记；审计确认 contracts 与 schema.sql 完全一致；module doc (01-asset-management.md) 发现 15+ 处差异标记为 ⚠️ 待 DOC SYNC #2 同步 |
+| 2026-07-06 | v3.0.0-alpha.11 | DOC SYNC #3：§1.1 实施状态段更新 — 阶段 0b 完成确认（Axum 集成、SQLx migration 12 表、PluginRegistry、前端骨架）；Review 4.580/5 CONDITIONAL PASS 知识回流；标注全部 tsc 0 errors + vitest 34/34 通过 |
+| 2026-07-06 | v3.0.0-alpha.10 | DOC SYNC #2：§1.1 后端 10 模块全部标记为 🟢 已实现；新增前端共享模块实现状态表（api-client/events/types/stores/hooks/components）；更新启动流程引用为 lib.rs 9 步实现 |
+| 2026-07-06 | v3.0.0-alpha.9 | 新增 §1.1 后端模块实现状态表：01-scaffold-foundation 规划的 10 个后端模块（config/db/migrations/models/services/api/utils）标注为 🟡 待 implement；标注 Axum 架构决策与通信方式 |
+| 2026-07-06 | v3.0.0-alpha.8 | 新增 §3.0 当前实施状态：00-base-prepare 交付的 AppShell 布局 + 26 个 .tsx 文件结构 + 设计 Token 实际取值（Tailwind v4 深色色板、Fira Code/Sans、@base-ui/react）；§3.1 重命名为「目标 7 分区布局方案」 |
+| 2026-07-06 | v3.0.0-alpha.7 | 新增 §2 Agent 层（主 Agent + SubAgent 两级架构、插件 Agent 融合、通信层设计）和 §3 UI 布局（7 分区布局、OKLCH 设计 Token、5 Store 状态管理）；原 §2-4 顺延为 §4-6；更新跨模块通信矩阵和设计模式映射表 |
+| 2026-07-05 | v3.0.0-alpha.6 | 文档精简：modules.md 的依赖关系图+通信矩阵并入蓝图；§2.3-2.7 替换为模块概览表；删除 architecture-quality-review / feedback-resolution 冗余文档 |
+| 2026-06-13 | v3.0.0-alpha.3 | 全面融入插件体系：Plugin Registry + 平台SDK + 标签scope + 任务回调 + manifest设计 |
+| 2026-06-13 | v3.0.0-alpha.2 | 文件系统抽象层、标签分类树、AIGC元数据独立、排除模型库 |
+| 2026-06-13 | v3.0.0-alpha | 初始PRD草案 |

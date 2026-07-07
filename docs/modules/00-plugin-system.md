@@ -1,0 +1,366 @@
+# 模块 0: 插件系统
+
+> **版本**: v3.0.0-alpha.9  
+> **依赖**: 无（平台基础模块）  
+> **被依赖**: 资产管理、AI服务、任务队列、标签系统、共享模块、Workbench App Shell（10-app-shell）  
+> **实施状态**: 🟢 已实现 — 01-scaffold-foundation 完成（Review 4.580/5 CONDITIONAL PASS）。PluginRegistry（扫描/启用/禁用/重扫）+ 6 REST 端点 + SSE 事件流 + plugin_registry 表 migration + 前端 PluginManager + PluginOutlet + pluginStore。  
+> **10-app-shell 关系**: `moduleRegistryStore`（Workbench 模块注册）与 `pluginStore`（插件管理）职责不同：前者管理业务模块向 Workbench 容器的注册（ModuleDef），后者管理插件的启用/禁用生命周期。两者独立运行，无直接依赖。
+
+---
+
+## 1. 职责边界
+
+插件系统管理所有 AIGC 应用插件的生命周期。它是平台的**扩展机制**，不是平台的功能之一。
+
+**做什么**:
+- 扫描 `src/plugins/` 目录发现插件
+- 验证 `manifest.json` 格式和权限声明
+- 管理插件启用/禁用状态（持久化到 `plugin_registry` 表）
+- 动态注册插件路由和侧边栏菜单
+- 根据 manifest 创建标签维度和预置标签值
+- 为每个插件创建隔离的数据目录
+
+**不做什么**:
+- 不执行插件的业务逻辑
+- 不管理插件间的通信（插件隔离是原则）
+- 不提供插件在线分发（MVP 阶段插件在项目内）
+
+### 与其他模块的关系
+
+```
+插件系统 → 标签系统: manifest.tag_dimensions → 自动创建 tag_categories + tags（scope=app:{id}）
+插件系统 → 任务队列: 插件提交任务时 Header X-Plugin-ID → aigc_tasks.source
+插件系统 → 资产管理: 插件通过共享模块调用 AssetAPI
+插件系统 → 共享模块: 插件通过 @shared/ 路径别名引用
+```
+
+---
+
+## 2. 设计模式
+
+| 模式 | 场景 | 实现 |
+|------|------|------|
+| **注册表模式** | PluginRegistry 维护所有插件 | Rust 后端：HashMap<String, PluginManifest> + SQLite 持久化 |
+| **观察者模式** | 插件启用/禁用事件通知 | 通过 broadcast channel 通知前端重载路由 |
+| **策略模式** | 插件加载方式 | 内联组件（lazy import） vs 预留 iframe 隔离 |
+
+---
+
+## 3. 数据模型
+
+### 3.1 plugin_registry 表
+
+```sql
+CREATE TABLE plugin_registry (
+    id              TEXT PRIMARY KEY,         -- e.g. "drama-bench"
+    name            TEXT NOT NULL,            -- "剧本创作台"
+    version         TEXT NOT NULL,            -- "1.0.0"
+    enabled         INTEGER NOT NULL DEFAULT 0,
+    manifest_json   TEXT NOT NULL,            -- 完整的 manifest.json 内容
+    data_dir        TEXT,                     -- 插件数据目录路径
+    installed_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+### 3.2 manifest.json 规范
+
+```json
+{
+  "$schema": "./manifest-schema.json",
+  "id": "drama-bench",
+  "name": "剧本创作台",
+  "version": "1.0.0",
+  "description": "AI辅助剧本创作工具",
+  "platform_version": ">=3.0.0",
+  "entry": "index.tsx",
+  "permissions": [
+    "assets:read",
+    "tasks:create",
+    "tasks:read",
+    "tags:read",
+    "tags:write"
+  ],
+  "tag_dimensions": [
+    {
+      "key": "drama_role",
+      "name": "剧本角色",
+      "parent": null,
+      "preset_values": ["主角", "配角", "群演"]
+    },
+    {
+      "key": "drama_episode",
+      "name": "剧本集数",
+      "parent": null
+    }
+  ],
+  "ui_contributions": {
+    "sidebar_menu": {
+      "label": "剧本创作",
+      "icon": "drama",
+      "order": 1
+    },
+    "routes": ["/plugins/drama-bench/*"]
+  }
+}
+```
+
+### 3.3 字段说明
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `id` | ✅ | 唯一标识，kebab-case，与目录名一致 |
+| `name` | ✅ | 人类可读名称 |
+| `version` | ✅ | 语义化版本 |
+| `platform_version` | ✅ | 要求的平台最低版本。支持 `>=3.0.0` 格式（`semver` crate 解析）。不支持 `^`/`~` 范围。 |
+| `entry` | ✅ | 插件入口组件文件（相对于插件目录） |
+| `permissions` | ✅ | 能力声明数组，平台在 API 层校验 |
+| `tag_dimensions` | 否 | 插件需要的标签维度，解析时自动创建 |
+| `tag_dimensions[].preset_values` | 否 | 预置标签值，自动写入 tags 表 |
+| `ui_contributions` | 否 | 插件注册的 UI 贡献点 |
+
+> 完整 JSON Schema 定义见 [manifest-schema.json](../manifest-schema.json)。PluginRegistry 加载时使用此 Schema 校验。
+
+### 3.4 权限清单
+
+| 权限标识 | 允许的操作 |
+|----------|-----------|
+| `assets:read` | 查询资产列表、详情、内容、缩略图 |
+| `assets:write` | 触发扫描、删除资产 |
+| `tasks:create` | 提交 AIGC 任务 |
+| `tasks:read` | 查询任务状态、订阅任务事件 |
+| `tasks:cancel` | 取消进行中的任务 |
+| `tags:read` | 查询标签、标签维度 |
+| `tags:write` | 创建/修改/删除标签 |
+| `config:read` | 读取插件自身配置 |
+| `config:write` | 写入插件自身配置 |
+
+---
+
+## 4. API 设计
+
+### 4.1 插件管理 API
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/plugins` | 列出所有已发现的插件 |
+| GET | `/api/v1/plugins/:id` | 获取单个插件的详情 |
+| POST | `/api/v1/plugins/:id/enable` | 启用插件 |
+| POST | `/api/v1/plugins/:id/disable` | 禁用插件 |
+
+### 4.2 插件配置 API
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/plugins/:id/config` | 读取插件配置 |
+| PUT | `/api/v1/plugins/:id/config` | 写入插件配置 |
+
+> 共享模块中的 `PluginAPI` 封装了上述接口，插件开发者不需要直接调 HTTP。
+
+---
+
+## 5. 关键流程
+
+### 5.1 插件发现与注册
+
+```
+平台启动 (main.rs)
+  → PluginRegistry::scan("src/plugins/")
+  → 遍历每个子目录:
+      1. 读取 manifest.json
+      2. 校验 JSON Schema
+      3. 校验 platform_version 兼容性
+      4. 检查 plugin_registry 表：
+         - 不存在 → INSERT (enabled=false)
+         - 存在 → 比对 version，不同则 UPDATE manifest_json
+      5. 如果 enabled=true：
+         a. 根据 manifest.tag_dimensions 创建/更新标签维度和预置值
+         b. 注册 React Router 路由
+         c. 注册侧边栏菜单
+```
+
+### 5.2 插件启用
+
+```
+用户点击"启用" → POST /api/v1/plugins/:id/enable
+  → PluginRegistry::enable(id)
+  → 更新 plugin_registry.enabled = true
+  → 执行标签维度创建
+  → 通过 broadcast channel 通知前端：
+      → 前端 PluginLoader 动态懒加载插件入口组件
+      → 注册到 React Router
+      → 侧边栏添加菜单项
+```
+
+### 5.3 插件运行
+
+```
+用户点击侧边栏菜单 → React Router 匹配 /plugins/drama-bench/*
+  → 加载插件入口组件 (React.lazy import)
+  → 插件内部 @shared/api-client 调平台 API
+  → Header 自动附加 X-Plugin-ID: drama-bench
+  → 平台校验权限 → 执行操作 → 返回结果
+```
+
+---
+
+## 6. 权限校验方案
+
+### 6.1 Axum Middleware 层实现
+
+```
+请求进入 → PluginPermissionLayer (Tower Layer)
+  → 读取 Header X-Plugin-ID
+  → 如果为空 → pass（平台 UI 自身调用，全权限）
+  → DB 查询 plugin_registry → manifest.permissions
+  → 请求路径匹配 RoutePermissionMap:
+      GET  /api/v1/assets              → assets:read
+      POST /api/v1/aigc/tasks           → tasks:create
+      PUT  /api/v1/assets/:id/tags      → tags:write
+      ...
+  → permissions 包含所需权限 → pass
+  → 不包含 → 403 Forbidden + 错误码 501004
+```
+
+RoutePermissionMap 在应用启动时从路由定义中构建，不需要每个 handler 手动校验。
+
+### 6.2 Phase 1 隔离边界（明确标注）
+
+Phase 1 的插件隔离是基于**约定**的，不是沙箱级别的：
+
+| 插件可以做 | 插件不应做（约定） | 实际能否阻止 |
+|-----------|-------------------|:---:|
+| 通过 @shared/ 调平台 API | 直接 fetch 第三方 API | ❌ 无法阻止 |
+| 在自己的插件目录读写文件 | 访问其他插件数据目录 | ❌ 约定 |
+| 订阅 events 事件 | 修改平台 DOM / CSS 变量 | ❌ 约定 |
+| 使用 localStorage | 读取其他插件存储的 key | ❌ 约定 |
+
+> **明确声明**: Phase 1 的隔离基于开发者约定，非运行时沙箱。用户应只安装可信来源的插件。Phase 3 将引入 iframe 隔离。
+
+### 6.3 插件 Error Boundary（Phase 1）
+
+每个插件路由必须包裹 Error Boundary，防止一个插件的崩溃影响整个应用：
+
+```tsx
+// PluginOutlet.tsx
+function PluginErrorBoundary({ pluginId, children, onReset }: {
+  pluginId: string; children: React.ReactNode; onReset: () => void;
+}) {
+  return (
+    <ErrorBoundary
+      fallback={({ error }) => (
+        <div class="plugin-error-boundary">
+          <h3>插件 "{pluginId}" 发生错误</h3>
+          <p>{error.message}</p>
+          <button onClick={onReset}>重新加载插件</button>
+        </div>
+      )}
+      onReset={onReset}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+// App.tsx 使用:
+<Route path="/plugins/:pluginId/*" element={
+  <PluginErrorBoundary
+    pluginId={pluginId}
+    onReset={() => {/* 重新 lazy import 插件组件 */}}
+  >
+    <Suspense fallback={<PluginLoading />}>
+      <PluginComponent />
+    </Suspense>
+  </PluginErrorBoundary>
+} />
+```
+
+### 6.4 插件 API 速率限制（Phase 1）
+
+所有 `/api/v1/` 路由必须添加基于 `X-Plugin-ID` 的简易速率限制：
+
+```rust
+// Axum Router 层
+Router::new()
+    .layer(PluginRateLimitLayer::new(
+        max_requests_per_second: 30,  // 每个插件每秒最多 30 次 API 调用
+        burst_size: 10,                // 突发容许
+    ));
+```
+
+实现: Tower Layer，从 Header 读取 `X-Plugin-ID`，内存中维护 per-plugin token bucket。空 Header（平台 UI 调用）不限制。
+
+---
+
+## 7. 插件卸载与数据清理
+
+| 操作 | 标签维度 (scope=app:{id}) | 任务记录 (source=plugin:{id}) | 数据目录 | 配置 |
+|------|--------------------------|------------------------------|----------|------|
+| **禁用** | 保留（标签关联的资产不受影响） | 保留（历史审计） | 保留 | 保留 |
+| **删除插件目录** | 保留（不自动清理） | 保留 | 不自动删除 | 不自动删除 |
+
+清理逻辑：用户可在设置中手动"清除插件数据"，此操作不可逆。Phase 1 不提供自动清理 — 先观察实际使用模式再决定。
+
+**"重置插件数据"按钮**（Phase 1 提供，应对反复安装/卸载导致的数据目录堆积）:
+- 清空插件数据目录但保留目录结构
+- 删除该插件 scope=app:{id} 的标签（CASCADE 到 asset_tags）
+- 保留任务记录（source=plugin:{id} 的任务保留，用于审计）
+- 不可逆操作，带确认弹窗
+
+---
+
+## 8. 错误处理
+
+| 错误码 | 场景 | HTTP 状态码 |
+|--------|------|------------|
+| 501001 | 插件目录不存在或无 manifest | 404 |
+| 501002 | 插件未启用 | 403 |
+| 501003 | manifest JSON Schema 校验失败 | 400 |
+| 501004 | 插件权限不足 | 403 |
+| 501005 | platform_version 不兼容 | 400 |
+| 501006 | 重复启用/禁用 | 409 |
+
+---
+
+## 9. 代码实现路径（01-scaffold-foundation 交付）
+
+| 层次 | 文件 | 职责 |
+|------|------|------|
+| **DB** | `src-tauri/src/db/migrations/010_plugin_registry.sql` | plugin_registry 表 DDL |
+| **Service** | `src-tauri/src/services/plugin_registry.rs` | 扫描/启用/禁用/重扫 + ScanResult + broadcast channel |
+| **API** | `src-tauri/src/api/plugins.rs` | 6 REST 端点（list/get/toggle/rescan/dimensions） |
+| **API** | `src-tauri/src/api/events.rs` | SSE `/api/v1/events/plugin` + 30s heartbeat |
+| **Models** | `src-tauri/src/models/common.rs` | ApiResponse\<T\> + HealthCheckResponse |
+| **Store** | `src/shared/stores/pluginStore.ts` | Zustand 5 — 插件列表 + 菜单项 + 启用/禁用 actions |
+| **Hook** | `src/shared/hooks/usePlugin.ts` | React Hook — 封装插件 API 调用 |
+| **Component** | `src/components/plugins/PluginManager.tsx` | 插件管理面板（列表 + 启用/禁用开关） |
+| **Component** | `src/components/plugins/PluginOutlet.tsx` | 动态路由出口 + Error Boundary |
+| **Page** | `src/pages/PluginsPage.tsx` | 插件管理页面（集成 PluginManager） |
+| **Page** | `src/pages/PluginPage.tsx` | 插件动态路由页面（集成 PluginOutlet） |
+
+> 完整启动流程（9 步）见 `src-tauri/src/lib.rs`，路由注册见 `src-tauri/src/api/mod.rs`。
+
+## 10. Phase 范围
+
+| 功能 | Phase 1 | 说明 |
+|------|---------|------|
+| 目录扫描 + manifest 解析 | ✅ | |
+| 启用/禁用管理 | ✅ | |
+| 标签维度自动创建 | ✅ | |
+| 侧边栏菜单注册 | ✅ | |
+| React Router 动态路由 | ✅ | |
+| 权限校验 | ✅ | |
+| 插件配置读写 | ✅ | |
+| 插件版本更新检测 | Phase 2 | |
+| iframe 隔离加载 | Phase 3 | 预留策略，当前只用 lazy import |
+| 插件间事件总线 | Phase 3 | |
+| 插件市场 | Phase 4 | |
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | DOC SYNC #2：实施状态更新为 🟢 已实现；新增 §9 代码实现路径表（DB/Service/API/Store/Hook/Component 11 个文件） |
+| 2026-06-13 | 初始版本 |
