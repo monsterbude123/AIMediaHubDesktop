@@ -1,0 +1,4 @@
+-- Migration 013: Placeholder — bridges version gap from cherry-pick resolution
+-- The original 013_default_mount.sql (is_default column) was consolidated into 014_default_mount.sql
+-- This no-op migration ensures migration version continuity for databases that previously applied the old 013
+-- ponytail: 占位迁移桥接 cherry-pick 版本缺口 | 触发条件: 确认旧数据库不再使用时移除此占位符 | 添加日期: 2026-07-06

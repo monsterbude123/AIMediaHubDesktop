@@ -137,3 +137,5 @@ CLAUDE.MD
 
 pnpm-lock.yaml
 package-lock.json
+
+Cargo.lock

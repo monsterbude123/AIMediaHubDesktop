@@ -1,0 +1,10 @@
+const l = require('lucide-react');
+const keys = Object.keys(l);
+console.log('Total exports:', keys.length);
+console.log('Folder icons:', keys.filter(k => k.includes('Folder')));
+console.log('Bot icons:', keys.filter(k => k.includes('Bot')));
+console.log('Puzzle icons:', keys.filter(k => k.includes('Puzzle')));
+console.log('Tag icons:', keys.filter(k => k.includes('Tag')));
+console.log('List icons:', keys.filter(k => k.includes('List')));
+console.log('HardDrive icons:', keys.filter(k => k.includes('HardDrive')));
+console.log('Sample types:', keys.slice(0, 5).map(k => `${k}: ${typeof l[k]}`));
