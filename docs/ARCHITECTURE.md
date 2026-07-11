@@ -1,7 +1,7 @@
 # AIGC Media Hub v3 — 模块布局全景图
 
-> **版本**: v3.0.0-alpha.23  
-> **日期**: 2026-07-09  
+> **版本**: v3.0.0-alpha.24  
+> **日期**: 2026-07-10  
 > **核心理念**: 平台是壳（资产/AI路由/任务队列/标签体系），插件是肉（剧本创作台/视频编辑/无限画布/...），零侵入扩展
 
 ---
@@ -143,6 +143,97 @@
 | **前端 components/models** | `src/components/models/` | 12 个 UI 组件（ModelCard/ModelDetail/FilterBar/ScannerDialog/TagPicker/DependencyList/RecommendPanel/ArchiveDialog/DiskUsagePanel/DownloadDialog/JSONViewer/OrphanList） | 📐 Plan 完成 |
 
 > **变更范围**: 预估 ~14-19 天，35 task 按 7 capability 拆分（c1 Data Layer → c2 Scanner → c3 Detail View → c4 Organization → c5 Recommend → c6 Cold Storage → c7 Ecosystem）。依赖 04-tag-system（复用 tags 主表）、03-task-queue（扩展 Capability::ModelDownload）、01-asset-management（复用 Storage trait）。详见 [09-model-management.md](modules/09-model-management.md)。
+
+#### 12-bottom-panel-logs 新增模块（✅ Implement 完成，Review 4.43/5.0 APPROVED）
+
+> **DOC SYNC #2 完成**（2026-07-10，doc-updater 委派）→ **Phase 9 Archive 完成（2026-07-10）→ 迁移至 `../archive/done/12-bottom-panel-logs/`**。详见 [12-bottom-panel-logs](../archive/done/12-bottom-panel-logs/) + [acceptance-scorecard](../archive/done/12-bottom-panel-logs/acceptance-scorecard.md) + [acceptance-scorecard-ea9d303.md](../archive/done/12-bottom-panel-logs/acceptance-scorecard-ea9d303.md)（新评审 4.45/5.0 含 Round 1+2+3 崩溃修复）。
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **utils/tracing_init** | `src-tauri/src/utils/tracing_init.rs` | 追加 `LogsLayer` + `buffer` + `broadcaster` 初始化链路（ring buffer 10K + broadcast cap=1024） | 🟢 已实现 |
+| **services/logs** | `src-tauri/src/services/logs/{mod,buffer,layer,sensitive,filter,handlers,stream,events}.rs` (8 文件) | LogsBufferState + SharedLogsBuffer + LogsLayer (tracing::Layer) + 14 键敏感字段过滤 + LogFilterParams 校验 + 4 端点 handler + SSE handler + LogClear/LogError 事件 | 🟢 已实现 |
+| **api/logs** | `src-tauri/src/api/logs/mod.rs` | 4 端点：GET /api/logs + GET /api/logs/stream (SSE) + DELETE /api/logs + GET /api/logs/export | 🟢 已实现 |
+| **前端 LogsView** | `src/components/bottom-panel/logs/LogsView.tsx` | 主组件（react-virtuoso 10K 虚拟滚动 + 级别/源过滤 + 搜索 + SSE 重连横幅） | 🟢 已实现 |
+| **前端 LogFilterBar / LogList / LogRow / LogToolbar** | `src/components/bottom-panel/logs/{LogFilterBar,LogList,LogRow,LogToolbar}.tsx` | 过滤栏 + 虚拟列表 + 单行 + 工具栏（复制/导出/清空/自动滚动） | 🟢 已实现 |
+| **前端 SseReconnectBanner** | `src/components/bottom-panel/logs/SseReconnectBanner.tsx` | SSE 4 状态横幅（首次断开/重连中/失败/恢复） | 🟢 已实现 |
+| **前端 useLogStream** | `src/components/bottom-panel/logs/useLogStream.ts` | React Hook — SSE 订阅 + dedupe by id + cap 10000 + 状态机 | 🟢 已实现 |
+| **前端 logFilterStore** | `src/components/bottom-panel/logs/logFilterStore.ts` | Zustand 5 — 过滤参数（level/source/textQuery）+ 自动滚动开关 | 🟢 已实现 |
+| **前端 LogsDataSource** | `src/components/bottom-panel/logs/LogsDataSource.ts` | TabDataSource<LogEntry> 抽象首个实现（11 协调 change 派生） | 🟢 已实现 |
+| **前端 logsApi** | `src/shared/api-client.ts` | 4 方法：get / stream / delete / export（透传过滤参数） | 🟢 已实现 |
+| **前端 types/logs** | `src/components/bottom-panel/logs/types.ts` | LogEntry / LogLevel / LogSource / GetLogsParams 类型镜像 | 🟢 已实现 |
+
+> **变更范围**: 31 个文件（8 后端 + 12 前端 + 8 前端测试 + 1 BottomPanelContent 集成 + 6 共享抽象修改）。**Review 4.43/5.0 APPROVE**（新评审 4.45/5.0 含 Round 1+2+3 崩溃修复）：4 端点 + SSE 4 事件 + 6 错误码 100% 字面契约对齐 + 22 Rust contract test + 8 React 测试文件 + 9 RED→GREEN bug 修复。详见 [acceptance-scorecard](../archive/done/12-bottom-panel-logs/acceptance-scorecard.md) + [acceptance-scorecard-ea9d303.md](../archive/done/12-bottom-panel-logs/acceptance-scorecard-ea9d303.md)。
+
+#### 18-diagnostic-issues-api 新增模块（✅ Implement 完成，Review 4.43/5.0 APPROVED）
+
+> **DOC SYNC #2 完成**（2026-07-10，doc-updater 委派）。详见 [18-diagnostic-issues-api](../specs/changes/18-diagnostic-issues-api/) + [acceptance-scorecard](../specs/changes/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次新建）。
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **services/diagnostic** | `src-tauri/src/services/diagnostic.rs` | `emit_diagnostic_issue()` 公共 API（签名锁定 design §2.4 D5）+ SQLite 写入 + `block_in_place` 防阻塞 + 5 单元测试 | 🟢 已实现 |
+| **api/diagnostic** | `src-tauri/src/api/diagnostic.rs` | 4 端点：GET /api/diagnostics/issues + DELETE /api/diagnostics/issues (?resolved=true) + DELETE /api/diagnostics/issues/{id} + GET /api/diagnostics/export (ZIP 3 文件) — M1 迁移（19 引发）：单数路径 301 永久重定向到复数路径（1 release 兼容期）| 🟢 已实现 |
+| **models/diagnostic** | `src-tauri/src/models/diagnostic.rs` | DiagnosticIssueRow/Detail + DiagnosticLevel/Source 枚举 + IssuesListQuery + ExportMeta | 🟢 已实现 |
+| **db/migrations/015** | `src-tauri/src/db/migrations/015_diagnostic_issues.sql` | 1 张表 `diagnostic_issues`（9 列 + CHECK 约束）+ 2 索引 (`idx_diag_resolved` / `idx_diag_created`) | 🟢 已实现 |
+| **前端 types/diagnostic** | `src/shared/types/diagnostic.ts` | DiagnosticIssue / DiagnosticLevel / DiagnosticSource / ListIssuesParams（消费 15 契约） | 🟢 已实现 |
+| **前端 diagnosticApi** | `src/shared/api-client.ts` | 4 方法：list / deleteOne / clearResolved / exportZip | 🟢 已实现 |
+| **15 消费方契约** | `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` | 字面引用 `/api/diagnostics/*` 4 端点（19 M1 迁移后）— 18 实施后**消费方零回流** | 🟢 已验证（15 校准就绪） |
+
+> **变更范围**: 5 个后端文件 + 2 个前端文件 + 1 张新表（`diagnostic_issues`）+ 1 个新依赖（`zip = "2"` deflate）。**Review 4.43/5.0 APPROVE**：4 端点 + 9 字段 + 11 错误场景 100% 字面契约对齐 + 13 单元 + 18 contract test = 31/31 通过 + 9 RED→GREEN bug 修复 + emit 公共 API 签名锁定。详见 [acceptance-scorecard](../specs/changes/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次 DOC SYNC #2 新建）。
+
+#### 19-source-health-monitor 新增模块（📐 Plan Approved，DOC SYNC #1 完成 2026-07-11）
+
+10 个日志源通道（AXUM / SCANNER / DB / ASSET / PLUGIN / AIGC / HTTP / DIAGNOSTIC / SSE / WORKBENCH）的实时健康度监控 + 启动联通测试 + 异常双重反馈 + 18-diagnostic 路径复数化迁移。
+
+**API 端点**（[design.md §6.3](../archive/done/19-source-health-monitor/design.md)）：
+- `GET /api/diagnostics/connectivity`（🆕 19 新增，启动联通测试）
+- `GET /api/diagnostics/issues`（从 `/api/diagnostic/issues` 改名，1 release 301 重定向）
+- `DELETE /api/diagnostics/issues`（同名改名）
+- `DELETE /api/diagnostics/issues/{id}`（同名改名）
+- `GET /api/diagnostics/export`（同名改名）
+
+**关键设计**（[ADR-27](adr.md#adr-27) 决策）：
+- **被动轮询 + 现有事件聚合**（不新增 SSE 事件）
+- 启动 1s 内主动调 `GET /api/diagnostics/connectivity` → LogFilterBar 10 source 圆点显示
+- 运行时通过 `useLogStream` 聚合 `lastSeenBySource` → `useSourceHealth` 5s 周期扫描
+- 沉寂 → `SourceHealthBanner` 提示 + `emitDiagnosticIssue` 写 diagnostic 日志
+
+**数据流**：
+```
+应用启动 → 10 service init → service_registry.readiness_report() 缓存
+  → t=0s 前端渲染 LogFilterBar（10 按钮，灰点初态）
+  → t=1s useSourceHealth → GET /api/diagnostics/connectivity → 圆点显示
+持续 logs:log CustomEvent → lastSeenBySource 更新 → 5s 扫描 → 状态切换
+```
+
+**模块新增**：
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:---:|
+| **后端 models/connectivity** | `src-tauri/src/models/connectivity.rs` | ConnectivityReport / SourceReadiness / ReadinessStatus struct | 📐 Plan |
+| **后端 services/source_health** | `src-tauri/src/services/source_health.rs` | 10 source readiness 检测逻辑 | 📐 Plan |
+| **后端 api/diagnostic** | `src-tauri/src/api/diagnostic.rs` | `connectivity()` handler（追加） + 4 路由字符串改复数 + 单数旧路径 301 重定向（M1 迁移） | 📐 Plan |
+| **前端 hooks/useSourceHealth** | `src/hooks/useSourceHealth.ts` | 活跃度 + 联通整合 hook（5s timer + 1s 启动联通 + 60s emit 幂等） | 📐 Plan |
+| **前端 components/shared** | `SourceHealthDot.tsx` + `SourceHealthTooltip.tsx` | 2×2 圆点组件 + hover tooltip | 📐 Plan |
+| **前端 components/bottom-panel/logs** | `SourceHealthBanner.tsx` | 异常提示条（折叠/展开） | 📐 Plan |
+| **前端 shared/api-client** | `diagnosticsApi` (复数) | 5 方法集中化 client | 📐 Plan |
+| **前端 shared/stores** | `settingsStore` +3 字段 | thresholdMs / checkIntervalMs / diagCooldownMs | 📐 Plan |
+| **前端 shared/module-registry** | `DIAGNOSTIC_HEALTH_CONTRIBUTION` | ModuleConfigContribution 协议接入 SystemSettingsPage | 📐 Plan |
+| **前端 shared/types** | `sourceHealth.ts` + `sourceHealthConfig.ts` + `connectivity.ts` | SourceHealth / SourceHealthConfigFields / ConnectivityResponse 类型 | 📐 Plan |
+
+**关键数据**：[design.md §6](../archive/done/19-source-health-monitor/design.md) D1-D8 决策 + 29 任务 / 6 🔴RED + M1-M5 迁移策略 + 22 contract test + 3 P0 E2E（启动联通/沉寂检测/阈值实时生效）。详见 [19-source-health-monitor](../archive/done/19-source-health-monitor/)。
+
+#### BottomPanel 5-Tab 进度（11-bottom-panel-shared 协调 — 2026-07-10 DOC SYNC #2 更新）
+
+> **DOC SYNC #2 合并更新**（12 + 18 实施 + Review 完成，从 Plan → Implement → Review → APPROVE）
+
+| Tab | Change | 阶段 | 数据源 | 状态 |
+|-----|--------|------|--------|:----:|
+| **Logs** | 12-bottom-panel-logs | Implement → Review → **APPROVE 4.43/5.0** | `/api/logs/*` + SSE `/api/logs/stream` | 🟢 已实现 |
+| **Problems** | 15-bottom-panel-problems | Contract ✅ → 18 Accept 后启 Plan（消费 `/api/diagnostics/*` 4 端点） | 18 已提供 | 🟢 Contract 完成（消费方契约已锁） |
+| **Output** | 14-bottom-panel-output | ⏸️ Proposal 暂缓（PoC 接入方 + SSE 决策） | 待定 | ⏸️ 暂缓 |
+| **Queue** | 16-bottom-panel-queue | Contract ✅ → 硬门禁等 05-task-queue Accept | 05 提供 | 🟢 Contract 完成 |
+| **Terminal** | 13-bottom-panel-terminal | ⏸️ Proposal 暂缓（PoC + 沙箱严格度） | 待定 | ⏸️ 暂缓 |
+
+**关键路径（DOC SYNC #2 后）**: 12 + 18 实施 + Review APPROVE → 18 emit 公共 API 已就位（待 15/02/05/09 集成消费）→ 15 等 18 Accept 后启 Plan（消费 18 端点，**消费方零回流已验证**）→ 16 等 05 Accept（消费 05 队列 API）。
 
 #### 03-default-asset-mount 新增模块（ADDITIVE 增量，✅ 已完成）
 
@@ -422,7 +513,7 @@ src-tauri/:
 - `sidebarTabs?`: Sidebar 内注册的 Tab 组（`{ id, label, icon, component }[]`）
 - `rightPanelComponent?`: 右侧辅助面板组件（可选）
 
-> 📘 **接入标准**: 下游模块接入前必须阅读 [模块接入标准 v1.0](specs/changes/10-app-shell/module-integration-standard.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 命名约定 + 验证清单）。
+> 📘 **接入标准**: 下游模块接入前必须阅读 [模块接入标准 v1.2](standards/module-integration.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 命名约定 + 验证清单）。
 
 **与 02-asset-management 的嵌入关系**:
 - `AssetsPage` → `AssetsModuleView`（Workbench 中的模块 Tab）
@@ -466,7 +557,7 @@ DesktopShell.tsx
 ```
 
 **关键数据**:
-- 10-app-shell change 目录: `docs/specs/changes/10-app-shell/`
+- 10-app-shell change 目录: `docs/archive/done/10-app-shell/`
 - 工件: spec.md ✅ + contracts/ (domain-models.md + events.md) ✅ + design.md ✅ + tasks.md ✅ (25 任务 / 7 Phase / ~59h)
 - 原型: 6 个（workbench / tab-dragging / module-embedding / bottom-panel / side-effects / README）
 - 实际新增/修改: 23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件
@@ -520,7 +611,7 @@ DesktopShell.tsx
 | **业务模块** | `useAppConfigStore.contributions` 数组中自己的条目 | 通过 `registerContribution` 贡献设置项 / 订阅自身字段 | 直接调用 `setUiTheme` / `setDiagnosticEnabled` 等容器 setter |
 | **SystemSettingsPage** | — | 读取 `contributions` 渲染所有贡献字段 | 硬编码任何业务模块的字段 |
 
-**ModuleConfigContribution 协议**（`specs/changes/10-app-shell/module-integration-standard.md` §4）:
+**ModuleConfigContribution 协议**（`standards/module-integration.md` §4）:
 
 ```typescript
 interface ModuleConfigContribution {
@@ -627,7 +718,7 @@ useDragTab.onDrop(e, leafId, feasibilityRect)
 
 > 启动原因：C14 复评通过后用户浏览器验证新发现 4 个 Workbench 布局回归问题（Tab 双行显示 / 拖动分屏中间线抖动 / 二次分屏变黑 / 分屏后 tab 没有 per-pane 分组）。
 > 增量批次：C15-1 TabPane per-leaf TabBar 恢复 + C15-2 SplitResizeHandle 拖动无抖动 + C15-3 嵌套 split wrapper 强制 flex 容器 + C15-2 衍生 mousedown 容器解析硬编码兜底移除。
-> 关联契约：`specs/changes/10-app-shell/contracts/domain-models.md` §C15.1-§C15.4 / `api-contracts.md` §C15.1 / `events.md` §C15.1-§C15.4 / `validation-rules.md` §C15.1-§C15.6。
+> 关联契约：`archive/done/10-app-shell/contracts/domain-models.md` §C15.1-§C15.4 / `api-contracts.md` §C15.1 / `events.md` §C15.1-§C15.4 / `validation-rules.md` §C15.1-§C15.6。
 
 #### 3.0d.1 TabPane per-leaf TabBar 恢复（修 Bug 1 + Bug 4）
 
@@ -687,10 +778,10 @@ useDragTab.onDrop(e, leafId, feasibilityRect)
 
 | 术语 | 类别 | 定义位置 | spec 行为引用 | 实现位置 |
 |------|------|----------|----------------|----------|
-| **`WorkbenchTabBar.leafScope`** | API prop | [domain-models.md §C15.1](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-03 | `src/components/layout/WorkbenchTabBar.tsx` |
-| **`SplitResizeHandle.containerSizeRef`** | 内部 ref | [domain-models.md §C15.2](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-02 | `src/components/layout/SplitRoot.tsx` |
-| **`FlexContainerHint`** (`FlexContainerClassName`) | 类型别名 | [domain-models.md §C15.3](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-01 | `src/components/layout/SplitRoot.tsx` |
-| **`GlobalTabBarCondition`** | 谓词函数 | [domain-models.md §C15.4](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-04 | `src/components/layout/DesktopShell.tsx` |
+| **`WorkbenchTabBar.leafScope`** | API prop | [domain-models.md §C15.1](../archive/done/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-03 | `src/components/layout/WorkbenchTabBar.tsx` |
+| **`SplitResizeHandle.containerSizeRef`** | 内部 ref | [domain-models.md §C15.2](../archive/done/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-02 | `src/components/layout/SplitRoot.tsx` |
+| **`FlexContainerHint`** (`FlexContainerClassName`) | 类型别名 | [domain-models.md §C15.3](../archive/done/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-01 | `src/components/layout/SplitRoot.tsx` |
+| **`GlobalTabBarCondition`** | 谓词函数 | [domain-models.md §C15.4](../archive/done/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-04 | `src/components/layout/DesktopShell.tsx` |
 
 #### 3.0d.6 关键数据（验证证据）
 - 4 个实现文件修改：`src/components/layout/{TabPane,WorkbenchTabBar,DesktopShell,SplitRoot}.tsx`
@@ -971,7 +1062,9 @@ src/components/
 | 5 | 共享模块 | — | 详见 §4.2：@shared/ 作为插件唯一入口，api-client + hooks + events 事件总线 |
 | 6 | AIGC 能力集成 | [06-aigc-capabilities.md](modules/06-aigc-capabilities.md) | 能力枚举(Chat/Image/TTS/ASR/Vision/Embedding)→端点路由→输出适配→任务队列执行 |
 | 7 | ComfyUI 集成 | [07-comfyui-integration.md](modules/07-comfyui-integration.md) | WebSocket 连接→提交工作流→轮询进度→多类型输出解析→自动入库 |
+| 8 | 诊断问题 API | [08-diagnostic.md](modules/08-diagnostic.md) (DOC SYNC #2 新建) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（18 提供方，15 消费方 UI） | 🟢 已实现 (18-diagnostic-issues-api 4.43/5.0 APPROVE) |
 | 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
+| 10 | 源健康度监控 | [19-source-health-monitor](../archive/done/19-source-health-monitor/) (Phase 9 Archive 2026-07-11) | 10 source × 启动联通 + 实时活跃度 + UI 圆点 + 双重反馈 + 配置化阈值 + 18-diagnostic 路径复数化迁移 | ✅ 已完成（Review 4.43/5.0 APPROVE, 2026-07-11） |
 
 ### 4.4 模块间依赖关系
 
@@ -1098,6 +1191,9 @@ src/components/
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-07-11 | v3.0.0-alpha.25 | DOC SYNC #1 (19-source-health-monitor Plan 后知识回流 + 18-diagnostic 路径复数化)：§1.1 18-diagnostic URL 字符串全部更新为 `/api/diagnostics/*`（带 s）+ 新增 19-source-health-monitor 模块表（10 模块全 📐 Plan）+ §1.1 BottomPanel 5-Tab 表 15 消费 URL 同步；§4.3 核心模块概览表新增 10 源健康度监控行；§变更记录追加 |
+| 2026-07-10 | v3.0.0-alpha.24 | DOC SYNC #2 (12-bottom-panel-logs + 18-diagnostic-issues-api 实施 + Review APPROVE 后)：§1.1 12-logs + 18-diagnostic 模块表从 📐 Plan 升级为 🟢 已实现（含实施后真实文件路径 + 31/5 文件变更 + 4.43/5.0 双 APPROVE）；§3 BottomPanel 5-Tab 进度表更新（Logs 🟢 已实现，Problems 消费方契约零回流已验证）；§4.3 核心模块概览表新增 08 诊断问题 API 行（[08-diagnostic.md](modules/08-diagnostic.md) DOC SYNC #2 新建）；变更记录追加 |
+| 2026-07-10 | v3.0.0-alpha.23 | DOC SYNC #1 (12-bottom-panel-logs + 18-diagnostic-issues-api 合并)：§1.1 新增 12-bottom-panel-logs 模块表（11 模块全部 📐 Plan 完成）+ 18-diagnostic-issues-api 模块表（7 模块 6 📐 Plan + 1 ⏳ 等 15 Implement）+ BottomPanel 5-Tab 进度表（Logs/Problems/Output/Queue/Terminal 5 状态矩阵 + 关键路径）；版本号更新 |
 | 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4 (10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复)：§3.0d 新增（3.0d.1 TabPane per-leaf TabBar 恢复 + 3.0d.2 SplitResizeHandle 拖动无抖动 + 3.0d.3 嵌套 split wrapper 强制 flex 容器 + 3.0d.4 GlobalTabBarCondition 条件渲染契约 + 3.0d.5 4 个核心术语对照表 + 3.0d.6 关键数据）；§1.1 框架层状态更新为含 C11/C12/C13/C14/C15 增量；变更记录追加 |
 | 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1 (09-model-management Plan 后知识回流)：§1.1 新增 09-model-management 模块表（6 模块全部 📐 Plan 完成）。§4.3 核心模块概览表新增 09 模型管理行。§4.4 依赖关系图新增 09 模块节点（复用 Storage/标签/下载 + 暴露 API 给 07 ComfyUI）。§5 设计模式映射表新增 4 行（门面/策略/命令/状态）。持久化层核心表新增 8 张 09 表名。变更记录追加 |
 | 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2 (10-app-shell Implement 后同步)：§3.0 更新为「实现完成」；§3.0a 更新为「✅ 实现完成」+ 补充实际组件树 + 实现细节（workbenchStore ~625 行、Zustand v5 useShallow 修复、DnD 状态字段、测试数据 215/216）+ 完整 DesktopShell 组件渲染树；§1.1 框架层状态更新为 ✅ Implement 完成；变更记录追加 |

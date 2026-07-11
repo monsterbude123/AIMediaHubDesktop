@@ -11,6 +11,7 @@ pub mod utils;
 // ── 重新导出核心类型 ──
 
 pub use config::AppConfig;
+pub use services::logs::{SharedLogBroadcaster, SharedLogsBuffer};
 pub use services::plugin_registry::PluginRegistry;
 
 use crate::models::scanner::ScanEvent;
@@ -25,6 +26,10 @@ pub struct AppState {
     pub config: AppConfig,
     pub plugin_registry: Arc<RwLock<PluginRegistry>>,
     pub scan_event_tx: broadcast::Sender<ScanEvent>,
+    /// 12-bottom-panel-logs: ring buffer 句柄
+    pub logs_buffer: SharedLogsBuffer,
+    /// 12-bottom-panel-logs: SSE 广播器
+    pub logs_broadcaster: SharedLogBroadcaster,
 }
 
 /// 初始化默认挂载点（公开版本，供测试使用）
@@ -149,7 +154,7 @@ fn greet(name: &str) -> String {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+pub fn run(logs_buffer: SharedLogsBuffer, logs_broadcaster: SharedLogBroadcaster) {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![greet])
@@ -223,6 +228,8 @@ pub fn run() {
                     config,
                     plugin_registry: Arc::new(RwLock::new(registry)),
                     scan_event_tx,
+                    logs_buffer,
+                    logs_broadcaster,
                 };
 
                 // 步骤 7: 构建 Axum Router

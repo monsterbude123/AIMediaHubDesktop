@@ -9,9 +9,18 @@ import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Search,
-  RefreshCw,
   LayoutGrid,
   List,
+  Filter,
+  CheckSquare,
+  Square,
+  Play,
+  StopCircle,
+  Image as ImageIcon,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  Box as BoxIcon,
+  FileText as FileTextIcon,
 } from 'lucide-react';
 import { AssetGrid } from '@/components/assets/AssetGrid';
 import { AssetList } from '@/components/assets/AssetList';
@@ -23,13 +32,27 @@ import { BatchDeleteDialog } from '@/components/assets/BatchDeleteDialog';
 import { AssetLightbox } from '@/components/assets/AssetLightbox';
 import { useAssets } from '@/shared/hooks/useAssets';
 import { useAssetStore } from '@/shared/stores/assetStore';
+import { useUrlSearchParams } from '@/shared/hooks/useUrlSearchParams';
+import { useScanProgress } from '@/shared/hooks/useScanProgress';
 import { apiClient } from '@/shared/api-client';
 import { cn } from '@/lib/utils';
-import type { AssetSummary, SortBy } from '@/shared/types/asset';
+import type { AssetSummary, SortBy, AssetFileType } from '@/shared/types/asset';
+
+// ── 类型筛选选项配置（M6 增量 T6.1）──
+
+const FILE_TYPE_OPTIONS: Array<{ value: AssetFileType; label: string; Icon: typeof ImageIcon }> = [
+  { value: 'image', label: '图片', Icon: ImageIcon },
+  { value: 'video', label: '视频', Icon: VideoIcon },
+  { value: 'audio', label: '音频', Icon: MusicIcon },
+  { value: '3d_model', label: '3D 模型', Icon: BoxIcon },
+  { value: 'text', label: '文本', Icon: FileTextIcon },
+];
 
 // ── ModuleToolbar: 嵌入 WorkbenchArea 顶部 (h-10, flex-shrink-0) ──
 
-function ModuleToolbar({
+// M6 增量: ModuleToolbar 拆为可独立测试组件
+// export 供 __tests__/ModuleToolbar.test.tsx 使用
+export function ModuleToolbar({
   searchValue,
   onSearchChange,
   viewMode,
@@ -38,6 +61,13 @@ function ModuleToolbar({
   onSortByChange,
   onRefresh,
   isScanning,
+  // M6 增量 (T6.1): TypeDropdown props
+  selectedFileTypes,
+  onToggleFileType,
+  // M6 增量 (T6.2): SelectionModeButton props
+  selectionMode,
+  onEnterSelectionMode,
+  onExitSelectionMode,
 }: {
   searchValue: string;
   onSearchChange: (v: string) => void;
@@ -47,7 +77,29 @@ function ModuleToolbar({
   onSortByChange: (s: SortBy) => void;
   onRefresh: () => void;
   isScanning: boolean;
+  selectedFileTypes: AssetFileType[];
+  onToggleFileType: (ft: AssetFileType) => void;
+  selectionMode: boolean;
+  onEnterSelectionMode: () => void;
+  onExitSelectionMode: () => void;
 }) {
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false);
+  const typeFilterRef = useRef<HTMLDivElement>(null);
+
+  // 点击外部关闭 TypeDropdown
+  useEffect(() => {
+    if (!typeFilterOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (typeFilterRef.current && !typeFilterRef.current.contains(e.target as Node)) {
+        setTypeFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [typeFilterOpen]);
+
+  const selectedFileTypeSet = new Set(selectedFileTypes);
+
   return (
     <div className="h-10 flex items-center gap-2 px-3 border-b border-border bg-card/50 flex-shrink-0">
       {/* 搜索框 */}
@@ -64,12 +116,75 @@ function ModuleToolbar({
         />
       </div>
 
+      {/* M6 增量 (T6.1): TypeDropdown — 类型多选下拉（32x32 紧凑） */}
+      <div className="relative" ref={typeFilterRef}>
+        <button
+          type="button"
+          onClick={() => setTypeFilterOpen(!typeFilterOpen)}
+          className={cn(
+            'p-1.5 rounded-md transition-colors',
+            selectedFileTypes.length > 0
+              ? 'text-primary bg-primary/10'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+          )}
+          title="类型筛选"
+          data-testid="toolbar-type-dropdown"
+          aria-label="类型筛选"
+        >
+          <Filter className="w-3.5 h-3.5" />
+        </button>
+        {typeFilterOpen && (
+          <div
+            data-testid="type-dropdown-menu"
+            className="absolute right-0 top-9 z-30 w-40 bg-card border border-border rounded-md shadow-lg py-1"
+          >
+            {FILE_TYPE_OPTIONS.map(({ value, label, Icon }) => {
+              const checked = selectedFileTypeSet.has(value);
+              return (
+                <label
+                  key={value}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-foreground hover:bg-accent cursor-pointer"
+                  data-testid={`type-option-${value}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleFileType(value)}
+                    className="accent-primary"
+                    data-testid={`type-checkbox-${value}`}
+                  />
+                  <Icon className="w-3 h-3 text-muted-foreground" />
+                  <span>{label}</span>
+                </label>
+              );
+            })}
+            {selectedFileTypes.length > 0 && (
+              <>
+                <div className="border-t border-border my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    for (const t of [...selectedFileTypes]) onToggleFileType(t);
+                    setTypeFilterOpen(false);
+                  }}
+                  className="w-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent text-left"
+                  data-testid="type-dropdown-clear"
+                >
+                  清除选择
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 排序 */}
       <select
         value={sortBy}
         onChange={(e) => onSortByChange(e.target.value as SortBy)}
         className="h-8 px-2 text-xs bg-muted/50 border border-border rounded-md text-muted-foreground
                    focus:outline-none focus:ring-1 focus:ring-primary/30"
+        data-testid="toolbar-sort"
       >
         <option value="date">最近添加</option>
         <option value="name">名称</option>
@@ -88,6 +203,7 @@ function ModuleToolbar({
               : 'text-muted-foreground hover:text-foreground',
           )}
           title="网格视图"
+          aria-label="网格视图"
         >
           <LayoutGrid className="w-3.5 h-3.5" />
         </button>
@@ -100,13 +216,15 @@ function ModuleToolbar({
               : 'text-muted-foreground hover:text-foreground',
           )}
           title="列表视图"
+          aria-label="列表视图"
         >
           <List className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* 刷新 / 停止扫描 */}
+      {/* M6 增量 (T6.3): ScanButton / StopScanButton (动态) — 32x32 紧凑 */}
       <button
+        type="button"
         onClick={onRefresh}
         className={cn(
           'p-1.5 rounded-md transition-colors',
@@ -114,9 +232,36 @@ function ModuleToolbar({
             ? 'text-destructive hover:bg-destructive/10'
             : 'text-muted-foreground hover:text-foreground hover:bg-muted',
         )}
-        title={isScanning ? '停止扫描' : '刷新'}
+        title={isScanning ? '停止扫描' : '扫描'}
+        data-testid="toolbar-scan-button"
+        aria-label={isScanning ? '停止扫描' : '扫描'}
       >
-        <RefreshCw className={cn('w-3.5 h-3.5', isScanning && 'animate-spin')} />
+        {isScanning ? (
+          <StopCircle className="w-3.5 h-3.5" />
+        ) : (
+          <Play className="w-3.5 h-3.5" />
+        )}
+      </button>
+
+      {/* M6 增量 (T6.2): SelectionModeButton — 进入/退出批量选择 */}
+      <button
+        type="button"
+        onClick={selectionMode ? onExitSelectionMode : onEnterSelectionMode}
+        className={cn(
+          'p-1.5 rounded-md transition-colors',
+          selectionMode
+            ? 'text-primary bg-primary/10'
+            : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+        )}
+        title={selectionMode ? '退出多选' : '进入多选'}
+        data-testid="toolbar-selection-mode"
+        aria-label={selectionMode ? '退出多选' : '进入多选'}
+      >
+        {selectionMode ? (
+          <CheckSquare className="w-3.5 h-3.5" />
+        ) : (
+          <Square className="w-3.5 h-3.5" />
+        )}
       </button>
     </div>
   );
@@ -169,6 +314,9 @@ function LoadMoreTrigger({
 export default function AssetsModuleView() {
   const queryClient = useQueryClient();
 
+  // M5 增量 (T5.2): 启动 URL ↔ Store 双向同步（8 param）
+  useUrlSearchParams();
+
   // 分页 + 触底加载
   const [page, setPage] = useState(1);
   const pageSize = 50;
@@ -183,10 +331,26 @@ export default function AssetsModuleView() {
   const filters = useAssetStore((s) => s.filters);
   const setSearch = useAssetStore((s) => s.setSearch);
   const setSortBy = useAssetStore((s) => s.setSortBy);
+  const toggleFileType = useAssetStore((s) => s.toggleFileType);
   const selectionMode = useAssetStore((s) => s.selectionMode);
   const selectedIds = useAssetStore((s) => s.selectedIds);
+  const enterSelectionMode = useAssetStore((s) => s.enterSelectionMode);
   const exitSelectionMode = useAssetStore((s) => s.exitSelectionMode);
   const openLightbox = useAssetStore((s) => s.openLightbox);
+
+  // M6 增量 (T6.3): 接入 useScanProgress hook — 监听全局扫描状态
+  const scanState = useScanProgress();
+  const isScanning = scanState.phase === 'scanning';
+
+  const handleScanToggle = useCallback(() => {
+    if (isScanning) {
+      // 停止扫描 — 当前是 mock（无具体 mountId），通过事件总线通知
+      window.dispatchEvent(new CustomEvent('scan:cancel'));
+    } else {
+      // 启动扫描 — 触发 mock 进度事件
+      window.dispatchEvent(new CustomEvent('scan:start'));
+    }
+  }, [isScanning]);
 
   // 数据查询
   const query = useMemo(
@@ -281,8 +445,15 @@ export default function AssetsModuleView() {
         onViewModeChange={setViewMode}
         sortBy={filters.sortBy}
         onSortByChange={setSortBy}
-        onRefresh={() => refetch()}
-        isScanning={false}
+        onRefresh={handleScanToggle}
+        isScanning={isScanning}
+        // M6 增量 (T6.1): TypeDropdown 集成
+        selectedFileTypes={filters.fileTypes}
+        onToggleFileType={toggleFileType}
+        // M6 增量 (T6.2): SelectionModeButton 集成
+        selectionMode={selectionMode}
+        onEnterSelectionMode={enterSelectionMode}
+        onExitSelectionMode={exitSelectionMode}
       />
 
       {/* Gallery 区域 */}

@@ -44,3 +44,7 @@ dotenvy = "0.15"
 walkdir = "2"
 sha2 = "0.10"
 image = "0.25"
+
+# 18-diagnostic-issues-api: ZIP 导出（meta.json + incidents.json + system.log）
+# 需 default-features 启用 ExtendedFileOptions（compression_method / unix_permissions）
+zip = { version = "2", features = ["deflate"] }

@@ -1,10 +1,12 @@
 // src/pages/AssetsPage.tsx
-// 资产管理页面 — 挂载点管理 + 资产画廊（四状态覆盖）
-// B1 修复: 集成 Gallery 组件群（AssetToolbar + AssetGrid/AssetList + EmptyState/LoadingSkeleton/ErrorState）
-// B2 修复: 分页 UI 控件
+// 资产管理页面 — v4.1 增量：主区域顶部大卡片已迁移到 Sidebar 资源 Tab
+// v4.1 修复: 移除 MountList 块，挂载点管理由 SidebarExplorer 负责（D1 决策）
+// @deprecated: 已被 AssetsModuleView 替代 — 2026-07-10 v4.1 修复
+// 保留为路由 fallback，未来可移除
 
 import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+// @deprecated MountList/MountCard 保留导入以兼容路由 fallback
 import { MountList } from '@/components/assets/MountList';
 import { AssetToolbar } from '@/components/assets/AssetToolbar';
 import { AssetGrid } from '@/components/assets/AssetGrid';
@@ -107,10 +109,13 @@ export default function AssetsPage() {
 
   return (
     <div className="h-full flex flex-col p-6 space-y-6">
-      {/* 挂载点管理区域 */}
-      <div className="bg-card/30 border border-border/50 rounded-xl p-5">
-        <MountList />
-      </div>
+      {/* 挂载点管理区域 — v4.1: 已迁移到 Sidebar 资源 Tab（SidebarExplorer） */}
+      {/* @deprecated: 2026-07-10 v4.1 修复 — 挂载点管理集中在 Sidebar 资源 Tab 紧凑列表 */}
+      {false && (
+        <div className="bg-card/30 border border-border/50 rounded-xl p-5">
+          <MountList />
+        </div>
+      )}
 
       {/* 资产画廊区域 */}
       <div className="flex-1 bg-card/20 border border-border/30 rounded-xl flex flex-col min-h-0">

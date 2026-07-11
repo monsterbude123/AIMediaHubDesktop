@@ -1,12 +1,36 @@
 #!/usr/bin/env python3
-import json
-with open('docs/.docindex.json','r',encoding='utf-8') as f:
-    idx=json.load(f)
-cc=idx['files'].get('specs/changes/10-app-shell/closure-checklist.md')
-if cc:
-    print('closure-checklist.md titles (P0 + C15):')
-    for h in cc.get('headings',[]):
-        t=h.get('title','')
-        if 'P0-1' in t or 'P0-11' in t or 'P0-12' in t or 'P0-13' in t or 'P0-14' in t or 'C15' in t:
-            line = h.get('line',0)
-            print(f'  L{line}: {t}')
+"""inspect-closure.py — 查看 10-app-shell closure-checklist.md 中 P0/C15 标题（开发辅助工具）。
+
+> 索引源：`docs/.docmap/docmap.db`（SQLite，`doc-map-manager` 技能产物）。
+> 技能入口：`~/.trae-cn/skills/doc-map-manager/`。
+"""
+import sqlite3
+from pathlib import Path
+
+DB = Path('docs/.docmap/docmap.db')
+TARGET = 'archive/done/10-app-shell/closure-checklist.md'
+KEYS = ('P0-1', 'P0-11', 'P0-12', 'P0-13', 'P0-14', 'C15')
+
+
+def main() -> None:
+    if not DB.exists():
+        raise SystemExit(f"[ERROR] SQLite 索引不存在: {DB}（请先 build-index.py 重建）")
+    conn = sqlite3.connect(DB)
+    cur = conn.execute(
+        "SELECT line, title FROM headings "
+        "WHERE file_path = ? ORDER BY line",
+        (TARGET,),
+    )
+    rows = cur.fetchall()
+    conn.close()
+    if not rows:
+        print(f"(无内容) {TARGET}")
+        return
+    print(f"{TARGET} P0 + C15 标题：")
+    for line, title in rows:
+        if any(k in title for k in KEYS):
+            print(f"  L{line}: {title}")
+
+
+if __name__ == "__main__":
+    main()

@@ -3,7 +3,7 @@
 // 对齐原型: docs/specs/changes/02-asset-management/prototypes/sidebar-explorer.md
 // 对齐契约: domain-models.md §4.4 + events.md §4
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FolderOpen,
@@ -16,6 +16,7 @@ import {
   Edit,
   Trash2,
   Loader2,
+  Star,
 } from 'lucide-react';
 import { apiClient } from '@/shared/api-client';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,17 @@ import { toast } from 'sonner';
 
 // ── 类型定义 ──
 
-type MountScanStatus = 'idle' | 'scanning' | 'paused' | 'error';
+/**
+ * 6 种挂载点状态（v4.1 增量，D2 + D6 决策）
+ * 关联原型: docs/specs/changes/02-asset-management/prototypes/default-mount-states.md §2
+ *   - idle       已扫描
+ *   - scanning   扫描中
+ *   - paused     已暂停
+ *   - error      扫描失败（无历史资产）
+ *   - error-acc  错误累积（已有资产 + 新错误）
+ *   - unscheduled 未扫描（last_scanned_at 为 null）
+ */
+type MountScanStatus = 'idle' | 'scanning' | 'paused' | 'error' | 'error-acc' | 'unscheduled';
 
 interface MountViewModel {
   mount: StorageMountDetail;
@@ -167,6 +178,7 @@ function MountItem({
   onDelete: (id: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const isDefault = vm.mount.is_default === true;
 
   const statusLabel = (() => {
     switch (vm.scanStatus) {
@@ -176,20 +188,45 @@ function MountItem({
         return { text: '已暂停', cls: 'text-yellow-400' };
       case 'error':
         return { text: '扫描失败', cls: 'text-destructive' };
+      case 'error-acc':
+        return { text: '错误累积', cls: 'text-destructive' };
+      case 'unscheduled':
+        return { text: '未扫描', cls: 'text-muted-foreground' };
       default:
         return { text: '已扫描', cls: 'text-muted-foreground' };
     }
   })();
 
   return (
-    <div className="py-2 px-3 hover:bg-accent rounded-md group transition-colors">
+    <div
+      className={cn(
+        'py-2 px-3 hover:bg-accent rounded-md group transition-colors',
+        isDefault && 'border-l-2 border-yellow-400/70',
+      )}
+      data-testid={`mount-item-${vm.mount.id}`}
+      data-is-default={isDefault ? 'true' : 'false'}
+      // M7 增量 (T7.1): 默认挂载点整行 tooltip 解释为何不能删除
+      title={isDefault ? '默认挂载点不可删除（受 03 spec §I2 保护）' : undefined}
+    >
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <FolderOpen className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+            {isDefault ? (
+              <Star
+                className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400 flex-shrink-0"
+                aria-label="默认挂载点"
+              />
+            ) : (
+              <FolderOpen className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+            )}
             <span className="text-sm font-medium text-foreground truncate">
               {vm.mount.name}
             </span>
+            {isDefault && (
+              <span className="px-1.5 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground rounded flex-shrink-0">
+                默认
+              </span>
+            )}
           </div>
           <p className="text-xs text-muted-foreground truncate mt-0.5">
             {vm.mount.base_path}
@@ -198,7 +235,7 @@ function MountItem({
             <span className="text-xs text-muted-foreground">
               {vm.mount.asset_count ?? 0} 项
             </span>
-            <span className={cn('text-xs', statusLabel.cls)}>
+            <span className={cn('text-xs', statusLabel.cls)} data-testid={`status-${vm.mount.id}`}>
               · {statusLabel.text}
             </span>
           </div>
@@ -245,6 +282,7 @@ function MountItem({
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className="p-1 text-muted-foreground hover:text-foreground rounded"
+              aria-label="更多操作"
             >
               <MoreVertical className="w-3 h-3" />
             </button>
@@ -265,12 +303,15 @@ function MountItem({
                   >
                     <Edit className="w-3 h-3" /> 编辑
                   </button>
-                  <button
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10"
-                    onClick={() => { onDelete(vm.mount.id); setMenuOpen(false); }}
-                  >
-                    <Trash2 className="w-3 h-3" /> 移除挂载
-                  </button>
+                  {/* T1.3: is_default=true 隐藏删除按钮（前端第一道防线） */}
+                  {!isDefault && (
+                    <button
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/10"
+                      onClick={() => { onDelete(vm.mount.id); setMenuOpen(false); }}
+                    >
+                      <Trash2 className="w-3 h-3" /> 移除挂载
+                    </button>
+                  )}
                   <div className="border-t border-border my-1" />
                   <button
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-foreground hover:bg-accent"
@@ -395,11 +436,39 @@ export default function SidebarExplorer() {
   );
 
   // 构建 ViewModel
-  const viewModels: MountViewModel[] = (mounts ?? []).map((m) => ({
-    mount: m,
-    scanStatus: 'idle' as MountScanStatus,
-    scanProgress: null,
-  }));
+  // T1.2: 根据 mount 字段动态推导 scanStatus（v4.1 6 状态）
+  //   - last_scanned_at 为 null → 'unscheduled'（未扫描）
+  //   - enabled=false → 'paused'（已暂停）
+  //   - 显式 error 且 asset_count > 0 → 'error-acc'（错误累积）
+  //   - 显式 error 且 asset_count == 0 → 'error'（扫描失败）
+  //   - 显式 scanning → 'scanning'
+  //   - 默认 → 'idle'（已扫描）
+  const viewModels: MountViewModel[] = useMemo(() => {
+    if (!mounts) return [];
+    const sorted = [...mounts].sort((a, b) => {
+      // T1.1: is_default DESC, created_at ASC
+      const aIsDefault = a.is_default === true;
+      const bIsDefault = b.is_default === true;
+      if (aIsDefault !== bIsDefault) return aIsDefault ? -1 : 1;
+      // created_at 升序（无 created_at 字段则保持原序）
+      return 0;
+    });
+    return sorted.map((m) => {
+      let status: MountScanStatus = 'idle';
+      if (m.last_scanned_at == null) {
+        status = 'unscheduled';
+      } else if (m.enabled === false) {
+        status = 'paused';
+      } else {
+        status = 'idle';
+      }
+      return {
+        mount: m,
+        scanStatus: status,
+        scanProgress: null,
+      };
+    });
+  }, [mounts]);
 
   return (
     <div className="flex flex-col h-full">

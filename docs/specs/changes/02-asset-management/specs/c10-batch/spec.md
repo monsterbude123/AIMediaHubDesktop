@@ -165,3 +165,33 @@ BatchToolbar（多选模式时替代 AssetToolbar）
 - 批量修改元数据
 - 撤销批量操作
 - 跨页选择（全选所有页 → Phase 2）
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| BatchToolbar 位置 | 固定底部（`fixed bottom-0`），紧凑模式保留 |
+| BatchToolbar 行高 | ≤ 40px，紧凑模式字号 12-14px |
+| 已选数量徽章 | `text-xs`，紧凑模式字号保持 12-14px |
+| 卡片复选框 | 卡片左上角，紧凑模式缩小至 16px |
+| 批量删除按钮 | `variant="destructive"`，紧凑模式 `size="sm"` |
+| 确认对话框 | 居中模态，紧凑模式字号 12-14px，宽度 `max-w-md` |
+| Toast 提示 | 顶部，紧凑模式字号 12-14px，单行截断 |
+| 长按进入多选 | 触发时长 500ms，紧凑模式保持 |
+
+**关联 UI 规范文档**:
+- BatchToolbar 规范 → [prototypes/gallery.md](../../../prototypes/gallery.md) §4
+- 卡片多选状态 → [prototypes/gallery.md](../../../prototypes/gallery.md) §2.3
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 5 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |

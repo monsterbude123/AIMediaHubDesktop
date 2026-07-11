@@ -5,7 +5,7 @@
 > **最后更新**: 2026-07-08（对齐 Workbench 框架 + 新原型 v3）  
 > **关联**: [domain-models.md](domain-models.md) · [api-contracts.md](api-contracts.md) · [events.md](events.md)  
 > **执行层**: Rust Axum handler 层 + SQLite CHECK 约束 + 前端表单校验（双保险）  
-> **框架约束参考**: [module-integration-standard.md](../../10-app-shell/module-integration-standard.md) §5 验证清单
+> **框架约束参考**: [module-integration.md](../../../../standards/module-integration.md) §5 验证清单
 
 ---
 
@@ -66,6 +66,17 @@
 | V-MD1 | 挂载点必须存在 | 返回 404 (101007) |
 | V-MD2 | 关联 assets 的 mount_id 被 SET NULL | FK ON DELETE SET NULL |
 | V-MD3 | 不删除关联资产 | 核心设计原则 |
+
+**执行顺序**:
+
+```
+delete_mount handler:
+  1. SELECT id FROM storage_mounts WHERE id = ?
+  2. if row is None → 404 (101007) "Storage mount not found: {id}"
+  3. DELETE FROM storage_mounts WHERE id = ?  (FK ON DELETE SET NULL → assets.mount_id)
+  4. emit mount:deleted event
+  5. → 204
+```
 
 ---
 
@@ -248,13 +259,13 @@
 
 | # | 规则 | 来源 |
 |----|------|------|
-| V-WB1 | `ModuleDef.id` 必须为 `"assets"`（全局唯一） | module-integration-standard.md §2.1 |
-| V-WB2 | `ModuleDef.icon` 必须为有效 Lucide 图标 `"FolderOpen"` | module-integration-standard.md §2.2 |
-| V-WB3 | `ModuleDef.order` 为 `10` | module-integration-standard.md §2.1 |
-| V-WB4 | `ModuleDef.component` 必须使用 `React.lazy(() => import(...))` | module-integration-standard.md §2.3 |
+| V-WB1 | `ModuleDef.id` 必须为 `"assets"`（全局唯一） | module-integration.md §2.1 |
+| V-WB2 | `ModuleDef.icon` 必须为有效 Lucide 图标 `"FolderOpen"` | module-integration.md §2.2 |
+| V-WB3 | `ModuleDef.order` 为 `10` | module-integration.md §2.1 |
+| V-WB4 | `ModuleDef.component` 必须使用 `React.lazy(() => import(...))` | module-integration.md §2.3 |
 | V-WB5 | `sidebarTabs` 至少 2 个：`explorer` + `filter` | A 级接入要求 |
-| V-WB6 | 每个 `SidebarTabDef.component` 必须 `React.lazy` 懒加载 | module-integration-standard.md §2.3 |
-| V-WB7 | 模块注册必须在 `src/shared/module-registry.tsx` 中统一进行 | module-integration-standard.md §3 |
+| V-WB6 | 每个 `SidebarTabDef.component` 必须 `React.lazy` 懒加载 | module-integration.md §2.3 |
+| V-WB7 | 模块注册必须在 `src/shared/module-registry.tsx` 中统一进行 | module-integration.md §3 |
 
 ### 11.2 Sidebar 交互约束
 
@@ -378,3 +389,4 @@ async fn create_mount(
 |------|------|
 | 2026-07-06 | 初始版本 — 12 类验证规则：挂载点 / 扫描 / 文件类型 / 批量 / 分页 / 排序 / 搜索 / 收藏 / 数据库约束 / 错误响应格式 |
 | 2026-07-08 | **v3 对齐**: 新增 §3.1 扫描停止验证规则；新增 §4.3 前端类型筛选图标映射；新增 §6.1 触底加载规则（LoadMoreTrigger）；新增 §8.1 Sidebar Filter Tab 约束；新增 §9 V-F4 Lightbox 快捷键收藏；新增 §11 Workbench 框架集成约束（ModuleDef 注册 / Sidebar 交互 / Lightbox 约束 / 模块生命周期 / 响应式）；更新 §5.2 BatchToolbar 多选模式约束 |
+| 2026-07-10 | **[doc-updater 修缮]**: 删除 [ADDITIVE 03] 03 痕迹（V-M10 / V-MU5 / V-MD4 / V-MD5、§10 is_default DB 约束、§10.1 / §10.2 子节）—— 03 行为唯一记录于 03-default-asset-mount patch 文档 |

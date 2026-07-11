@@ -1,0 +1,4 @@
+INSERT INTO diagnostic_issues (id, level, source, description, context_json, code, resolved, created_at, resolved_at) VALUES ('test-issue-001', 'error', 'api', 'Accept test issue 1 - unresolved', '{"phase":"8","step":"2"}', 5001, 0, datetime('now'), NULL);
+INSERT INTO diagnostic_issues (id, level, source, description, context_json, code, resolved, created_at, resolved_at) VALUES ('test-issue-002', 'warning', 'api', 'Accept test issue 2 - resolved', '{"phase":"8"}', 4001, 1, datetime('now', '-1 hour'), datetime('now', '-30 minutes'));
+INSERT INTO diagnostic_issues (id, level, source, description, context_json, code, resolved, created_at, resolved_at) VALUES ('test-issue-003', 'info', 'api', 'Accept test issue 3 - resolved', '{}', NULL, 1, datetime('now', '-2 hours'), datetime('now', '-1 hour'));
+SELECT id, level, source, resolved FROM diagnostic_issues;

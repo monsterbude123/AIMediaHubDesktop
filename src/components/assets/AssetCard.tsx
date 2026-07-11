@@ -1,8 +1,9 @@
 // src/components/assets/AssetCard.tsx
 // 资产卡片 — 网格/列表双模式
+// v4.1 增量 (D3): 1:1 缩略图 + hover overlay (4 按钮) + AIGC 徽标
 
 import { useCallback } from 'react';
-import { Image, Video, Music, Box, FileText, Star } from 'lucide-react';
+import { Image, Video, Music, Box, FileText, Star, Info, Trash2, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AssetSummary, AssetFileType } from '@/shared/types/asset';
@@ -156,15 +157,17 @@ export function AssetCard({
   // ── 网格视图 ──
   return (
     <div
+      data-testid="asset-card"
+      data-asset-id={asset.id}
       className={cn(
-        'bg-card border border-border rounded-lg overflow-hidden cursor-pointer transition-all',
+        'group bg-card border border-border rounded-lg overflow-hidden cursor-pointer transition-all relative',
         'hover:border-primary/50',
         isSelected && 'ring-2 ring-primary border-primary',
       )}
       onClick={handleClick}
     >
-      {/* 缩略图区域 */}
-      <div className="relative w-full h-40 bg-muted flex items-center justify-center overflow-hidden">
+      {/* 缩略图区域 — v4.1 增量 (T3.1): aspect-square 1:1 + object-cover */}
+      <div className="relative w-full aspect-square bg-muted flex items-center justify-center overflow-hidden">
         {asset.thumbnail_path ? (
           <img
             src={`/api/v1/assets/${asset.id}/thumbnail`}
@@ -185,7 +188,7 @@ export function AssetCard({
 
         {/* 多选复选框 */}
         {showCheckbox && (
-          <div className="absolute top-2 left-2">
+          <div className="absolute top-2 left-2 z-10">
             <Checkbox
               checked={isSelected}
               onCheckedChange={() => onSelect?.()}
@@ -193,6 +196,85 @@ export function AssetCard({
             />
           </div>
         )}
+
+        {/* v4.1 增量 (T3.3): AIGC 徽标 — 仅 technical_meta.source_tool 存在时显示 */}
+        {asset.technical_meta?.source_tool && (
+          <div
+            data-testid="aigc-badge"
+            className="absolute top-2 right-2 z-10 px-1.5 py-0.5 text-[10px] bg-primary/20 text-primary rounded"
+          >
+            AIGC
+          </div>
+        )}
+
+        {/* v4.1 增量 (T3.2): hover overlay (4 图标按钮) — 200ms 淡入 */}
+        <div
+          data-testid="hover-overlay"
+          className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2"
+        >
+          <button
+            type="button"
+            data-testid="overlay-favorite"
+            aria-label="收藏"
+            onClick={(e) => {
+              e.stopPropagation();
+              onFavorite?.();
+            }}
+            className="p-2 rounded-md bg-black/30 hover:bg-primary/60 text-white transition-colors"
+            title="收藏"
+          >
+            <Star
+              className={cn(
+                'w-4 h-4',
+                asset.is_favorite
+                  ? 'fill-yellow-500 text-yellow-500'
+                  : 'text-white hover:text-yellow-300',
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            data-testid="overlay-info"
+            aria-label="详情"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick?.();
+            }}
+            className="p-2 rounded-md bg-black/30 hover:bg-primary/60 text-white transition-colors"
+            title="详情"
+          >
+            <Info className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            data-testid="overlay-copy"
+            aria-label="复制路径"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                navigator.clipboard.writeText(asset.file_path).catch(() => {});
+              }
+            }}
+            className="p-2 rounded-md bg-black/30 hover:bg-primary/60 text-white transition-colors"
+            title="复制路径"
+          >
+            <Copy className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            data-testid="overlay-delete"
+            aria-label="删除"
+            onClick={(e) => {
+              e.stopPropagation();
+              // 删除逻辑由 onClick 触发 (后续 M5/M6 接入批处理) — 此处先占位触发
+              onClick?.();
+            }}
+            className="p-2 rounded-md bg-black/30 hover:bg-destructive/80 text-white transition-colors"
+            title="删除"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* 信息区域 */}

@@ -373,3 +373,32 @@ AssetsPage
 
 ---
 
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| 响应式断点 | xs (<640px) / sm (≥640px) / md+ (≥960px) |
+| 网格列数（v2 修订） | ≥1400px 5列 / ≥1200px 4列 / ≥960px 3列 / ≥640px 2列 / <640px 1列 |
+| 卡片比例 | `aspect-square` 1:1，hover overlay 显示操作按钮组 |
+| 工具栏行高 | ≤ 40px，紧凑模式字号 12-14px |
+| 状态徽章 | `text-xs`，AIGC 徽标使用 `bg-blue-500/90` |
+| 紧凑模式触发 | 视口宽度 < `md` (960px) |
+| Sidebar 挂载点 | w-55 (220px)，紧凑模式自动折叠为图标条 |
+| MetadataSidebar | w-80 (320px)，仅在 Lightbox 打开时显示 |
+
+**关联 UI 规范文档**:
+- 完整 UI 规范 → [prototypes/gallery.md](../../../prototypes/gallery.md)
+- 旧版断点（≥1280/≥1024/≥768/<768）已被 v2 修订段取代，以 I6 为准
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 5 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-06 | v2 修订附录 — 补充三栏布局 / 卡片比例 / 响应式断点（5/4/3/2/1） |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节，明确以 v2 修订段为准 |
+

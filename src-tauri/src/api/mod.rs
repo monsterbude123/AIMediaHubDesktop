@@ -1,8 +1,10 @@
 pub mod events;
 pub mod health;
+pub mod logs;
 pub mod plugins;
 pub mod assets;
 pub mod storage_mounts;
+pub mod diagnostic;
 
 use crate::AppState;
 use axum::Router;
@@ -37,6 +39,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/assets/{id}/file", get(assets::serve_file))
         // Storage Mounts
         .merge(storage_mounts::build_routes())
+        // 12-bottom-panel-logs: 日志查看器（4 端点 + SSE）
+        .merge(logs::router())
+        // 18-diagnostic-issues-api: 诊断问题持久化（4 端点 + ZIP 导出）
+        .merge(diagnostic::build_routes())
         // Tower layers
         .layer(tower_http::cors::CorsLayer::permissive())
         .layer(tower_http::trace::TraceLayer::new_for_http())

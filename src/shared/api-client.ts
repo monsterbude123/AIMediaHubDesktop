@@ -204,3 +204,253 @@ export class ApiClient {
 
 /** 平台 UI 使用的默认单例实例（pluginId = null） */
 export const apiClient = new ApiClient();
+
+// ============================================================================
+// 19-source-health-monitor: 诊断子系统专用客户端
+// ============================================================================
+//
+// 诊断端点路径为 `/api/diagnostics/*`（不带 /v1，与 logsApi 同 `/api` 命名空间）。
+// 单独创建 ApiClient 实例（baseUrl = `/api`），复用 ApiClient 的：
+// - 错误处理（统一抛 ApiRequestError）
+// - 超时控制
+// - 诊断反馈回调（onApiError）
+// - X-Plugin-ID 头注入
+//
+// 关键：本次实施将 18-diagnostic 既有 `/api/diagnostic/*` 路径改为复数
+// `/api/diagnostics/*`，前端统一走新路径，旧路径由后端 301 重定向（M1 兼容）。
+//
+// 5 个方法（与 contracts/api-contracts.md §2.1-2.5 严格对齐）：
+// - getConnectivity      GET    /api/diagnostics/connectivity
+// - listIssues           GET    /api/diagnostics/issues
+// - clearResolvedIssues  DELETE /api/diagnostics/issues?resolved=true
+// - deleteOneIssue       DELETE /api/diagnostics/issues/{id}
+// - exportBundle         GET    /api/diagnostics/export
+
+// LogSource 复用 12 既有导入（与日志子系统共享 10 source 联合类型）
+
+/** 单 source 联通结果（后端 DTO 镜像） */
+export interface SourceReadiness {
+  status: 'healthy' | 'unhealthy';
+  ready_ms?: number;
+  error?: string;
+}
+
+/** 联通响应 DTO（与 contracts/domain-models.md §3.2 字面一致） */
+export interface ConnectivityResponse {
+  checked_at: string;
+  sources: Record<LogSource, SourceReadiness>;
+}
+
+/** 诊断问题（18 既有 DDL，本 change 消费） */
+export interface DiagnosticIssue {
+  id: string;
+  level: 'info' | 'warning' | 'error';
+  source: 'api' | 'react' | 'scanner' | 'plugin' | 'manual' | 'unhandledrejection';
+  code?: number | null;
+  description: string;
+  context_json?: Record<string, unknown> | null;
+  resolved: boolean;
+  created_at: string;
+  resolved_at?: string | null;
+}
+
+const DIAGNOSTICS_BASE_URL =
+  typeof window !== 'undefined'
+    ? `${window.location.protocol}//${window.location.host}/api`
+    : 'http://127.0.0.1:18080/api';
+
+// ponytail: 诊断子系统独立 baseUrl（与 logsApi 同 /api 命名空间）| 触发条件: 后端端口或路径前缀变化 | 添加日期: 2026-07-11
+export const diagnosticsApiClient = new ApiClient({
+  baseUrl: DIAGNOSTICS_BASE_URL,
+  timeout: 10000,
+});
+
+/** GET /api/diagnostics/connectivity — 启动联通测试（10 source readiness）
+ *  19 修复 (2026-07-11): 后端 connectivity 端点直接返回 {checked_at, sources}，
+ *  不走 ApiResponse<T> 包装（与 issues/export 不一致，是历史遗留）。
+ *  这里改用 raw fetch 直接解析，避免 ApiClient 强校验 success/data 包装失败。
+ */
+async function getConnectivity(): Promise<ConnectivityResponse> {
+  const base = (
+    diagnosticsApiClient as unknown as { config: { baseUrl: string } }
+  ).config.baseUrl.replace(/\/$/, '');
+  const url = `${base}/diagnostics/connectivity`;
+  const res = await fetch(url, { method: 'GET' });
+  if (!res.ok) {
+    throw new Error(`联通检测失败: HTTP ${res.status}`);
+  }
+  return (await res.json()) as ConnectivityResponse;
+}
+
+/** GET /api/diagnostics/issues — 列出诊断问题 */
+async function listIssues(): Promise<DiagnosticIssue[]> {
+  const res = await diagnosticsApiClient.get<DiagnosticIssue[]>('/diagnostics/issues');
+  if (!res.success || !res.data) {
+    throw new Error(res.error?.message ?? '获取诊断问题失败');
+  }
+  return res.data;
+}
+
+/** DELETE /api/diagnostics/issues?resolved=true — 批量清除已解决 */
+async function clearResolvedIssues(): Promise<void> {
+  // 备注：ApiClient.delete 仅接收 path，query 串需手动拼接（与 logsApi.export 同模式）
+  const base = (
+    diagnosticsApiClient as unknown as { config: { baseUrl: string } }
+  ).config.baseUrl.replace(/\/$/, '');
+  const url = `${base}/diagnostics/issues?resolved=true`;
+  const res = await fetch(url, { method: 'DELETE' });
+  if (!res.ok) {
+    throw new Error(`清除已解决诊断问题失败: HTTP ${res.status}`);
+  }
+}
+
+/** DELETE /api/diagnostics/issues/{id} — 删除单条问题 */
+async function deleteOneIssue(id: string): Promise<void> {
+  const res = await diagnosticsApiClient.delete<void>(
+    `/diagnostics/issues/${encodeURIComponent(id)}`,
+  );
+  if (!res.success) {
+    throw new Error(res.error?.message ?? '删除诊断问题失败');
+  }
+}
+
+/** GET /api/diagnostics/export — 导出诊断包（返回原始 Response 让调用方决定如何消费） */
+async function exportBundle(): Promise<Response> {
+  const url =
+    (diagnosticsApiClient as unknown as { config: { baseUrl: string } }).config.baseUrl.replace(
+      /\/$/,
+      '',
+    ) + '/diagnostics/export';
+  return fetch(url, { method: 'GET' });
+}
+
+export const diagnosticsApi = {
+  getConnectivity,
+  listIssues,
+  clearResolvedIssues,
+  deleteOneIssue,
+  exportBundle,
+};
+
+// ============================================================================
+// 12-bottom-panel-logs: 日志子系统专用客户端
+// ============================================================================
+//
+// 日志端点路径为 `/api/logs`（不挂在 `/api/v1/` 下，与主 API 命名空间隔离）
+// 单独创建 ApiClient 实例（baseUrl = `/api`），与 11-bottom-panel-shared 协调
+// change 的「TabDataSource<T> 抽象」对齐，避免污染主 ApiClient 路由前缀。
+//
+// 复用 ApiClient 的：
+// - 错误处理（统一抛 ApiRequestError）
+// - 超时控制
+// - 诊断反馈回调（onApiError）
+// - X-Plugin-ID 头注入
+//
+// 不复用：
+// - baseUrl（主 client = `/api/v1`，logs client = `/api`）
+
+import type {
+  DeleteLogsResponse,
+  GetLogsParams,
+  LogEntry,
+  LogLevel,
+  LogSource,
+  LogsListResponse,
+} from '@/components/bottom-panel/logs/types';
+
+const LOGS_BASE_URL =
+  typeof window !== 'undefined'
+    ? `${window.location.protocol}//${window.location.host}/api`
+    : 'http://127.0.0.1:18080/api';
+
+// ponytail: 日志子系统独立 baseUrl | 触发条件: 后端端口或路径前缀变化 | 添加日期: 2026-07-10
+export const logsApiClient = new ApiClient({
+  baseUrl: LOGS_BASE_URL,
+  timeout: 30000,
+});
+
+/** 将 LogSource[] 序列化为 ?source=axum,scanner 格式 */
+function serializeSources(sources: LogSource[] | undefined): string | undefined {
+  if (!sources || sources.length === 0) return undefined;
+  return sources.join(',');
+}
+
+function buildLogsQuery(params?: GetLogsParams): Record<string, string | number | undefined> {
+  if (!params) return {};
+  return {
+    level: params.level,
+    source: serializeSources(params.source),
+    from: params.from,
+    to: params.to,
+    limit: params.limit,
+  };
+}
+
+/** GET /api/logs — 历史日志查询 */
+async function getLogs(
+  params?: GetLogsParams,
+): Promise<LogsListResponse> {
+  const res = await logsApiClient.get<LogsListResponse>('/logs', buildLogsQuery(params));
+  if (!res.success || !res.data) {
+    throw new Error(res.error?.message ?? '获取日志失败');
+  }
+  return res.data;
+}
+
+/** GET /api/logs 便捷方法：仅返回 data 数组（与 useLogStream.fetch 对齐） */
+async function getLogsList(params?: GetLogsParams): Promise<LogEntry[]> {
+  const res = await getLogs(params);
+  return res.data;
+}
+
+/** DELETE /api/logs — 清空 ring buffer */
+async function deleteLogs(): Promise<DeleteLogsResponse> {
+  const res = await logsApiClient.delete<DeleteLogsResponse>('/logs');
+  if (!res.success || !res.data) {
+    throw new Error(res.error?.message ?? '清空日志失败');
+  }
+  return res.data;
+}
+
+/**
+ * GET /api/logs/export — 导出日志（JSON / Text）
+ *
+ * 不走 fetchJson（不走 ApiResponse 解析），返回原始 Response 让调用方决定如何消费
+ * （下载文件 / 复制文本 / 流式读取）。
+ */
+async function exportLogs(
+  format: 'json' | 'text',
+  params?: GetLogsParams,
+): Promise<Response> {
+  const query = buildLogsQuery(params);
+  // 强制覆盖 format
+  const finalQuery: Record<string, string | number | undefined> = { ...query, format };
+  const url = (logsApiClient as unknown as {
+    config: { baseUrl: string };
+  }).config.baseUrl.replace(/\/$/, '') + '/logs/export';
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(finalQuery)) {
+    if (v !== undefined && v !== null) search.append(k, String(v));
+  }
+  const fullUrl = search.toString() ? `${url}?${search.toString()}` : url;
+  return fetch(fullUrl, { method: 'GET' });
+}
+
+/** SSE 流 URL（直接给 EventSource 用） */
+function streamLogsUrl(): string {
+  const base = (logsApiClient as unknown as { config: { baseUrl: string } }).config.baseUrl.replace(/\/$/, '');
+  return `${base}/logs/stream`;
+}
+
+export const logsApi = {
+  get: getLogsList,
+  /** 完整响应（带 buffer_size / buffer_capacity） */
+  getWithMeta: getLogs,
+  delete: deleteLogs,
+  export: exportLogs,
+  streamUrl: streamLogsUrl,
+  /** 客户端 only: 工具方法，避免循环引用 */
+  serializeSources,
+  /** 类型导出，方便外部使用 */
+  types: {} as { level: LogLevel; source: LogSource },
+};

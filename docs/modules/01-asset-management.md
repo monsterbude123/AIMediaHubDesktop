@@ -1,11 +1,12 @@
 # 模块 1: 资产管理
 
-> **版本**: v3.0.0-alpha.11  
+> **版本**: v3.0.0-alpha.19  
 > **依赖**: 文件系统抽象层（Storage trait）、插件系统  
 > **被依赖**: AI服务、任务队列、标签系统、Workbench App Shell（10-app-shell）  
 > **实施状态**: 🟢 已完成 — 02-asset-management 全流水线完成（contract → plan → code → review），241 tests pass，0 failures，TypeScript 0 errors  
 > **DOC SYNC #2 (2026-07-06)**: ✅ 全量同步完成 — 本文档已与 contracts + 实际代码完全对齐  
 > **10-app-shell 嵌入**: `AssetsPage` → `AssetsModuleView`（Workbench Tab）；`AssetSidebar` → Sidebar 抽屉 `sidebarTabs`；`Gallery` → `ModuleViewRenderer`；`Lightbox` → 模块内部全屏遮罩
+> **2026-07-10 修缮**: §12 新增"原型与嵌入标准"；§3.1/§3.2/§6.2/§10.1 清理 03 痕迹（已迁出至 03 patch 文档）；§6.2 API 端点来源改用通用描述
 
 ---
 
@@ -41,7 +42,7 @@
 
 ## 3. 数据模型
 
-> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [contracts/schema.sql](../contracts/schema.sql)。本节只展示与资产直接相关的表。
+> **Database Schema**: 完整 DDL（含 FK 约束、索引）见项目 contracts 目录（通过 `python query-index.py --file contracts/schema.sql` 或 doc-map-manager 索引查询）。本节只展示与资产直接相关的表。
 
 ### 3.1 核心表
 
@@ -67,13 +68,11 @@ workflow_json, raw_parameters, vision_description, extracted_at
 ```
 id (TEXT PK), name, mount_type (local/sftp/s3/webdav),
 connection_string, credentials_encrypted, base_path,
-enabled, scan_interval, last_scanned_at,
-is_default (INTEGER, DEFAULT 0)  -- [ADDITIVE 03] 默认挂载点标记
+enabled, scan_interval, last_scanned_at
 ```
 
-> [ADDITIVE 03]: `is_default` 为只读字段，不接受用户写入。`is_default=1` 的挂载点不可删除（后端 403 + 前端隐藏删除按钮）。
-
 > 注意: `tags` / `asset_tags` / `tag_categories` 属于标签系统模块（04-tag-system），资产模块只持有 `asset_id` 作为外键目标。
+> 默认挂载点（`is_default` 字段、`DEFAULT_ASSETS_DIR` 配置项、启动自动初始化、删除 403 保护等）由独立的 03-default-asset-mount change 负责，详见该 change 的 patch 文档。
 
 ### 3.2 Rust 领域模型（实际代码结构）
 
@@ -117,11 +116,10 @@ struct AigcMetaSummary {  // sqlx::FromRow — 不含 id/asset_id/vision_descrip
 struct StorageMountRow {  // sqlx::FromRow — 不含 credentials_encrypted 明文
     id, name, mount_type, connection_string, credentials_encrypted: Option<String>,
     base_path, enabled: bool, scan_interval: i32, last_scanned_at: Option<String>,
-    is_default: bool,  // [ADDITIVE 03] 默认挂载点标记
 }
 
 struct StorageMountDetail {  // 响应 DTO — 含 asset_count
-    // 所有 StorageMountRow 字段 + asset_count: Option<i64> + is_default: bool [ADDITIVE 03]
+    // 所有 StorageMountRow 字段 + asset_count: Option<i64>
 }
 
 // ── scanner.rs ──
@@ -226,7 +224,7 @@ pub struct ExtractedMeta {
 
 ## 6. API 设计
 
-> **权威来源**: [api-contracts.md](../specs/changes/02-asset-management/contracts/api-contracts.md)  
+> **权威来源**: 02-asset-management change 下的 api-contracts.md（通过 doc-map-manager 索引 `02-asset-management contracts` 定位）
 > **实际实现**: `src-tauri/src/api/assets.rs` + `src-tauri/src/api/storage_mounts.rs`  
 > **路由注册**: `src-tauri/src/api/mod.rs` (build_router)
 
@@ -253,7 +251,7 @@ pub struct ExtractedMeta {
 | POST | `/api/v1/storage-mounts` | `storage_mounts::create_mount` | 创建挂载点（Phase 1 仅 local） |
 | GET | `/api/v1/storage-mounts/:id` | `storage_mounts::get_mount` | 挂载点详情 |
 | PUT | `/api/v1/storage-mounts/:id` | `storage_mounts::update_mount` | 更新挂载点（部分更新） |
-| DELETE | `/api/v1/storage-mounts/:id` | `storage_mounts::delete_mount` | 删除挂载点（FK SET NULL）；[ADDITIVE 03] `is_default=1` 返回 403 |
+| DELETE | `/api/v1/storage-mounts/:id` | `storage_mounts::delete_mount` | 删除挂载点（FK SET NULL） |
 
 ### 6.3 扫描操作端点（2 个）
 
@@ -361,8 +359,8 @@ Text: 不生成缩略图
 | `LoadingSkeleton` | `LoadingSkeleton.tsx` | 加载骨架屏 |
 | `EmptyState` | `EmptyState.tsx` | 空状态提示 |
 | `ErrorState` | `ErrorState.tsx` | 错误状态提示 |
-| `MountCard` | `MountCard.tsx` | 挂载点卡片 — [ADDITIVE 03] `is_default` badge + 条件隐藏删除按钮 |
-| `MountList` | `MountList.tsx` | 挂载点列表 — [ADDITIVE 03] 透传 is_default |
+| `MountCard` | `MountCard.tsx` | 挂载点卡片 |
+| `MountList` | `MountList.tsx` | 挂载点列表 |
 
 ### 10.2 共享模块
 
@@ -374,6 +372,40 @@ Text: 不生成缩略图
 | `useScanProgress` | `src/shared/hooks/useScanProgress.ts` | React Hook — SSE 扫描进度订阅 |
 | `Asset` types | `src/shared/types/asset.ts` | 前端 DTO 类型（与后端对齐） |
 | `sse-bridge` | `src/shared/sse-bridge.ts` | SSE EventSource 桥接（扫描进度/事件流） |
+
+---
+
+## v4.1 增量 UI/UX 修复（2026-07-10）
+
+> **状态**: ✅ 已实施 + Review PASS 4.36/5.0
+> **范围**: 前端 UI 组件层（5 个组件修改 + 1 hook 新增 + 2 helper 清理）
+> **契约影响**: 零后端契约变更
+
+### 修复内容
+1. **主区域大卡片移除**（D1）: AssetsPage 顶部 MountList 移除 + module-registry 切换到 AssetsModuleView
+2. **Sidebar 资源 Tab 优化**（D2+D6）: 56px 紧凑行高 + ⭐ 默认挂载点 + 6 种状态 + 删除按钮隐藏
+3. **AssetCard 1:1 比例 + hover overlay + AIGC 徽标**（D3）: aspect-square + 4 操作按钮 + 右上 AIGC 徽标
+4. **AssetGrid 5/4/3/2/1 响应式**（D4）: sm/md/xl/2xl 断点对齐 standards/module-integration.md §7
+5. **URL 同步 8 param**（D5）: useUrlSearchParams hook（debounce 300ms + popstate）
+6. **ModuleToolbar 紧凑**（D1+D5）: TypeDropdown / SelectionModeButton / ScanButton
+
+### 涉及组件
+- src/modules/assets/SidebarExplorer.tsx（M）
+- src/modules/assets/AssetsModuleView.tsx（M）
+- src/components/assets/AssetCard.tsx（M）
+- src/components/assets/AssetGrid.tsx（M）
+- src/shared/hooks/useUrlSearchParams.ts（A）
+- src/shared/stores/assetStore.ts（M，加 mountId）
+
+### 测试覆盖
+- 单元测试 50/50 PASS（增量）
+- 全量测试 516/516 PASS
+- TDD 显式 RED→GREEN（6 文件）
+
+### 引用
+- 详细决策: docs/specs/changes/02-asset-management/design.md
+- 任务清单: docs/specs/changes/02-asset-management/tasks.md
+- 验收卡: docs/specs/changes/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md
 
 ---
 
@@ -395,10 +427,77 @@ Text: 不生成缩略图
 
 ---
 
+## 12. 原型与嵌入标准
+
+> 本节面向 v7 框架（10-app-shell Workbench）下的资产管理模块前端集成。所有路径引用通过 doc-map-manager 索引间接定位，不使用直接相对路径。
+
+### 12.1 嵌入位置
+
+资产管理作为 A 级模块嵌入 Workbench 框架：
+
+- **ActivityBar 图标**：`FolderOpen`（Lucide），`order=10`
+- **Workbench TabPane**：`AssetsModuleView`（React.lazy 懒加载）
+- **Sidebar Tab**：`explorer`（资源） + `filter`（筛选）
+- **RightPanel**：`MetadataSidebar`（Phase 2，模块自管理）
+
+### 12.2 框架级约束
+
+遵循 `../standards/module-integration.md`：
+
+- §2 A 级接入：模块主视图、Sidebar Tab、RightPanel 槽位分配
+- §3 注册中心：`src/shared/module-registry.tsx` 统一注册
+- §5 验证清单：接入前必查项
+
+### 12.3 原型文件清单
+
+模块原型已拆分到 02-asset-management change 下的 `prototypes/` 目录，按 Workbench 框架的不同嵌入位置组织：
+
+| 原型文件 | 嵌入位置 | 功能 | 对应 Capability |
+|---------|---------|------|----------------|
+| `assets-module-view.md` | WorkbenchArea | 模块主视图（工具栏 + Gallery + 状态） | C5 (Gallery) |
+| `sidebar-explorer.md` | Workbench Sidebar「资源」Tab | 挂载点管理 + 扫描触发 | C1 + C2 |
+| `sidebar-filter.md` | Workbench Sidebar「筛选」Tab | 类型/收藏/挂载点筛选 | C8 |
+| `lightbox.md` | AssetsModuleView 内部 (z-100) | 全屏预览 + MetadataSidebar | C6 |
+| `metadata-sidebar.md` | Lightbox 内部 | AIGC 元数据侧边栏 | C6 |
+| `gallery.md` | 指针引用 | 已废弃，指向上述 4 个文件 | — |
+| `assets-page.md` | 指针引用 | v1 完整页面布局（已废弃） | — |
+
+> **注**: 原型文件路径通过 doc-map-manager 索引 `02-asset-management prototypes` 间接查询，不在本项目级文档中硬编码直接相对路径。
+
+### 12.4 关联 spec
+
+| Capability | 主 spec | 关联 spec |
+|-----------|---------|----------|
+| C1 Storage Mount | 02-asset-management specs/c1-storage-mount | 03-default-asset-mount（is_default 改造） |
+| C2 Scanner | 02-asset-management specs/c2-scanner | — |
+| C3 Metadata | 02-asset-management specs/c3-metadata | — |
+| C4 Thumbnail | 02-asset-management specs/c4-thumbnail | — |
+| C5 Gallery | 02-asset-management specs/c5-gallery | — |
+| C6 Lightbox | 02-asset-management specs/c6-lightbox | — |
+| C7 Auto-Register | 02-asset-management specs/c7-auto-register | — |
+| C8 Search & Filter | 02-asset-management specs/c8-search-filter | — |
+| C9 Favorites | 02-asset-management specs/c9-favorites | — |
+| C10 Batch | 02-asset-management specs/c10-batch | — |
+
+> **注**: spec 路径通过 doc-map-manager 索引 `02-asset-management specs` 间接查询。
+
+### 12.5 响应式 + 紧凑 UI 条款
+
+本模块的响应式行为（xs/sm/md+ 断点、紧凑模式触发条件、响应式契约、移动端降级、触摸支持、验证清单）**全部继承自框架级规范**：
+
+- 详细条款 → `../standards/module-integration.md` §7
+- 本模块消费 → `useResponsive()` hook（框架提供）
+- 本模块禁止 → 自行处理窗口大小变化 / 自行定义断点表
+
+模块原型 `assets-module-view.md` §10 已删除重复断点表（v3.1 2026-07-10），改为引用框架 §7。
+
+---
+
 ## 变更记录
 
 | 日期 | 变更 |
 |------|------|
+| 2026-07-10 | **v3.0.0-alpha.19** — [doc-updater ADDITIVE 修缮]: §12 新增"原型与嵌入标准"；§12.4 删除 spec 路径直接引用列，改为 doc-map-manager 索引说明；§12.5 改为指向 module-integration.md §7；§3.1/§3.2/§6.2/§10.1 清理 03 痕迹（is_default 字段、`DEFAULT_ASSETS_DIR`、`init_default_mount`、MountCard/MountList 03 标注、DELETE 403 注解）—— 03 行为唯一记录于 03-default-asset-mount patch 文档 |
 | 2026-07-06 | v3.0.0-alpha.17 — DOC SYNC #2 (03-default-asset-mount 实现完成)：§3.1 is_default 字段从 [ADDITIVE 03] 标注更新为已实现状态。§3.2 Rust 领域模型确认 is_default 已存在于实际代码。§6.2 DELETE 403 保护已实现。§10.1 MountCard/MountList is_default UI 已实现。整体实施状态确认双 change 全部完成（02 4.71/5.0 A级 + 03 4.43/5.0 B级） |
 | 2026-07-06 | v3.0.0-alpha.11 — DOC SYNC #1 (03-default-asset-mount)：§3.1 storage_mounts 模型追加 `is_default: bool` 字段 + 不可删除约束。§6.2 DELETE 端点标注 403 场景。§3.2 Rust 领域模型 StorageMountRow/StorageMountDetail 追加 is_default。§10.1 组件表追加 MountCard/MountList 并标注 [ADDITIVE 03] is_default 改造 |
 | 2026-07-06 | 初始版本 |

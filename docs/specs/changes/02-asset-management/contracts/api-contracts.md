@@ -4,7 +4,7 @@
 > **阶段**: contract | **日期**: 2026-07-06  
 > **最后更新**: 2026-07-08（对齐 Workbench 框架 + 新原型 v3）  
 > **Base URL**: `http://127.0.0.1:18080/api/v1`（文档示例，实际由 `AppConfig.server.host:port` 决定）  
-> **权威来源**: [proposal.md](../proposal.md) · [specs/](../specs/) · [domain-models.md](domain-models.md) · [module-integration-standard.md](../../10-app-shell/module-integration-standard.md)  
+> **权威来源**: [proposal.md](../proposal.md) · [specs/](../specs/) · [domain-models.md](domain-models.md) · [module-integration.md](../../../../standards/module-integration.md)  
 > **架构决策**: ADR-002 (Axum) · ADR-004 (API 前缀) · ADR-007 (SSE)  
 > **质量阈值**: 每个 endpoint 至少 1 个 happy path + 1 个 error case contract test 骨架
 
@@ -571,6 +571,16 @@ data: {"scan_id":"scan-uuid-1","error":"挂载点不可访问","error_code":1010
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | `id` | `string` | 挂载点 ID |
+
+**处理流程**:
+
+```
+1. SELECT id FROM storage_mounts WHERE id = ?
+2. if row is None → 404 (101007) "Storage mount not found: {id}"
+3. DELETE FROM storage_mounts WHERE id = ?  (FK ON DELETE SET NULL → assets.mount_id)
+4. emit mount:deleted event
+5. → 204
+```
 
 **成功响应** (204): 无 body。
 
@@ -1406,7 +1416,6 @@ async fn verify_mount_returns_404_for_nonexistent() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
-```
 
 ---
 
@@ -1442,3 +1451,4 @@ async fn verify_mount_returns_404_for_nonexistent() {
 |------|------|
 | 2026-07-06 | 初始版本 — 13 个 endpoint 完整定义 + contract test 骨架 |
 | 2026-07-08 | **v3 对齐**: 新增 §0 框架槽位映射表；新增 `POST /scan/stop` 端点 (§3.7)；SSE 增加 `stopped` 事件类型 (§2.5)；更新 Axum router 伪代码 (§4.4)；新增 `stop_scan` contract test 骨架 (§5.3)；更新 spec 覆盖表增加 C2-S2 |
+| 2026-07-10 | **[doc-updater 修缮]**: 删除 §3.9 `init_default_mount()`（03 独占行为）、相关 [ADDITIVE 03] contract tests（5 条）、§6 spec 覆盖表 5 行 —— 03 行为唯一记录于 03-default-asset-mount patch 文档 |

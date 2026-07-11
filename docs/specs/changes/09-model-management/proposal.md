@@ -94,7 +94,7 @@ AIGC 创作者的本地文件系统中散落着数百 GB-TB 级的 AI 模型文�
 
 ## 2.3 Workbench 模块接入（模块接入标准 v1.0 对齐）
 
-> **标准文件**: [module-integration-standard.md](../../10-app-shell/module-integration-standard.md) v1.0
+> **标准文件**: [module-integration.md](../../../../standards/module-integration.md) v1.0
 > **对齐日期**: 2026-07-06（回流）
 
 ### 2.3.1 ModuleDef 注册定义
@@ -145,7 +145,7 @@ AIGC 创作者的本地文件系统中散落着数百 GB-TB 级的 AI 模型文�
 
 ### 2.3.6 接入验证清单
 
-对齐 [module-integration-standard.md §5](../../10-app-shell/module-integration-standard.md#5-验证清单) 的 9 项验证：
+对齐 [module-integration.md §5](../../../../standards/module-integration.md#5-验证清单) 的 9 项验证：
 
 ```
 [ ] ActivityBar 中出现 Boxes 图标按钮

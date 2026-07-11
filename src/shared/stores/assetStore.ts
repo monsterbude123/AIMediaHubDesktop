@@ -12,6 +12,8 @@ export interface AssetFilters {
   favoriteOnly: boolean;
   sortBy: SortBy;
   sortOrder: SortOrder;
+  // M5 增量 (T5.1): URL 同步 8 param 之一 — 挂载点过滤
+  mountId: string | null;
 }
 
 export interface AssetState {
@@ -26,6 +28,8 @@ export interface AssetState {
   setFavoriteOnly: (v: boolean) => void;
   setSortBy: (sortBy: SortBy) => void;
   setSortOrder: (order: SortOrder) => void;
+  // M5 增量 (T5.1): 挂载点过滤 setter
+  setMountId: (mountId: string | null) => void;
   resetFilters: () => void;
 
   // 多选
@@ -59,6 +63,7 @@ const DEFAULT_FILTERS: AssetFilters = {
   favoriteOnly: false,
   sortBy: 'date',
   sortOrder: 'desc',
+  mountId: null,
 };
 
 export const useAssetStore = create<AssetState>((set) => ({
@@ -87,6 +92,9 @@ export const useAssetStore = create<AssetState>((set) => ({
     set((s) => ({ filters: { ...s.filters, sortBy } })),
   setSortOrder: (order) =>
     set((s) => ({ filters: { ...s.filters, sortOrder: order } })),
+  // M5 增量 (T5.1): 挂载点过滤 setter
+  setMountId: (mountId: string | null) =>
+    set((s) => ({ filters: { ...s.filters, mountId } })),
   resetFilters: () => set({ filters: { ...DEFAULT_FILTERS } }),
 
   // 多选

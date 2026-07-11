@@ -319,3 +319,32 @@ AssetToolbar
 
 ---
 
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| TopBar 搜索框 | 紧凑模式字号 12-14px，宽度 `w-64` (md) / `w-48` (sm) / `w-32` (xs) |
+| 搜索防抖 | 300ms，紧凑模式保持 |
+| 清除按钮 | 紧凑尺寸 `size="icon"`，仅在有输入时显示 |
+| Sidebar 类型筛选 | checkbox 组，紧凑模式间距 `space-y-1`，字号 12-14px |
+| 排序选择器 | 下拉，紧凑模式行高 ≤ 36px |
+| 移动端筛选抽屉 | 顶部滑出，高度不超过 60vh，紧凑模式字号 12-14px |
+| 空结果提示 | 居中，图标 `SearchX` + "未找到匹配资产" + 清除筛选按钮 |
+
+**关联 UI 规范文档**:
+- AssetTopBar 规范 → [prototypes/gallery.md](../../../prototypes/gallery.md) §3
+- AssetSidebar 规范 → 见 C1 UI 规范
+- 移动端筛选抽屉 → [10-app-shell/MobileShell](../../10-app-shell/)
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 4 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-06 | v2 修订附录 — 搜索迁移至 TopBar + Sidebar 筛选 + URL 同步 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节，明确以 v2 修订段为准 |
+

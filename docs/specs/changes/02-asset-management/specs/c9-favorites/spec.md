@@ -126,3 +126,31 @@ Then  显示空状态：
 - 收藏排序（Phase 2）
 - 收藏导出/分享
 - 批量收藏/取消收藏（归入 C10 批量操作）
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| 星标按钮尺寸 | 卡片：`size="icon-sm"` (16px) / Lightbox：`size="icon"` (20px) |
+| 星标颜色 | 未收藏：`text-muted-foreground`，已收藏：`text-yellow-500 fill-yellow-500` |
+| Lightbox 星标位置 | 顶部工具栏右侧，紧凑模式保留 |
+| 收藏筛选开关 | Sidebar 内 `FavoriteToggle`，紧凑模式字号 12-14px |
+| Toast 提示 | 失败时顶部滑出，紧凑模式字号 12-14px，单行截断 |
+| 空收藏状态 | 居中，星标图标 + 引导文案，紧凑模式图标尺寸缩小至 64px |
+
+**关联 UI 规范文档**:
+- AssetCard 星标规范 → [prototypes/gallery.md](../../../prototypes/gallery.md) §2.2
+- Lightbox 工具栏 → 见 C6 UI 规范
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 4 个 BDD 场景 + 2 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |

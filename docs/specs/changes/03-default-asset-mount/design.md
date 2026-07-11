@@ -12,7 +12,7 @@
 
 ## 1. 文档索引查询结果
 
-> 按照 V7 Planner 要求，设计前执行 doc-map-manager 查询。由于 `query-index.py` 脚本缺失（DOCSMAP.md 已标注），本节采用等效手动查询：
+> 按照 V7 Planner 要求，设计前执行 doc-map-manager 查询。索引路径：`docs/.docmap/docmap.db`（SQLite，`query-index.py` 查询），人类可读拆分版：`docs/CODEMAPS/*.md`：
 
 | 查询主题 | 方式 | 结果 | 设计影响 |
 |----------|------|------|----------|
@@ -385,7 +385,7 @@ export interface StorageMountDetail {
 
 ## 4. 文档影响清单
 
-> **V7 要求**: 必须覆盖 modules/ + prototypes/ + test-plan/ + ARCHITECTURE.md。模块列表通过 DOCSMAP.md 索引确认。
+> **V7 要求**: 必须覆盖 modules/ + prototypes/ + test-plan/ + ARCHITECTURE.md。模块列表通过 CODEMAPS/*.md + SQLite 索引（`doc-map-manager` 技能）确认。
 
 | # | 文档 | 影响 | 操作 | 优先级 |
 |---|------|------|------|:------:|
@@ -401,9 +401,9 @@ export interface StorageMountDetail {
 | 10 | `specs/.state-card.md` | 03 状态更新为 plan → implement | 下一阶段更新 | 🔴 必须 |
 | 11 | `adr.md` | **无变更** — D6 决策已在 proposal.md 记录，ADR 层面无需新增 | N/A | — |
 | 12 | `scaffold-roadmap.md` | **无变更** — 阶段 1a 已有 03-default-asset-mount 条目 | N/A | — |
-| 13 | `DOCSMAP.md` | 自动重建（build-index.py） | DOC SYNC #3 自动 | 🔴 必须 |
+| 13 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | 自动重建（`build-index.py`） | DOC SYNC #3 自动 | 🔴 必须 |
 
-**模块覆盖确认**（通过 DOCSMAP.md §各文件章节索引验证）：
+**模块覆盖确认**（通过 CODEMAPS/*.md + `query-index.py --lookup` 验证）：
 
 | modules/ 文件 | 本次变更影响 | 确认 |
 |---------------|-------------|:--:|

@@ -462,10 +462,51 @@
 
 ---
 
+## ADR-027: 源健康度监控设计（被动轮询 vs 主动推送）
+
+- **状态**: 已采纳
+- **日期**: 2026-07-11
+- **背景**: [19-source-health-monitor](specs/changes/19-source-health-monitor/) 需要实时反映 10 个日志源（AXUM / SCANNER / DB / ASSET / PLUGIN / AIGC / HTTP / DIAGNOSTIC / SSE / WORKBENCH）的健康度，并在启动 1.5s 内识别未启动的源。需决定事件推送模式。
+- **决策**: 采用**被动轮询 + 现有 `logs:log` 事件聚合**，**不新增** SSE 事件类型 / health 推送
+- **替代方案**:
+  - A) 被动轮询 + 现有事件聚合 → 采纳
+    - 启动 1s 内主动调 `GET /api/diagnostics/connectivity`
+    - 运行时通过订阅现有 `logs:log` CustomEvent 维护 `lastSeenBySource: Map<LogSource, number>`
+    - 每 5s `setInterval` 扫描判定 idle 状态
+    - 优势：零新事件、零后端推送、向后兼容、零新依赖
+    - 劣势：依赖现有日志流（若日志流挂掉则 idle 检测失效 — 符合"看不见=异常"语义）
+  - B) 主动推送 health 事件（`health:source-changed`） → 拒绝
+    - 后端检测 source 状态变化时主动推 `health:source-changed` 事件
+    - 优势：实时性高、不依赖日志流
+    - 劣势：需新增事件类型 + 后端推送逻辑 + 复杂度高、需维护状态机
+  - C) 独立 health 心跳（`health:heartbeat` 5s 周期） → 拒绝
+    - 后端每 5s 发 `health:heartbeat` 事件，含 10 source 状态
+    - 优势：状态集中、实时
+    - 劣势：固定周期事件流量 ~50 字节 × 10 source = 500B / 5s、新增 API、需双向同步
+- **决策理由**:
+  - **反向异常语义"看不见=异常"**：用户正常时所有 source 应有消息，源无消息=异常。方案 A 的"日志流挂掉则 idle 检测失效"恰好是**符合用户预期的行为**（日志流挂=异常=应有反馈）
+  - **性能**：方案 A 5s 扫描 10 source × 简单比较 < 5ms，方案 C 5s 推送 10 source 状态 ~100 字节（差距不显著但有 4 倍频次差）
+  - **兼容性**：方案 A 不改事件格式、不动后端 SSE，方案 B/C 需新事件 + 双向同步
+  - **复杂度**：方案 A 复用现有 `useLogStream` + 1 个新 hook，方案 B/C 需新事件总线 + 服务端推送逻辑
+  - **配置化阈值走 ModuleConfigContribution 协议**：不另起炉灶，直接在 `module-registry.tsx` 末尾追加 `DIAGNOSTIC_HEALTH_CONTRIBUTION`，3 个滑块（thresholdMs / checkIntervalMs / diagCooldownMs）自动出现在 SystemSettingsPage
+- **后果**:
+  - ✅ 零新事件、零后端推送逻辑、零新依赖
+  - ✅ 与 12-bottom-panel-logs `useLogStream` 天然兼容（复用现有 events）
+  - ✅ 与 18-diagnostic `emit_diagnostic_issue` 公共 API 协同（异常反馈 = 双重通道：UI 圆点 + diagnostic 日志）
+  - ⚠️ 日志流挂掉时 idle 检测失效（这是设计意图：日志流挂本身就是异常）
+  - ⚠️ 启动期需 1 次额外 GET `/api/diagnostics/connectivity` 调用（D6 决策：5s 内 1 次重试）
+- **契约引用**:
+  - [19 design.md §4 D2](specs/changes/19-source-health-monitor/design.md) useSourceHealth hook 状态管理
+  - [19 events.md §0 决策](specs/changes/19-source-health-monitor/contracts/events.md) 零事件新增
+  - [19 validation-rules.md §2.4 R4](specs/changes/19-source-health-monitor/contracts/validation-rules.md) emit 幂等性保证
+
+---
+
 ## 变更记录
 
 | 日期 | 变更 | 说明 |
 |------|------|------|
+| 2026-07-11 | 新增 ADR-027 | 19-source-health-monitor 源健康度监控设计决策（被动轮询 + 现有事件聚合，零新 SSE 事件，配置化阈值走 ModuleConfigContribution 协议） |
 | 2026-07-05 | 新增 ADR-018~026 | 基于 REASONIX 调研：Agent框架/UI布局/状态管理/设计Token/测试架构/Mock Provider/Pre-push/契约门禁/验收打分 |
 | 2026-06-13 | 新增 ADR-015~017 | tracing/figment/moka 选型决策 |
 | 2026-06-13 | 新增 ADR-011~014 | 插件体系、标签scope、事件通知、Storage trait |

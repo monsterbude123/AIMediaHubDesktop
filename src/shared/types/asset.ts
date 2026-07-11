@@ -50,6 +50,11 @@ export interface TechnicalMeta {
   bitrate?: number;
   encoding?: string;
   line_count?: number;
+  // ponytail: v4.1 增量 (D3) 引入 — AIGC 资产识别字段
+  // 实际数据来自 aigc_meta.source_tool（后端在 list 响应中聚合到 technical_meta）
+  // | 触发条件: 若 aigc_meta 在 AssetSummary 暴露后，可移除此字段
+  // | 添加日期: 2026-07-10
+  source_tool?: string;
 }
 
 // ── AIGC 元数据 ──

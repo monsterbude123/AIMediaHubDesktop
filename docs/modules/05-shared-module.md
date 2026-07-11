@@ -1,9 +1,10 @@
 # 模块 5: 平台共享模块
 
-> **版本**: v3.0.0-alpha.19  
+> **版本**: v3.0.0-alpha.23
 > **依赖**: 所有后端模块（通过 HTTP API）  
 > **被依赖**: 所有插件、Workbench App Shell（10-app-shell）  
 > **实施状态**: 🟢 已实现 — 01-scaffold-foundation + 07-diagnostic-feedback + 10-app-shell 完成（215/216 测试通过，TSC 0 errors）。ApiClient 门面（含 onApiError 回调注入）+ EventBus + Zustand stores（layoutStore + assetStore + pluginStore + workbenchStore/panelStore/moduleRegistryStore）+ React hooks + 类型定义 + 诊断反馈系统。  
+> **12-bottom-panel-logs 增量 (2026-07-10 DOC SYNC #1)**: §5.2 Logs 端点规范 + §5.3 tracing Layer 模式（plan 阶段，待 Implement）  
 > **10-app-shell 已交付**: workbenchStore（~625 行）、panelStore、moduleRegistryStore（3 个新增 Store）+ `src/shared/types/workbench.ts` + `src/shared/types/workbench-events.ts` + `src/shared/utils/dropZone.ts` + `src/shared/hooks/useResponsive.ts` + `src/shared/hooks/useDragTab.ts` + `src/shared/hooks/useWorkbenchShortcuts.ts`
 
 ---
@@ -198,7 +199,131 @@ Rust 侧实现骨架:
   }
 ```
 
-### 5.2 前端事件分发（SSE → EventTarget）
+### 5.2 Logs 端点扩展（12-bottom-panel-logs 增量 — 2026-07-10 DOC SYNC #1）
+
+> **来源**: docs/archive/done/12-bottom-panel-logs/contracts/api-contracts.md §1（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
+> **架构决策**: ADR-002 (Axum) · ADR-007 (SSE) · ADR-015 (tracing)
+> **实施状态**: 🟢 已实现（2026-07-10，4 端点 + 22 Rust contract test + LogsView 崩溃修复 Round 1+2+3 验证），Review 4.45/5.0 APPROVE
+
+Logs Tab 通过 4 个端点消费服务端日志（GET 分页 / GET stream SSE / DELETE 清空 / GET 导出）。本节为权威定义。
+
+```
+/api/logs/
+├── GET    /api/logs              → 历史日志查询（分页/过滤）
+├── GET    /api/logs/stream       → SSE 实时流 (text/event-stream)
+├── DELETE /api/logs              → 清空 ring buffer
+└── GET    /api/logs/export       → 导出 JSON / Text
+```
+
+**SSE 协议规范**:
+
+| 项目 | 值 |
+|------|----|
+| Content-Type | `text/event-stream` |
+| Cache-Control | `no-cache` |
+| X-Accel-Buffering | `no`（禁用 Nginx 缓冲） |
+| 心跳 | `:heartbeat\n\n` 每 30s |
+| event 类型 | `log`（新条目） / `clear`（清空通知） / `error`（订阅错误） |
+| 广播容量 | `LOG_BROADCAST_CAPACITY = 1024` |
+| 慢消费者 | 溢出 → emit `error` 事件（code=BROADCAST_LAGGED, skipped=N） |
+
+**事件格式**:
+
+```
+event: log
+id: 42
+data: {"id":42,"timestamp":"2026-07-09T10:23:00Z","level":"info","source":"axum","message":"GET /api/v1/assets 200"}
+
+:heartbeat
+```
+
+**前端订阅契约**:
+
+```typescript
+// 复用 09 已有 sse-bridge（src/shared/sse-bridge.ts）
+const bridge = getSseBridge();
+const unsubscribe = bridge.subscribe<LogEntry>('log', (entry) => {
+  // entry: LogEntry
+});
+// 卸载时调用 unsubscribe
+```
+
+**API 入口唯一性**:
+- 前端所有 API 调用必须通过 `src/shared/api-client.ts` 发起，不直接在组件中 `fetch`
+- SSE 入口通过 `src/shared/sse-bridge.ts` 订阅，不直接 `new EventSource(url)`
+
+### 5.3 tracing Layer 模式（12-bottom-panel-logs 增量 — 2026-07-10 DOC SYNC #1）
+
+> **来源**: docs/archive/done/12-bottom-panel-logs/design.md §3.2（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
+> **复用模式**: 09-model-management 的 broadcast::channel + 07-diagnostic-feedback 的 ring buffer
+
+Logs Tab 的后端核心是**自定义 tracing Layer**，拦截所有 `tracing` 事件并写入 ring buffer + broadcast 通道。零侵入：业务模块继续使用 `tracing::info!/warn!/error!` 宏，无需手动调用日志 API。
+
+**架构图**:
+
+```
+业务模块: tracing::info!(...)
+   ↓ (event)
+tracing-subscriber registry
+   ↓
+┌─────────────────────────┐         ┌──────────────────────┐
+│ EnvFilter (RUST_LOG)    │         │ LogsLayer (自定义)    │
+│ 控制级别                 │         │ Subscriber impl      │
+└─────────────────────────┘         └──────────┬───────────┘
+                                                ↓ on_event
+                                  ┌─────────────┴─────────────┐
+                                  ↓                           ↓
+                          ring buffer (Mutex)       broadcast::Sender
+                          VecDeque<LogEntry>        (cap=1024)
+                          容量 10K FIFO             ↓
+                                                  /api/logs/stream
+                                                  (SSE 多客户端)
+```
+
+**关键实现要点**:
+
+1. **拦截 sync context**: Layer 必须实现 `Subscriber` trait 的 `on_event`，但**不能在 async 上下文**中持有 Mutex（防跨 await 锁）。用 `tokio::task::block_in_place` + `parking_lot::Mutex`（blocking_lock）。
+
+```rust
+// 关键伪代码（src-tauri/src/utils/logs_layer.rs）
+impl<S: Subscriber> Subscriber for LogsLayer<S> {
+    fn on_event(&self, event: &Event<'_>, ctx: Context<'_, S>) {
+        let entry = LogEntry::from_event(event);
+        // 1. 写 ring buffer（同步、阻塞锁）
+        tokio::task::block_in_place(|| {
+            let mut buf = self.buffer.lock();
+            if buf.len() >= self.capacity {
+                buf.pop_front();
+            }
+            buf.push_back(entry.clone());
+        });
+        // 2. 广播（异步不阻塞）
+        let _ = self.broadcaster.send(entry);
+    }
+}
+```
+
+2. **LogSource 映射**: 从 `tracing::Metadata::target()` 推断业务源（axum/scanner/db/asset/plugin/aigc/http/diagnostic/sse/workbench）。
+
+```rust
+fn derive_source(target: &str) -> LogSource {
+    match target {
+        t if t.starts_with("axum") => LogSource::Axum,
+        t if t.starts_with("scanner") => LogSource::Scanner,
+        t if t.starts_with("db") => LogSource::Db,
+        // ...
+        _ => LogSource::Unknown,
+    }
+}
+```
+
+3. **广播溢出处理**: `broadcast::channel(1024)` 容量满后，旧消息被驱逐；订阅方用 `RecvError::Lagged(n)` 检测丢失并 emit `error` 事件给 SSE 客户端。
+
+**INV-LOGS-01**: ring buffer 容量固定 10K，FIFO 淘汰；next_id 单调递增但**不持久化**（进程重启归零）。
+**INV-LOGS-02**: broadcast 容量固定 1024，慢消费者被踢不阻塞生产者。
+**INV-LOGS-03**: Layer 拦截的所有事件**必须**包含 `target` 和 `level` 字段（Validation 422001/422002）。
+
+### 5.4 前端事件分发（SSE → EventTarget）
 
 ```
 SSE 连接层 (api-client.ts 内部):
@@ -218,7 +343,7 @@ events.ts 分发层:
     → eventBus.dispatchEvent(new CustomEvent(e.type, { detail: e.data }))
 ```
 
-### 5.3 接口
+### 5.5 接口
 
 ```typescript
 const eventBus = new EventTarget();
@@ -237,7 +362,7 @@ function onAssetCreated(callback: (asset: Asset) => void): () => void {
 }
 ```
 
-### 5.4 事件清单
+### 5.6 事件清单
 
 | 事件名 | 触发时机 | payload |
 |--------|----------|---------|
@@ -247,6 +372,8 @@ function onAssetCreated(callback: (asset: Asset) => void): () => void {
 | `task:failed` | 任务失败 | `{ taskId, error }` |
 | `asset:created` | 新资产入库 | `Asset` 对象 |
 | `scan:completed` | 扫描完成 | `{ mountId, totalFiles, newFiles }` |
+| `log:new` *(12 增量)* | 新日志条目 | `LogEntry` 对象（来自 SSE 广播） |
+| `log:cleared` *(12 增量)* | 日志清空 | `{ clearedAt, previousCount }` |
 
 ---
 
@@ -587,6 +714,7 @@ apiClient.config.onApiError = (error, ctx) => {
 
 | 日期 | 变更 |
 |------|------|
+| 2026-07-10 | DOC SYNC #1 (12-bottom-panel-logs + 18-diagnostic-issues-api)：新增 §5.2 Logs 端点扩展（4 端点规范 + SSE 协议 + broadcast cap=1024）+ §5.3 tracing Layer 模式（LogsLayer 拦截 on_event + 同步 Mutex 模式 + LogSource 映射 + 3 INV-LOGS）+ §5.6 事件清单追加 `log:new` / `log:cleared`；版本号 alpha.19 → alpha.23 |
 | 2026-07-06 | DOC SYNC #5 (10-app-shell Implement 后)：§12 代码实现路径表新增 8 个文件（workbenchStore/panelStore/moduleRegistryStore + workbench.ts/workbench-events.ts + useResponsive/useDragTab/useWorkbenchShortcuts + dropZone.ts）；实施状态更新为含 10-app-shell（215/216 测试通过）；版本号 alpha.10 → alpha.19 |
 | 2026-07-06 | DOC SYNC #4 (07-diagnostic-feedback E2E 验收后)：§12a.7 文件清单新增 5 个文件（DiagnosticTestPage + NotFoundPage + Sidebar 增强 + bug-triage agent + AGENTS.md 注册）；实施状态更新为含 E2E 验收 |
 | 2026-07-06 | DOC SYNC #3 (07-diagnostic-feedback)：实施状态更新（vitest 62/62 + cargo test 21/21）；新增 §12a 诊断反馈模块（架构概览、数据结构、环形缓冲、归一化管道、ApiClient 回调注入、ErrorBoundary 双层架构、文件清单 9 文件、5 项 Invariants） |

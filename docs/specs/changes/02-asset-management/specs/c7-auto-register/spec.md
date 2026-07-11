@@ -109,3 +109,29 @@ TaskQueue.complete(task)
 - 实时文件监听自动入库（Phase 2 notify crate）
 - 任务产出格式自动检测（依赖任务队列提供 file_paths）
 - 产出文件自动分类/打标（标签系统 04/05）
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| UI 影响面 | 仅 Gallery 自动刷新（资产新增/更新提示），复用 C5 紧凑卡片规范 |
+| 任务完成通知 | 顶部 Toast，紧凑模式字号 12-14px，单行截断 |
+| 入库进度 | 复用 C2 ScanProgressBanner，紧凑模式行高 ≤ 40px |
+| 重复事件 | 静默处理，不产生 UI 提示 |
+
+**关联 UI 规范文档**:
+- Gallery 卡片规范 → [prototypes/gallery.md](../../../prototypes/gallery.md) §2
+- ScanProgressBanner → 见 C2 UI 规范
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 3 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节（影响面仅为 Gallery 自动刷新） |

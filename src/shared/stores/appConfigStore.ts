@@ -24,6 +24,8 @@ import {
   E_CONFIG_CONTROL_INVALID,
   makeConfigError,
 } from '@shared/errors/codes';
+// 19-source-health-monitor: 源健康度配置 migrate 校验（clamp + 步长圆整 + 整体降级）
+import { validateSourceHealthConfig } from '@shared/types/sourceHealthConfig';
 
 // ── 类型定义 ──
 
@@ -77,10 +79,18 @@ export interface EditorConfig {
   fontSize: number;  // 10-32
 }
 
+/** 19-source-health-monitor 源健康度配置 */
+export interface DiagnosticHealthConfig {
+  sourceHealthThresholdMs: number;      // 5000-300000
+  sourceHealthCheckIntervalMs: number;  // 1000-30000
+  sourceHealthDiagCooldownMs: number;   // 10000-600000
+}
+
 export interface ContainerConfig {
   ui: UIConfig;
   workbench: WorkbenchConfig;
   editor: EditorConfig;
+  diagnostic: DiagnosticHealthConfig;
 }
 
 export interface ModuleConfigContribution {
@@ -109,6 +119,12 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     },
     editor: {
       fontSize: 14,
+    },
+    diagnostic: {
+      // 19-source-health-monitor: 与 contracts/domain-models.md §2.2 + validation-rules §1 字面一致
+      sourceHealthThresholdMs: 30000,
+      sourceHealthCheckIntervalMs: 5000,
+      sourceHealthDiagCooldownMs: 60000,
     },
   },
   contributions: {},
@@ -162,10 +178,29 @@ const SETTING_REGISTRY: Record<string, SettingMeta> = {
     max: 32,
     outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE,
   },
+  // ── 19-source-health-monitor: 源健康度配置 (contracts/domain-models.md §2.2) ──
+  'diagnostic.sourceHealthThresholdMs': {
+    type: 'number',
+    min: 5000,
+    max: 300000,
+    outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE, // 复用 out-of-range 错误码
+  },
+  'diagnostic.sourceHealthCheckIntervalMs': {
+    type: 'number',
+    min: 1000,
+    max: 30000,
+    outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE,
+  },
+  'diagnostic.sourceHealthDiagCooldownMs': {
+    type: 'number',
+    min: 10000,
+    max: 600000,
+    outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE,
+  },
 };
 
-/** 合法设置项 ID 格式：'section.field'（section ∈ {ui, workbench, editor}） */
-const SETTING_ID_PATTERN = /^(ui|workbench|editor)\.[a-z][a-zA-Z0-9]*$/;
+/** 合法设置项 ID 格式：'section.field'（section ∈ {ui, workbench, editor, diagnostic}） */
+const SETTING_ID_PATTERN = /^(ui|workbench|editor|diagnostic)\.[a-z][a-zA-Z0-9]*$/;
 
 // ── 路径解析 ──
 
@@ -491,6 +526,19 @@ export const useAppConfigStore = create<AppConfigState>()(
                 ...DEFAULT_APP_CONFIG.container.editor,
                 ...(persistedContainer?.editor ?? {}),
               },
+              // 19-source-health-monitor: 新增 diagnostic 段（缺失字段用 DEFAULT 填充 — INV-SHC-04）
+              // 持久化时校验（SH-CONFIG-001/002：任何字段越界/NaN/负数 → 整体降级为 DEFAULT）
+              diagnostic: (() => {
+                const raw = {
+                  sourceHealthThresholdMs: persistedContainer?.diagnostic?.sourceHealthThresholdMs,
+                  sourceHealthCheckIntervalMs: persistedContainer?.diagnostic?.sourceHealthCheckIntervalMs,
+                  sourceHealthDiagCooldownMs: persistedContainer?.diagnostic?.sourceHealthDiagCooldownMs,
+                };
+                const validated = validateSourceHealthConfig(raw);
+                return validated.ok
+                  ? validated.value
+                  : DEFAULT_APP_CONFIG.container.diagnostic;
+              })(),
             },
             contributions:
               (persistedAny?.config as AppConfig | undefined)?.contributions ?? {},
@@ -527,6 +575,18 @@ if (typeof window !== 'undefined') {
               ...DEFAULT_APP_CONFIG.container.editor,
               ...(persistedContainer.editor ?? {}),
             },
+            // 19-source-health-monitor: 跨标签同步 diagnostic 段（同样走 migrate 校验）
+            diagnostic: (() => {
+              const raw = {
+                sourceHealthThresholdMs: persistedContainer.diagnostic?.sourceHealthThresholdMs,
+                sourceHealthCheckIntervalMs: persistedContainer.diagnostic?.sourceHealthCheckIntervalMs,
+                sourceHealthDiagCooldownMs: persistedContainer.diagnostic?.sourceHealthDiagCooldownMs,
+              };
+              const validated = validateSourceHealthConfig(raw);
+              return validated.ok
+                ? validated.value
+                : DEFAULT_APP_CONFIG.container.diagnostic;
+            })(),
           },
         },
       }));
@@ -561,6 +621,13 @@ export function selectEditorConfig(state: AppConfigState): EditorConfig {
 /** 获取诊断模块开关状态 */
 export function selectDiagnosticEnabled(state: AppConfigState): boolean {
   return state.config.container.ui.diagnosticModuleEnabled;
+}
+
+/** 19-source-health-monitor: 获取源健康度配置（3 字段） */
+export function selectDiagnosticHealthConfig(
+  state: AppConfigState,
+): DiagnosticHealthConfig {
+  return state.config.container.diagnostic;
 }
 
 /** 获取所有 contributions 数组 */

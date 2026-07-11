@@ -716,3 +716,4 @@ export function useScanProgress(mountId?: string) {
 |------|------|
 | 2026-07-06 | 初始版本 — 11 个事件完整定义：asset(3) + scan(4) + mount(4) |
 | 2026-07-08 | **v3 对齐**: 新增 `asset:favorite_toggled` 事件 (§2.4)；新增 `scan:stopped` 事件 (§3.4)；新增 §5 框架生命周期事件交互（module:open / module:close / workbench:panel:toggle）；新增 §6.2 框架事件订阅示例；更新事件总览图增加框架层事件；Subscribers 表更新为对齐新原型组件名称 |
+| 2026-07-10 | **[doc-updater 修缮]**: 删除 [ADDITIVE 03] 03 痕迹（`mount:created` payload 中 is_default 字段、§9 [ADDITIVE 03] 事件复用说明）—— 03 行为唯一记录于 03-default-asset-mount patch 文档 |

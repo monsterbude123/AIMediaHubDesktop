@@ -3,7 +3,7 @@
 > **日期**: 2026-07-06  
 > **变更**: 09-model-management Plan 阶段知识回流至持久文档层  
 > **执行者**: doc-updater (DOC SYNC 协议 v7)  
-> **状态**: ✅ COMPLETE（索引更新待技能支持）
+> **状态**: ✅ COMPLETE（机器索引由 `doc-map-manager` 技能承担）
 
 ---
 
@@ -16,9 +16,7 @@
 | 3 | `docs/README.md` | 更新文档导航（新增 09 模块链接） |
 | 4 | `docs/scaffold-roadmap.md` | 更新实施路线图（新增阶段 1c） |
 | 5 | `docs/specs/.state-card.md` | 更新 Cockpit 驾驶舱 |
-| 6 | `docs/DOCSMAP.md` | 索引重建（需 doc-map-manager 技能） |
-| 7 | `docs/.docmap.json` | 索引重建（需 doc-map-manager 技能） |
-| 8 | `docs/.docindex.json` | 索引重建（需 doc-map-manager 技能） |
+| 6 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | 代码地图拆分重建 + SQLite 索引（`doc-map-manager` 技能） |
 
 ---
 
@@ -31,9 +29,7 @@
 | 3 | 文档导航更新 | `docs/README.md` | ✅ 已更新 (v3.0.0-alpha.21) |
 | 4 | 实施路线图更新 | `docs/scaffold-roadmap.md` | ✅ 已更新 (v3.0.0-alpha.21) |
 | 5 | Cockpit 驾驶舱更新 | `docs/specs/.state-card.md` | ✅ 已更新 |
-| 6 | DOCSMAP 索引 | `docs/DOCSMAP.md` | ⚠️ 待 doc-map-manager 技能 |
-| 7 | .docmap.json | `docs/.docmap.json` | ⚠️ 待 doc-map-manager 技能 |
-| 8 | .docindex.json | `docs/.docindex.json` | ⚠️ 待 doc-map-manager 技能 |
+| 6 | 代码地图 + SQLite 索引 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | ✅ 由 `doc-map-manager` 技能承担 |
 
 ---
 
@@ -46,7 +42,7 @@
 | 3 | specs/.state-card.md | ✅ | 活跃变更新增 09；整体计划新增阶段 1c；健康概览更新；项目级工件更新 |
 | 4 | scaffold-roadmap.md | ✅ | 新增阶段 1c 模型管理（7 任务组 / 35 task / ~14-19 天 / 8 关键决策）；版本号更新 |
 | 5 | modules/09-model-management.md | ✅ | 新建：职责边界 + 设计模式 + 数据模型 + API 设计 + 目录结构 + Capabilities 概览 + 架构决策 + 依赖关系 |
-| 6 | DOCSMAP.md | ⚠️ | 需 doc-map-manager 技能调用 build-index.py 重建索引 |
+| 6 | 代码地图 + SQLite 索引 | ✅ | 已由 `doc-map-manager` 技能 `build-index.py` 重建（2026-07-10 同步完成） |
 | 7 | prototypes/ | N/A | 本次无 UI 原型回流需求（Plan 阶段已产出 9 个原型文件至 changes/09-model-management/prototypes/） |
 
 ---
@@ -68,9 +64,7 @@
 
 | # | 项目 | 原因 | 缓解 |
 |---|------|------|------|
-| 1 | DOCSMAP.md 索引更新 | `build-index.py` 脚本不存在于项目中，`doc-map-manager` 技能未安装 | 待技能/脚本就绪后重新运行 DOC SYNC 补充索引更新 |
-| 2 | .docmap.json 更新 | 同上 | 同上 |
-| 3 | .docindex.json 更新 | 同上 | 同上 |
+| 1 | 代码地图 + SQLite 索引 | `doc-map-manager` 技能 + `build-index.py` 已就位 | 已由 2026-07-10 doc-updater 批量运行 `python build-index.py --incremental` 完成 |
 
 ---
 
@@ -82,4 +76,4 @@
 - [x] `docs/scaffold-roadmap.md` 新增阶段 1c
 - [x] `docs/specs/.state-card.md` 活跃变更新增 09
 - [x] 所有变更基于 proposal.md + design.md + tasks.md 的 Plan 阶段结论
-- [ ] DOCSMAP.md / .docmap.json / .docindex.json 索引更新（待技能支持）
+- [x] `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` 索引更新（`doc-map-manager` 技能已就位）

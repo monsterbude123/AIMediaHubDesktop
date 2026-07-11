@@ -1,6 +1,6 @@
 # Prototype: AssetsPage 完整页面布局（v1 — 已废弃）
 
-> ⚠️ **本文件已废弃。** 旧版采用"模块自带 Sidebar + 独立 TopBar + 三栏布局"，与 `module-integration-standard.md` 不兼容。
+> ⚠️ **本文件已废弃。** 旧版采用"模块自带 Sidebar + 独立 TopBar + 三栏布局"，与 `module-integration.md` 不兼容。
 >
 > **请使用新版原型（v3，对齐 Workbench 框架）**: `assets-module-view.md` + `sidebar-explorer.md` + `sidebar-filter.md` + `lightbox.md`
 

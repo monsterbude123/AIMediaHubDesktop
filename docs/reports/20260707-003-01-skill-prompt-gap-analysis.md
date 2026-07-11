@@ -3,6 +3,8 @@
 > 日期: 2026-07-05 | 来源: 01-scaffold-foundation review 复盘
 > 目的: 供 agent 修复 fullstack4traev7 skill 及 .codebuddy/agents/*.md 定义
 
+> **[归档脚注 · 2026-07-10]** 文中 L87 提到的 `.docmap.json` + `.docindex.json` + `DOCSMAP.md` 索引三件套已于 2026-07-10 正式废弃，新索引见 `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db`（`doc-map-manager` 技能）。本报告完整保留原文。
+
 ---
 
 ## §1 核心结论

@@ -166,3 +166,28 @@ data: {"scan_id":"...","error":"挂载点不可访问","error_code":101006}
 - 并行挂载点同时扫描（Phase 1 串行）
 - 断点续扫（中断后重新开始）
 - 网络存储扫描（SFTP/S3）
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| ScanProgressBanner 行高 | ≤ 40px，紧凑模式字号 12-14px |
+| 进度条高度 | `h-1` (4px) 或 `h-1.5` (6px) |
+| 当前文件名截断 | `text-ellipsis truncate`，单行 |
+| 状态徽章 | `text-xs`，颜色按状态（scanning/completed/error/stopped） |
+| 取消按钮 | 紧凑尺寸 `size="sm"`，右侧贴齐 |
+
+**关联 UI 规范文档**: [prototypes/sidebar-explorer.md §2.2](../../../prototypes/sidebar-explorer.md) 挂载点状态与操作
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 扫描 BDD/Invariants/E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |

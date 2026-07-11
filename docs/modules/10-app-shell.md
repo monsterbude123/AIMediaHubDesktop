@@ -94,7 +94,7 @@ src/
 
 ## 4. 模块接入标准
 
-> 📘 **下游模块开发者必读**: [模块接入标准 v1.0](../specs/changes/10-app-shell/module-integration-standard.md) 定义了业务模块如何接入 Workbench 的完整规范，包括：
+> 📘 **下游模块开发者必读**: [模块接入标准 v1.2](../standards/module-integration.md) 定义了业务模块如何接入 Workbench 的完整规范，包括：
 > - **§1 接入等级**: A 级（完整接入）/ B 级（基础接入）/ C 级（占位接入）三级标准及升级路径
 > - **§2 ModuleDef 注册规范**: 命名约定（kebab-case ID / ≤6 字中文名 / Lucide 图标）、组件懒加载要求、SidebarTab 规范
 > - **§3 注册清单文件**: `src/shared/module-registry.tsx` 统一入口结构 + 添加新模块步骤
@@ -283,7 +283,7 @@ TabItem.onDragEnd → 清除 ghost + draggingTab + dropZone
 
 | 日期 | 变更 |
 |------|------|
-| 2026-07-06 | DOC SYNC #3：新增 §4「模块接入标准」引用（module-integration-standard.md v1.0），引导下游模块开发者按 A/B/C 三级标准接入 |
+| 2026-07-06 | DOC SYNC #3：新增 §4「模块接入标准」引用（module-integration.md v1.2，2026-07-10 提炼至项目级），引导下游模块开发者按 A/B/C 三级标准接入 |
 | 2026-07-06 | 初始版本：10-app-shell Implement 完成后模块文档创建（DOC SYNC #2） |
 | 2026-07-07 | DOC SYNC #3（增量 C11/C12/C13）：新增 §11 AppConfig 中心 / §12 ModuleConfigContribution 协议 / §13 增量批次变更记录（2026-07-07） |
 
@@ -410,7 +410,7 @@ persist(
 
 ## §12 ModuleConfigContribution 协议（增量 C13 — 2026-07-07）
 
-> 业务模块如何向系统设置中心贡献设置项的统一协议。完整规范见 [module-integration-standard.md §4](../specs/changes/10-app-shell/module-integration-standard.md)。
+> 业务模块如何向系统设置中心贡献设置项的统一协议。完整规范见 [module-integration.md §4](../standards/module-integration.md)。
 
 ### 12.1 协议动机
 
@@ -585,7 +585,7 @@ const allFields = contributions.flatMap(c => c.items);
 | `api-contracts.md` | §X/§Y/§Z | 追加 useAppConfigStore / useModuleConfig Hook API + C11 useDragTab 修复契约 + ModuleConfigContribution 协议 |
 | `events.md` | §X/§Y | 追加 4 个 AppConfig 事件 + 拆分 workbench DnD 事件为 drag-start/drop/drag-end |
 | `validation-rules.md` | §X/§Y | 追加 AppConfig 字段级验证规则 + C11/C13 不变式 6 个 |
-| `module-integration-standard.md` | §4 | 新增 ModuleConfigContribution 协议完整规范（4.1-4.9）|
+| `module-integration.md`（项目级）| §4 | 新增 ModuleConfigContribution 协议完整规范（4.1-4.9）|
 
 ### 13.4 文档回流（本节 §11/§12/§13 + ARCHITECTURE.md §3.0b）
 

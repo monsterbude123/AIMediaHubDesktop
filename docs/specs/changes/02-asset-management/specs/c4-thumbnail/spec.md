@@ -141,3 +141,29 @@ And   前端展示默认文件类型图标（而非缩略图）
 - 自定义缩略图尺寸（固定 400px）
 - 缩略图水印/叠加
 - GPU 加速缩略图生成
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| 缩略图默认尺寸 | 最大边 400px（卡片 1:1 渲染） |
+| 缩略图卡片间距 | 网格 `gap-2` (xs) / `gap-3` (sm) / `gap-4` (md+) |
+| 缩略图加载态 | 骨架占位 + `animate-pulse`，高度等同实际卡片 |
+| 缩略图错误态 | 降级为文件类型图标（`Volume2` / `FileText` / `Box`） |
+| 缩略图缓存 | 路径 `{data_dir}/thumbnails/{hash[:2]}/{hash}.webp`（后端责任，UI 不直接处理） |
+
+**关联 UI 规范文档**:
+- AssetCard 缩略图渲染 → [prototypes/gallery.md §2.1](../../../prototypes/gallery.md)
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 缩略图生成 BDD/Invariants/E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |

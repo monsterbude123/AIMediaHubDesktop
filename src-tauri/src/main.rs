@@ -22,9 +22,10 @@ fn main() {
 
     // 步骤 1: 最早初始化 tracing 日志系统
     // _guard 必须保持存活直到应用退出
-    let _guard = aigc_media_hub_lib::utils::tracing_init::init("logs", "info");
+    let (_guard, logs_buffer, logs_broadcaster) =
+        aigc_media_hub_lib::utils::tracing_init::init("logs", "info");
 
     tracing::info!("AIGC Media Hub v{} starting...", env!("CARGO_PKG_VERSION"));
 
-    aigc_media_hub_lib::run()
+    aigc_media_hub_lib::run(logs_buffer, logs_broadcaster)
 }

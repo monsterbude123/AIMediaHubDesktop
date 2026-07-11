@@ -78,6 +78,8 @@ Thumbs.db
 # ---- Logs ----
 logs/
 *.log
+# 反规则：保留 src/**/logs/ 业务代码目录（避免误命中如 src/components/bottom-panel/logs/）
+!src/**/logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -141,4 +143,7 @@ package-lock.json
 Cargo.lock
 *.log
 logs/
+# 反规则：保留 src/**/logs/ 业务代码目录（尾部规则再次覆盖以防上面 logs/ 重新忽略）
+!src/**/logs/
 .dbg/
+diag_unzipped/

@@ -358,7 +358,7 @@ src/hooks/models/__tests__/                    # [新增] hooks 测试 (vitest)
 | 文件 | 影响类型 | 说明 |
 |------|---------|------|
 | `docs/ARCHITECTURE.md` | **内容更新** | 平台核心层新增 09 模型管理模块；依赖关系图更新 |
-| `docs/DOCSMAP.md` | **自动更新** | `build-index.py` 重新生成（新文件 + 修改文件纳入索引） |
+| `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | **自动更新** | `build-index.py` 重新生成（新文件 + 修改文件纳入 SQLite 索引） |
 | `docs/adr.md` | **无需修改** | 09 模块不引入新 ADR（全部引用已有决策） |
 | `docs/scaffold-roadmap.md` | **引用更新** | 09-model-management 从 "🟡 表结构已创建" 更新为 "🟢 已实施" |
 

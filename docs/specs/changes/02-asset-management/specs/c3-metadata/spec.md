@@ -170,3 +170,28 @@ pub trait MetadataExtractor: Send + Sync {
 - 视频/音频流级别元数据（章节、字幕轨道等）
 - 3D 模型详细解析（poly_count、材质等 → Phase 3）
 - EXIF/GPS 地理信息提取
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| MetadataSidebar 宽度 | 固定 320px（`w-80`），紧凑模式下保持 |
+| 分区标题 | `text-xs font-semibold uppercase tracking-wider` |
+| Prompt 框 | `max-h-24 overflow-y-auto`，紧凑模式下 `max-h-20` |
+| Workflow JSON 框 | `max-h-48`，紧凑模式下 `max-h-32`，`font-mono text-xs` |
+| 参数网格 | 2×2 网格，标签 `text-xs`，值 `text-sm` |
+
+**关联 UI 规范文档**: [prototypes/metadata-sidebar.md §1 颜色规范](../../../prototypes/metadata-sidebar.md)
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 元数据提取 BDD/Invariants/E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |

@@ -147,7 +147,7 @@
 
 ## 4. Workbench 框架上下文（模块接入标准 v1.0 对齐）
 
-> **标准文件**: [module-integration-standard.md](../../10-app-shell/module-integration-standard.md) v1.0
+> **标准文件**: [module-integration.md](../../../../standards/module-integration.md) v1.0
 > **对齐日期**: 2026-07-06（回流）
 
 ### 4.1 Workbench 槽位映射表

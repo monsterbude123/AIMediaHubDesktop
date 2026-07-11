@@ -9,6 +9,7 @@ use tower::ServiceExt;
 
 use aigc_media_hub_lib::api;
 use aigc_media_hub_lib::config::AppConfig;
+use aigc_media_hub_lib::services::logs::{create_shared_broadcaster, create_shared_buffer};
 use aigc_media_hub_lib::services::plugin_registry::PluginRegistry;
 use aigc_media_hub_lib::AppState;
 
@@ -28,6 +29,8 @@ async fn test_app() -> axum::Router {
             SqlitePool::connect("sqlite::memory:").await.unwrap(),
         ))),
         scan_event_tx,
+        logs_buffer: create_shared_buffer(),
+        logs_broadcaster: create_shared_broadcaster(),
     };
 
     api::build_router(state)

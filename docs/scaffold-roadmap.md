@@ -224,7 +224,7 @@ npx shadcn@latest add button card dialog input label select separator sheet skel
 ### 阶段 1b: Workbench App Shell 框架 🟢 增量归档完成 (6-8天) — 10-app-shell
 
 > 🟢 **阶段 1b 增量归档完成** (10-app-shell, 2026-07-07): 原始实现 2026-07-06 完成（215/216 测试通过，TSC 0 errors）。  
-> 📦 **原始产出**: 23 个组件 + 4 Store（workbenchStore ~625 行核心逻辑）+ 3 hooks + 3 类型文件 + 2 utils + 14 测试文件 + 📘 [模块接入标准 v1.0](specs/changes/10-app-shell/module-integration-standard.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 验证清单）。  
+> 📦 **原始产出**: 23 个组件 + 4 Store（workbenchStore ~625 行核心逻辑）+ 3 hooks + 3 类型文件 + 2 utils + 14 测试文件 + 📘 [模块接入标准 v1.2](standards/module-integration.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 验证清单）。  
 > 📦 **增量 C11/C12/C13 产出 (2026-07-07)**: 1 个 SettingsPage 模块（id: 'system-settings'）+ 3 个组件（SettingItem 5 控件 / CategoryNav 5 分类 / SearchBar）+ 1 个 useAppConfigStore（第 5 Store）+ 1 个 useModuleConfig Hook + 11 个 E_CONFIG_* 错误码 + 6 个测试文件（SettingItem 7 / SettingsPage 11 / appConfig.persist 7 / useAppConfigStore 6 / useModuleConfig 3 / E2E scenarios 4 → 合计 38 个测试）。  
 > 🔗 **下游**: `02-asset-management` 待接入 Workbench（`AssetsPage` → `AssetsModuleView`、`AssetSidebar` → Sidebar 抽屉、`Gallery` → `ModuleViewRenderer`）。  
 > 🎯 **成果**: VS Code/Trae 风格 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel）+ AppConfig 中心（useAppConfigStore + 系统设置页 + ModuleConfigContribution 协议），多模块并行、拖拽分屏、响应式 3 断点。  

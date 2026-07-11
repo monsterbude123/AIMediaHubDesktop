@@ -6,6 +6,8 @@
 > **触发事件**: 用户质疑 doc-sync 产出不可见，逐项核实时发现 4 项缺失 + 1 项违规操作  
 > **关联 commit**: `77a6ce0`, `bed9c88`, `3c95472`
 
+> **[归档脚注 · 2026-07-10]** `DOCSMAP.md` / `docs/.docmap.json` / `docs/.docindex.json` 索引三件套已于 2026-07-10 正式废弃，新索引体系为：`docs/CODEMAPS/*.md`（人类可读拆分）+ `docs/.docmap/docmap.db`（SQLite 机器索引，由 `doc-map-manager` 技能生成）。本报告完整保留原文作为 P0 事件复盘历史，文中涉及 "DOCSMAP" 的内容均指**已废弃的旧索引三件套**。
+
 ---
 
 ## 一、问题总览

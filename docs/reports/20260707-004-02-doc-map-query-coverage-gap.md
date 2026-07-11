@@ -3,6 +3,8 @@
 > 日期: 2026-07-05 | 触发: 用户审查全栈流水线前发现 doc-map-manager 仅在 doc-updater 阶段被引用
 > 结论: **QUERY 能力系统性缺失，5 个 Agent 存在文档盲区**
 
+> **[归档脚注 · 2026-07-10]** 文中引用的 `docs/.docindex.json` / `docs/.docmap.json` 已于 2026-07-10 废弃，SQLite 索引统一在 `docs/.docmap/docmap.db`（`doc-map-manager` 技能产物）。本报告完整保留原文作为能力覆盖分析的历史快照。
+
 ---
 
 ## §1 技能能力全景

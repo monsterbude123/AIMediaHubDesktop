@@ -3,7 +3,7 @@
 > **Change**: 02-asset-management | **Capabilities**: C1–C10  
 > **阶段**: contract | **日期**: 2026-07-06  
 > **最后更新**: 2026-07-08（对齐 Workbench 框架 + 新原型 v3）  
-> **权威来源**: [schema.sql](../../../../contracts/schema.sql) · [module-integration-standard.md](../../10-app-shell/module-integration-standard.md) · [proposal.md](../proposal.md)  
+> **权威来源**: [schema.sql](../../../../contracts/schema.sql) · [module-integration.md](../../../../standards/module-integration.md) · [proposal.md](../proposal.md)  
 > **模式**: 完整模式（对外 API，含 domain-models + api-contracts + events + validation）
 
 ---
@@ -920,10 +920,10 @@ export interface SidebarExplorerState {
 | `AssetListQuery.page` | ≥ 1，默认 1 | validation-rules.md |
 | `AssetListQuery.page_size` | 1–100，默认 50 | validation-rules.md |
 | `AssetListQuery.sort_by` | 白名单: name/date/size/type | validation-rules.md |
-| `ModuleDef.id` | 全局唯一 `"assets"` | module-integration-standard.md §2.1 |
-| `ModuleDef.icon` | 有效 Lucide 图标名 `"FolderOpen"` | module-integration-standard.md §2.2 |
-| `ModuleDef.order` | 10（资产管理排第一） | module-integration-standard.md §2.1 |
-| `SidebarTabDef.component` | React.lazy 懒加载 | module-integration-standard.md §2.3 |
+| `ModuleDef.id` | 全局唯一 `"assets"` | module-integration.md §2.1 |
+| `ModuleDef.icon` | 有效 Lucide 图标名 `"FolderOpen"` | module-integration.md §2.2 |
+| `ModuleDef.order` | 10（资产管理排第一） | module-integration.md §2.1 |
+| `SidebarTabDef.component` | React.lazy 懒加载 | module-integration.md §2.3 |
 
 ---
 
@@ -933,3 +933,4 @@ export interface SidebarExplorerState {
 |------|------|
 | 2026-07-06 | 初始版本 — Asset / AigcMeta / StorageMount / ScannerProgress / 枚举 / 批量操作 / 查询参数模型 |
 | 2026-07-08 | **v3 对齐**: 新增前端视图状态模型（§9）、ModuleDef 注册上下文（§0）、挂载点扫描状态（§4.4）、ScanStatus.Stopped 变体（§6.1）、框架层约束（§11）；更新架构定位说明（§0）；模型关系图增加框架层关系 |
+| 2026-07-10 | **[doc-updater 修缮]**: 删除 [ADDITIVE 03] 03 痕迹（is_default 字段、DEFAULT_ASSETS_DIR 配置项、4 条约束速查行）—— 03 行为唯一记录于 03-default-asset-mount patch 文档 |

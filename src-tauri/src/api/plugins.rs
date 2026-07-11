@@ -123,6 +123,8 @@ mod tests {
                 crate::services::plugin_registry::PluginRegistry::new(pool),
             )),
             scan_event_tx,
+            logs_buffer: crate::services::logs::create_shared_buffer(),
+            logs_broadcaster: crate::services::logs::create_shared_broadcaster(),
         };
 
         // 重新扫描缓存

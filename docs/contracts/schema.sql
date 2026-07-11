@@ -1,5 +1,5 @@
 -- ============================================================================
--- AIGC Media Hub v3 — 完整数据库 Schema（11 张核心表 + system_settings）
+-- AIGC Media Hub v3 — 完整数据库 Schema（13 张核心表 + system_settings）
 --
 -- 此为单一权威来源。各模块文档描述设计意图，DDL 以本文件为准。
 -- SQLx migration 文件从本文件派生。
@@ -240,6 +240,27 @@ CREATE TABLE system_settings (
 );
 
 -- ============================================================================
+-- 13. 诊断问题持久化（modules/08-diagnostic.md — 18-diagnostic-issues-api 增量）
+--   消费方: 15-bottom-panel-problems (React UI)
+--   提供方: /api/diagnostic/issues (GET/DELETE/POST?resolved=true) + /api/diagnostic/export (ZIP)
+--   emit 公共 API: services::diagnostic::emit_diagnostic_issue()
+-- ============================================================================
+CREATE TABLE diagnostic_issues (
+    id           TEXT PRIMARY KEY,                          -- UUID v4
+    level        TEXT NOT NULL CHECK (level IN ('error','warning','info')),
+    source       TEXT NOT NULL CHECK (source IN ('api','react','scanner','plugin','manual','unhandledrejection')),
+    description  TEXT NOT NULL,
+    context_json TEXT NOT NULL DEFAULT '{}',                -- JSON: {request_id, url, stack, ...}
+    code         INTEGER,                                    -- 业务错误码（可空）
+    resolved     INTEGER NOT NULL DEFAULT 0,                -- 0/1
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at  TEXT                                        -- ISO 8601 when resolved=1
+);
+
+CREATE INDEX idx_diag_resolved ON diagnostic_issues(resolved, created_at DESC);
+CREATE INDEX idx_diag_created  ON diagnostic_issues(created_at DESC);
+
+-- ============================================================================
 -- FK 约束总结
 -- ============================================================================
 -- aigc_meta.asset_id          → assets(id)                ON DELETE CASCADE  (资产删则元数据删)
@@ -252,3 +273,4 @@ CREATE TABLE system_settings (
 -- assets.mount_id              → storage_mounts(id)        ON DELETE SET NULL (挂载删保留资产)
 -- pool_configs.pool_key        → (aigc_tasks.pool_key 是逻辑引用，非行级FK)
 --   pool_key 是文本标识符，调度器在应用层通过 WHERE pool_key=? 关联，不需要数据库级 FK
+-- diagnostic_issues            → 无外键（自包含日志型表，软删除由 resolved 字段表达）

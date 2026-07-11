@@ -1,445 +1,517 @@
-# Design: 02-asset-management
+# Design: 02-asset-management + 03-default-asset-mount — 增量 UI/UX 修复（v4.1 对齐）
 
-> **Change**: 02-asset-management | **Capabilities**: C1–C10  
-> **阶段**: design | **日期**: 2026-07-06  
-> **状态**: 方案对比完成，推荐方案 A（分层实现）  
-> **输入**: proposal.md + 10 specs + 4 contracts + 3 prototypes + schema.sql + ARCHITECTURE.md + adr.md + 01-asset-management.md + scaffold-roadmap.md  
-> **产出**: design.md（本文件）+ tasks.md
-
----
-
-## 1. 方案对比
-
-### 1.1 方案 A：分层实现（推荐）
-
-**策略**: 按 Capability 依赖链逐层实现，每层可独立验证：
-
-```
-C1 Storage trait → C2 Scanner → C3 Metadata → C4 Thumbnail
-       ↓              ↓
-   后端 API 层 (Rust Axum handlers)
-       ↓
-C5 Gallery → C6 Lightbox → C7 Auto-Register → C8 Search → C9 Favorites → C10 Batch
-```
-
-**优势**:
-- **可测试性**: 每层完成后立即可跑 contract test，不需要等全部完成
-- **低风险**: C1 是 C2 的硬依赖，先实现 C1 能立即验证 Storage trait 设计是否合理
-- **增量交付**: C1 完成后就可以用 curl 验证挂载点 CRUD；C2 完成后可以跑扫描；C1+C5 就有一个可展示的画廊
-- **调试友好**: 问题定位精准——C2 扫描有问题就查 scanner，不会和前端筛选混淆
-- **符合 ADR-025**: 契约测试前置门禁天然适合分层——每层先写 contract test 骨架再实现
-
-**劣势**:
-- 上下文切换较多：Rust → Rust → Rust → Rust → React → React → React
-- 前端 UI 在 C5 之前看不到任何东西（但 C1 可用 curl 验证，不算零反馈）
-
-**时间**: 后端基础 3-4 天 + API 1 天 + 前端 1-2 天 = 5-7 天（与 proposal 一致）
+> **Change**: 02-asset-management + 03-default-asset-mount (ADDITIVE) | **阶段**: design | **日期**: 2026-07-10
+> **状态**: 待 implementer 执行 | **策略**: 方案 B（平衡 — 改 5-7 组件对齐 v4.1，最小破坏既有架构）
+> **输入**:
+> - [proposal.md](./proposal.md)（10 Capabilities 权威）
+> - [specs/c1-c10/](./specs/)（已 approved，不修改）
+> - [contracts/](./contracts/)（已 approved，不修改；本文档 §4 引用）
+> - [prototypes/v4.1/](./prototypes/)（12 原型 + UI-INTERACTION-TREE，权威设计意图）
+> - [reports/spec-vs-prototype-alignment.md](./reports/spec-vs-prototype-alignment.md)（93% CONDITIONAL_PASS）
+> - [standards/module-integration.md §7](../../../standards/module-integration.md)（响应式 + 紧凑 UI 权威）
+> - [modules/01-asset-management.md](../../../modules/01-asset-management.md)（模块权威文档）
+> - [03-default-asset-mount spec.md](../../03-default-asset-mount/spec.md)（03 增量）
+> **产出**: design.md（本文件, DELTA ONLY）+ tasks.md + closure-checklist.md
+> **不修改**: 任何已 approved 的 contracts/、specs/、prototypes/、schema.sql
 
 ---
 
-### 1.2 方案 B：全量同步
+## 0. DELTA ONLY 范围说明
 
-**策略**: 一次性实现所有后端 service + API handler → 一次性实现所有前端组件
-
-```
-全部后端 (C1-C4 + API) → 全部前端 (C5-C10)
-```
-
-**优势**:
-- 上下文切换少：专注 Rust 几天，然后专注 React 几天
-- 后端完成时可以一次性用 curl 验证所有端点
-- 前端可以一次拿到所有 API 端点做集成
-
-**劣势**:
-- **高风险**: 后端全部写完才验证，如果 C1 Storage trait 设计有问题，C2-C4 全部要返工
-- **调试困难**: 前端全部组件一次性写完后调试，问题来源可能是 C1-C10 任意一处
-- **违反 ADR-025**: 契约测试前置门禁在"全部先写后端"模式下变成事后补测试
-- **无增量交付**: 在全部完成前，没有可展示的中间产出
-- **估时膨胀**: 全量同步容易低估集成时间，实际 7-10 天
+> 本设计文档是 v4 原型完成后的 **UI/UX 增量修复**规划，不是架构重建。
+> 架构上下文、领域模型、API 契约全部引用现有权威文档，本文档只描述**本变更的增量决策 D1–D8**。
+> 后端 service、API、DDL 全部保持 approved 状态，零修改。
 
 ---
 
-### 1.3 对比矩阵
+## 1. 文档影响清单
 
-| 维度 | 方案 A（分层） | 方案 B（全量同步） |
-|------|:-----------:|:-------------:|
-| 风险 | 🟢 低（逐层验证） | 🔴 高（全量集成验证） |
-| 可测试性 | 🟢 每层独立 contract test | 🟡 仅全量后测试 |
-| 增量交付 | 🟢 C1 即可 curl 验证 | 🔴 全部完成才有 |
-| 上下文切换 | 🟡 较多（前后端交替） | 🟢 少 |
-| 调试难度 | 🟢 问题定位精准 | 🔴 多源排查 |
-| ADR-025 合规 | 🟢 天然适配 | 🔴 事后补测 |
-| 估时 | 5-7 天 | 7-10 天 |
+> 引用 [`doc-map-manager`](https://localhost) 查询确认（planner 内部使用，未走外部依赖）。
 
-### 1.4 推荐：方案 A（分层实现，闭环优先）
+### 1.1 P0 模块文档（必须更新）
 
-理由：
-1. **架构约束**: C1 → C2 → C3 → C4 是硬依赖链，分层实现是唯一安全的方式
-2. **ADR-025 契约门禁**: 要求"实现前必须有测试骨架"，分层实现让每层都能在实现前写好 contract test
-3. **现有设计模式验证**: ARCHITECTURE.md §5 已定义「注册表模式」用于 MetadataExtractor、「策略模式」用于 Storage trait、「观察者模式」用于 SSE 进度——分层实现让这些模式逐一落地验证
-4. **风险缓解**: proposal.md §5 列出的 4 个风险（ffmpeg 未安装、大目录耗时、PNG 非标准 chunk、缩略图磁盘占用）在分层模式下可以逐层暴露和缓解
+| 文档 | 增量说明 | 同步时机 |
+|------|---------|:---:|
+| [docs/modules/01-asset-management.md](../../../modules/01-asset-management.md) | 末尾追加章节"v4.1 增量 UI/UX 修复（2026-07-10）"，标注组件布局已对齐 §7 响应式 + 紧凑 UI 条款 | DOC SYNC #2 阶段 |
+| [docs/specs/changes/02-asset-management/acceptance-scorecard-v4-prototype.md](./acceptance-scorecard-v4-prototype.md) | 追加"v4.1 → 实现"对照表 | Review 阶段 |
+| [docs/specs/changes/03-default-asset-mount/.state-card.md](../../03-default-asset-mount/.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
+| [docs/specs/changes/02-asset-management/.state-card.md](./.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
 
-**V7.1 闭环优先策略（NEW）**:
-分层实现中，优先完成最小业务闭环（S1→S5），确保用户从打开应用到预览第一个资产的全链路可达，再补充 P1 扩展功能。
+### 1.2 P0 prototypes/（保持 v4.1 不变 — 已是最新）
 
-```
-优先级:
-  P0（闭环阻断，先做）: C1 后端 + C1 前端UI + C2 + C5 + C6
-  P1（闭环后补）:      C3 + C4 + C7 + C8 + C9 + C10
-```
+`prototypes/v4.1/` 全部 12 个原型 + 5 个 `_shared/` + UI-INTERACTION-TREE 已是权威设计意图，本次实现**仅消费**不修改。
+
+### 1.3 P0 contracts/（保持 approved 不变 — 零修改）
+
+`contracts/api-contracts.md` + `domain-models.md` + `events.md` + `validation.md` 全部 approved，本设计 §4 **引用**而不重写。03 增量见 `03-default-asset-mount/contracts/api-contracts-patch.md`。
+
+### 1.4 P2 standards/（保持权威不变）
+
+[standards/module-integration.md §7](../../../standards/module-integration.md) 是响应式 + 紧凑 UI 权威基线，本次实现**对齐** §7.1-7.6 而不修改标准。
 
 ---
 
-## 2. 架构决策
+## 2. 关键差异识别（D0 — 实施前必读）
 
-### 2.1 Rust 模块拆分
+> 通过 `grep -r "MountCard\|MountList\|MountDialog" src/` 全局扫描得出。
 
-```
-src-tauri/src/
-├── services/
-│   ├── mod.rs                     # 已有
-│   ├── plugin_registry.rs         # 已有 (01)
-│   ├── storage/                   # ★ C1 新增
-│   │   ├── mod.rs                 # Storage trait 定义 + LocalStorage
-│   │   └── local.rs               # LocalStorage impl (std::fs + walkdir)
-│   └── scanner/                   # ★ C2-C4 新增
-│       ├── mod.rs                 # ScannerService 核心引擎
-│       ├── metadata/              # ★ C3
-│       │   ├── mod.rs             # MetadataExtractor trait + Registry
-│       │   ├── png.rs             # PNG AIGC chunk 提取
-│       │   ├── video.rs           # ffprobe 视频元数据
-│       │   ├── audio.rs           # ffprobe 音频元数据
-│       │   ├── text.rs            # 文本编码/行数检测
-│       │   └── model3d.rs         # 3D 格式检测（Phase 1 基础）
-│       └── thumbnail.rs           # ★ C4: image-rs + ffmpeg
-├── api/
-│   ├── mod.rs                     # ★ 更新: 注册 assets + storage_mounts 路由
-│   ├── health.rs                  # 已有 (01)
-│   ├── plugins.rs                 # 已有 (01)
-│   ├── events.rs                  # 已有 (01)
-│   ├── assets.rs                  # ★ C2/C5-C10: 资产 CRUD + 扫描触发 + SSE
-│   └── storage_mounts.rs          # ★ C1: 挂载点 CRUD + verify
-└── models/
-    ├── mod.rs                     # ★ 更新: 注册 asset 模型
-    ├── common.rs                  # 已有 (01)
-    ├── asset.rs                   # ★ 新增: AssetRow/AssetDetail/AssetSummary/AigcMetaRow
-    └── storage_mount.rs           # ★ 新增: StorageMountRow/StorageMountDetail
-```
+### 2.1 当前实现 vs v4.1 原型的核心差距
 
-**遵循 ADR**:
-- **ADR-008**: 每个文件 ≤ 400 行。`scanner/mod.rs` 可能接近上限，届时拆分为 `scan_engine.rs` + `progress.rs`
-- **ADR-014**: Storage trait 自研，不绑定 stowage。Phase 1 仅 `LocalStorage`（`std::fs` 零额外依赖）
-- **ADR-007**: SSE 通过 `tokio::sync::broadcast` → Axum SSE handler
+| # | 位置 | 当前实现 | v4.1 原型要求 | 用户截图证据 |
+|:-:|------|---------|-------------|-------------|
+| **D0.1** | [src/pages/AssetsPage.tsx:111-113](../../../pages/AssetsPage.tsx) | 顶部 `<div className="bg-card/30 ..."><MountList /></div>` — **大卡片网格** | 移除主区域顶部大卡片（[assets-module-view.md §2](../prototypes/assets-module-view.md)） | ✅ 用户截图显示 |
+| **D0.2** | [src/shared/module-registry.tsx:33-42](../../../shared/module-registry.tsx) | `sidebarTabs[0]` 指向 `MountList`（大卡片） — 与主区域重复 | sidebarTabs 改用 `SidebarExplorer`（v4.1 紧凑 56px 列表） | — |
+| **D0.3** | [src/modules/assets/AssetsModuleView.tsx](../../../modules/assets/AssetsModuleView.tsx) | 已存在但**未被 module-registry 注册** | 应作为 `assets` 模块主 component（替代 `AssetsPage`） | — |
+| **D0.4** | [src/components/assets/AssetGrid.tsx:20](../../../components/assets/AssetGrid.tsx) | `grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6` — 缺 sm 断点 | `grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-5`（[assets-module-view.md §3.4](../prototypes/assets-module-view.md)） | — |
+| **D0.5** | [src/components/assets/AssetCard.tsx:167](../../../components/assets/AssetCard.tsx) | `h-40` 固定高度（非 1:1） + 无 hover overlay + 无 AIGC 徽标 | `aspect-square` + `bg-black/50 overlay` + 右上 `⭐AIGC` 徽标 | ✅ 卡片比例不规整 |
+| **D0.6** | [src/modules/assets/AssetsModuleView.tsx:51-122](../../../modules/assets/AssetsModuleView.tsx) | 工具栏仅 search + sort + view + refresh | 工具栏需含 TypeDropdown / ScanButton / SelectionModeButton / URL 同步 8 param | ✅ 工具栏过宽 |
+| **D0.7** | [src/modules/assets/SidebarExplorer.tsx:158-298](../../../modules/assets/SidebarExplorer.tsx) | 已有 56px 行高紧凑列表，但**未消费 `is_default` 字段** | 顶部 ⭐ 默认挂载点 + 6 种状态 + 删除按钮隐藏（[sidebar-explorer.md §2.2](../prototypes/sidebar-explorer.md) + [default-mount-states.md §2-7](../prototypes/default-mount-states.md)） | — |
+| **D0.8** | 全部 | URL 同步 8 param 未实现（仅 viewMode 用 localStorage） | `?search=&file_type=&favorite_only=&sort_by=&sort_order=&mount_id=&view=&select=` 双向同步 | — |
 
-### 2.2 前端组件拆分
+### 2.2 实施关键发现
+
+1. **`AssetsPage.tsx` 与 `AssetsModuleView.tsx` 是平行的两个主视图**：
+   - `AssetsPage` = 当前 module-registry 实际注册的（包含大 MountList）
+   - `AssetsModuleView` = v3 框架迁移后写的（无大 MountList，但未接入）
+   - 决策：本次用 `AssetsModuleView` **完全替代** `AssetsPage` 作为 `assets.component`
+
+2. **`SidebarExplorer.tsx` 已存在但未接入**：v4 原型（[sidebar-explorer.md](../prototypes/sidebar-explorer.md)）的紧凑列表实现，但 module-registry 的 `sidebarTabs` 仍指向 `MountList`（大卡片）
+
+3. **`MountCard.tsx` 已支持 `is_default`**（line 75-79 + line 112）：通过 `mount.is_default` 字段隐藏删除按钮 + 显示「默认」badge。`MountItem`（在 `SidebarExplorer.tsx` 内嵌）**未消费**该字段 — 需在 MountItem 内增量添加
+
+4. **`assetStore` 已支持多选 + viewMode**：[assetStore.ts](../../../shared/stores/assetStore.ts) 已实现 `selectionMode` / `selectedIds` / `filters` / `viewMode`，URL 同步仅需增量新增 `useUrlSearchParams` hook
+
+5. **`useResponsive` 已存在**：[useResponsive.ts](../../../shared/hooks/useResponsive.ts) 通过 `matchMedia` 监听 md/tablet/mobile 三档断点，可直接消费
+
+---
+
+## 3. 架构决策（D1–D8）
+
+### D1: 移除主区域顶部"存储目录管理"大卡片
+
+**背景**: v4.1 原型 [assets-module-view.md §2](../prototypes/assets-module-view.md) 明确"主区域只显示 ModuleToolbar + GalleryArea，不含挂载管理"，但当前 `AssetsPage.tsx:111-113` 仍渲染 `<MountList />` 大卡片网格。用户截图直接显示该问题。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 硬删除 `<MountList />` 块 | ✅ | 5min | 🟡 用户找不到挂载点管理入口 |
+| B | 移除主区域大卡片 + Sidebar 资源 Tab 用 `SidebarExplorer` 紧凑列表 | ✅ | 30min | 🟢 完美对齐 v4.1 |
+| C | 移到独立 Settings 页面 | ✅ | 2h | 🔴 增加路由 + 跳转路径 |
+
+**决策**: **B**（v4.1 原型已确定 + 用户截图已指明方向）
+
+**实施**:
+- `src/pages/AssetsPage.tsx` 移除顶部 `<MountList />` 块（line 110-114）
+- `src/shared/module-registry.tsx` 改 `assets.component = React.lazy(() => import('@/modules/assets/AssetsModuleView'))`
+- `src/shared/module-registry.tsx` 改 `sidebarTabs[0].component = React.lazy(() => import('@/modules/assets/SidebarExplorer'))`
+- `src/pages/AssetsPage.tsx` 标注 `// @deprecated: 已被 AssetsModuleView 替代 — 2026-07-10 v4.1 修复`（保留作为 fallback 不删除，避免破坏路由）
+
+**契约一致**: ✅ 不影响后端 API，挂载点管理 GET/POST/DELETE 全部保持 approved。
+
+**后果**:
+- ✅ 主区域顶部干净，仅有 ModuleToolbar + Gallery
+- ✅ 挂载点管理集中在 Sidebar 资源 Tab（v4.1 紧凑 56px 列表）
+- 🟡 旧 `AssetsPage` 路由 `/assets` 暂保留（fallback），未来可移除
+
+---
+
+### D2: Sidebar 资源 Tab 切换为 v4.1 紧凑列表（56px/项 + 默认挂载点 ⭐ 顶部）
+
+**背景**: v4.1 原型 [sidebar-explorer.md §2](../prototypes/sidebar-explorer.md) 要求 Sidebar 资源 Tab 用 56px 行高紧凑列表 + 6 种状态（已扫描/扫描中/已暂停/错误/未扫描/默认）+ 列表顶部 ⭐ 默认挂载点（[03 spec §Scenario 4](../../03-default-asset-mount/spec.md)）。当前 `SidebarExplorer.tsx` 已实现 56px 行高但未消费 `is_default` 字段，且 `module-registry.tsx` 仍指向 `MountList`（大卡片）。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 重写整个 SidebarExplorer | ✅ | 2h | 🟡 破坏现有 MountItem 状态机 |
+| B | 现有 SidebarExplorer **增量添加** ⭐ badge + 6 状态 + is_default 排序 | ✅ | 30min | 🟢 最小变更 |
+| C | 替换为新组件 | ✅ | 3h | 🔴 全量重写 |
+
+**决策**: **B**（最小破坏 v4.1 已实现的对齐）
+
+**实施**:
+- `src/modules/assets/SidebarExplorer.tsx` MountItem 增加 `is_default` 字段消费：
+  - `if (vm.mount.is_default) <Star /> + 「默认」badge`
+  - `is_default=true` 时隐藏「🗑 删除」按钮
+- `viewModels` 排序：`is_default DESC, created_at ASC`
+- `module-registry.tsx` 改 `sidebarTabs[0].component` 指向 `SidebarExplorer`
+
+**契约一致**: ✅ `is_default` 字段已在 [domain-models.md §4.3](../../contracts/domain-models.md) 定义，API 已在 [03 spec §API Contract](../../03-default-asset-mount/spec.md) 增量定义。
+
+**不变量 (INV-3)**: 满足 [03 spec §I2](../../03-default-asset-mount/spec.md) — `is_default=true ⇒ DELETE 必返回 403`，前端隐藏按钮为第一道防线。
+
+**后果**:
+- ✅ 紧凑 56px 行高（满足 §7.2 紧凑模式）
+- ✅ 默认挂载点 ⭐ 顶部 + 删除按钮隐藏
+- ✅ 6 种状态显式表达
+
+---
+
+### D3: AssetCard 1:1 比例 + hover overlay + AIGC 徽标
+
+**背景**: v4.1 原型 [assets-module-view.md §3.1-3.3](../prototypes/assets-module-view.md) 要求 `aspect-square` 缩略图 + `bg-black/50` hover overlay（4 个图标按钮：⭐ 收藏 / ⓘ 详情 / 🗑 删除 / 📋 复制路径）+ 右上 `⭐AIGC` 徽标（10px 字号，primary/20 背景）。当前 `AssetCard.tsx:167` 用 `h-40` 固定高度，无 overlay，无 AIGC 徽标 — 用户截图显示卡片比例不规整。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 完全重写 AssetCard | ✅ | 2h | 🟡 破坏列表视图 |
+| B | 现有 AssetCard **增量修改** 缩略图区为 `aspect-square` + overlay + AIGC 徽标 | ✅ | 1h | 🟢 保留列表视图 |
+| C | 用 shadcn Card 重构 | ✅ | 3h | 🔴 引入新依赖 |
+
+**决策**: **B**（最小破坏既有 grid/list 双视图）
+
+**实施**:
+- `src/components/assets/AssetCard.tsx:167` `h-40` → `aspect-square overflow-hidden bg-muted`
+- 在缩略图区增加 hover overlay（`<div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200">`）+ 4 个图标按钮（⭐/ⓘ/🗑/📋）
+- 右上角增加 AIGC 徽标（`<div className="absolute top-2 right-2 px-1.5 py-0.5 text-[10px] bg-primary/20 text-primary rounded">AIGC</div>`）— 仅当 `asset.technical_meta?.source_tool` 存在时显示
+- 列表视图（viewMode === 'list'）保持不变（40px 行高已满足 §7.2）
+
+**契约一致**: ✅ 不修改 `AssetSummary` 字段，仅消费 `technical_meta` 推断 AIGC 标志。
+
+**不变量 (INV-2)**: 满足 §7.2 卡片内边距 ≤ 12px + 1:1 比例。
+
+**后果**:
+- ✅ 1:1 卡片，比例规整
+- ✅ hover 显示 4 个操作按钮（不需右键）
+- ✅ AIGC 资产视觉上明显区分
+
+---
+
+### D4: AssetGrid 响应式 5/4/3/2 列对齐 §7.1
+
+**背景**: v4.1 原型 [assets-module-view.md §3.4](../prototypes/assets-module-view.md) 要求 `grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-5`（**v4 修正 v3 的 xl:6**，对齐 §7 紧凑）。当前 `AssetGrid.tsx:20` 用 `grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6` — 缺 sm 断点 + xl 6 列过宽。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 自定义 `useWindowSize` 监听 + 动态列数 | ✅ | 1h | 🟡 重复 useResponsive 功能 |
+| B | Tailwind 响应式类（`sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-5`）+ 消费 `useResponsive` | ✅ | 20min | 🟢 框架预留 |
+| C | 用 grid-template-columns + CSS Container Queries | ✅ | 2h | 🔴 引入新 CSS 范式 |
+
+**决策**: **B**（用框架已预留的 `useResponsive` + Tailwind 响应式类）
+
+**实施**:
+- `src/components/assets/AssetGrid.tsx:26` 改 className 为 `grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-5 gap-4`
+- 引入 `import { useResponsive } from '@/shared/hooks/useResponsive'`（已存在）
+- 在 `useResponsive` 返回 `isMobile` / `isTablet` 时可选调整列数（仅 md+ 强制 5/4/3/2 即可，Tauri 主路径走 md+）
+
+**契约一致**: ✅ 完全纯样式变更，零后端契约。
+
+**不变量**: 满足 [§7.1 三档断点定义](../../../standards/module-integration.md) — md+ ≥ 1024px 标准模式。
+
+**后果**:
+- ✅ 1280×800 主流分辨率下 5 列（紧凑）
+- ✅ 1024-1279 4 列（不拥挤）
+- ✅ 平板 sm 3 列 / 移动 xs 2 列
+
+---
+
+### D5: URL 同步 8 param（C8 实现）
+
+**背景**: v4.1 原型 [assets-module-view.md §3.5](../prototypes/assets-module-view.md) 要求 8 个 query param 双向同步（`search` / `file_type` / `favorite_only` / `sort_by` / `sort_order` / `mount_id` / `view` / `select`）。当前仅 `viewMode` 用 localStorage，其余筛选状态丢失（刷新后回到默认）。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 引入 react-router URL search params | ✅ | 1h | 🟡 项目无 react-router 依赖历史 |
+| B | 自定义 `useUrlSearchParams` hook（pushState/popstate + debounce 300ms） | ✅ | 1.5h | 🟢 最小依赖 |
+| C | 不实现 URL 同步，仅 localStorage | ✅ | 10min | 🔴 不满足 v4.1 原型 |
+
+**决策**: **B**（项目无 react-router 依赖，自实现最轻量）
+
+**实施**:
+- 新建 `src/shared/hooks/useUrlSearchParams.ts`：
+  - 启动时从 `window.location.search` 读取 8 param → 同步到 `useAssetStore`
+  - `useAssetStore` 变更时 debounce 300ms → 调用 `history.replaceState` 写回
+  - 监听 `popstate` 事件 → 重新读取 URL → 更新 store
+- `src/modules/assets/AssetsModuleView.tsx` 顶层调用 `useUrlSearchParams()`
+
+**契约一致**: ✅ 完全客户端 state 序列化，零后端契约变更。
+
+**不变量 (INV-3)**: 满足 §7.6 — 任何断点切换不丢失状态。
+
+**后果**:
+- ✅ 刷新页面保持筛选状态
+- ✅ 浏览器前进/后退支持筛选恢复
+- ✅ 可分享带筛选的 URL
+
+---
+
+### D6: 默认挂载点 ⭐ 徽标 + 删除按钮隐藏（03 增量同步）
+
+**背景**: 03 spec [§Scenario 4](../../03-default-asset-mount/spec.md) 要求 `MountCard` 显式渲染「🏠 默认」badge + 永远不渲染删除按钮。`MountCard.tsx:75-79, 112` 已实现 `is_default` 消费 + 隐藏删除按钮；但 `SidebarExplorer.tsx:158-298` 的 `MountItem`（v4.1 紧凑列表版本）**未消费** `is_default` 字段。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 后端新增 `is_default` 字段 + 前端显示（已存在） | ✅ | 0min | — |
+| B | 前端单独硬编码（不读后端字段） | ✅ | 0min | 🔴 与后端不一致 |
+| C | 新增 `GET /default-mount` 端点 | ❌ | 2h | 🔴 破坏契约 |
+
+**决策**: **A**（[domain-models.md §4.3](../../contracts/domain-models.md) 已定义 `is_default?` 字段，[03 spec §API Contract](../../03-default-asset-mount/spec.md) 已增量定义 GET 响应包含 `is_default`）
+
+**实施**: 复用 D2 中的实施（SidebarExplorer MountItem 增量消费 is_default）
+
+**契约一致**: ✅ 零新增 API，零新增字段。
+
+**不变量 (INV-3)**: 满足 [03 spec §I2](../../03-default-asset-mount/spec.md) — 前端 + 后端双重保护。
+
+**后果**:
+- ✅ 默认挂载点永远在列表顶部
+- ✅ 默认挂载点永不渲染删除按钮
+- ✅ 后端 403 兜底
+
+---
+
+### D7: useResponsive hook 集成
+
+**背景**: v4.1 原型 [responsive-breakpoints.md §6.1](../prototypes/responsive-breakpoints.md) 要求所有模块消费 `useResponsive()` hook，[standards/module-integration.md §7.4](../../../standards/module-integration.md) 明确"模块**禁止**自行处理窗口大小变化"。当前 `AssetsModuleView.tsx` 未调用 `useResponsive`。
+
+**备选方案**:
+
+| 方案 | 描述 | 契约一致 | 工作量 | 风险 |
+|------|------|:---:|:---:|:---:|
+| A | 消费 `useResponsive`（已存在） | ✅ | 5min | — |
+| B | 自实现 `useWindowSize` | ✅ | 30min | 🔴 重复造轮子 |
+
+**决策**: **A**（直接消费 `useResponsive`）
+
+**实施**:
+- `src/modules/assets/AssetsModuleView.tsx` 顶层调用 `useResponsive()`
+- `src/modules/assets/SidebarExplorer.tsx` 顶层调用 `useResponsive()`（xs 时隐藏侧栏）
+
+**契约一致**: ✅ 纯客户端 hook 调用，零契约变更。
+
+**后果**:
+- ✅ 符合 §7.4 强制要求
+- ✅ 跨断点切换行为由框架统一管理
+
+---
+
+### D8: 测试覆盖与 TDD 红绿循环
+
+**背景**: [fullstack4TraeV7 严格模式](https://localhost) 强制 TDD 🔴RED → 🟢GREEN。每个 UI 组件修改必须先写失败测试（vitest + @testing-library/react）。
+
+**决策**: 每个 D1-D7 修改任务均配套 🔴RED 测试任务（详见 tasks.md §1-§8）
+
+**测试策略**:
+- 组件层：vitest + @testing-library/react（已存在 [vitest 配置](https://localhost)）
+- 不依赖真后端：所有 API 调用 mock（[src/shared/api-client.ts](https://localhost) mock）
+- 集成测试：Playwright（已存在 [playwright 配置](https://localhost)）+ 视觉回归
+- 覆盖目标：D1-D7 每个决策至少 1 个 🔴RED → 🟢GREEN 测试
+
+**测试文件**（增量新增/修改）:
+- `src/modules/assets/__tests__/AssetsModuleView.test.tsx`（新增）
+- `src/modules/assets/__tests__/SidebarExplorer.test.tsx`（新增）
+- `src/components/assets/__tests__/AssetCard.test.tsx`（修改）
+- `src/components/assets/__tests__/AssetGrid.test.tsx`（修改）
+- `src/shared/hooks/__tests__/useUrlSearchParams.test.ts`（新增）
+
+---
+
+## 4. 整体方案对比
+
+| 维度 | 方案 A: 保守 | **方案 B: 平衡（推荐）** | 方案 C: 激进 |
+|------|-------------|----------------------|------------|
+| 改动组件数 | 2-3（仅 AssetCard + ModuleToolbar） | **5-7**（D1-D7 全部） | 18（全部资产组件重写） |
+| 实施时间 | 1-2 天 | **3-5 天** | 7-10 天 |
+| 风险等级 | LOW | **MEDIUM** | HIGH |
+| 契约一致性 | ✅ | **✅** | ✅ |
+| 用户体验提升 | 30%（仅卡片视觉） | **100%**（完整 v4.1 对齐） | 100% |
+| 回归风险 | LOW | **MEDIUM**（需回归所有资产测试） | HIGH |
+| 03 增量同步 | ❌ 不包含 | **✅ D6 同步** | ✅ |
+| 原型 v4.1 覆盖率 | 50% | **95%** | 100% |
+
+**推荐方案 B**（平衡，最小破坏 v4.1 已通过的对齐，3-5 天内可交付）
+
+---
+
+## 5. 架构设计
+
+### 5.1 模块结构（增量 ADDITIVE）
+
+> 仅列出本变更涉及的修改/新增文件，不重述完整模块结构。
 
 ```
 src/
+├── pages/
+│   └── AssetsPage.tsx                    [修改] 移除顶部 <MountList /> 块 + 标注 @deprecated
 ├── shared/
-│   ├── api-client.ts              # 已有 (01) — 复用
-│   ├── events.ts                  # ★ 更新: 添加 asset/scan/mount 事件订阅
-│   ├── hooks/
-│   │   ├── useAssets.ts           # ★ 新增: 资产列表查询 hook
-│   │   ├── useAssetDetail.ts      # ★ 新增: 资产详情 + aigc_meta
-│   │   ├── useScanProgress.ts     # ★ 新增: SSE 扫描进度订阅
-│   │   └── useStorageMounts.ts    # ★ 新增: 挂载点 CRUD hook
-│   ├── types/
-│   │   ├── common.ts              # 已有 (01)
-│   │   ├── plugin.ts              # 已有 (01)
-│   │   └── asset.ts               # ★ 新增: 与 domain-models 对齐的前端类型
-│   └── stores/
-│       ├── layoutStore.ts         # 已有 (01)
-│       ├── pluginStore.ts         # 已有 (01)
-│       └── assetStore.ts          # ★ 新增: 资产筛选状态 + 多选状态 (Zustand)
-├── components/
-│   └── assets/                    # ★ C5-C10 全部新增
-│       ├── AssetGrid.tsx          # C5: 网格视图
-│       ├── AssetList.tsx          # C5: 列表视图
-│       ├── AssetCard.tsx          # C5: 资产卡片（网格/列表通用）
-│       ├── AssetToolbar.tsx       # C5: 工具栏（搜索 + 筛选 + 排序 + 视图切换）
-│       ├── AssetLightbox.tsx      # C6: 全屏预览
-│       ├── MetadataSidebar.tsx    # C6: 元数据侧边栏
-│       ├── MediaRenderer.tsx      # C6: 多类型媒体渲染器
-│       ├── SearchBar.tsx          # C8: 搜索栏（防抖 300ms）
-│       ├── FilterBar.tsx          # C8: 类型筛选 + 收藏开关
-│       ├── SortSelector.tsx       # C8: 排序下拉
-│       ├── FavoriteButton.tsx     # C9: 收藏星标按钮
-│       ├── BatchToolbar.tsx       # C10: 批量操作工具栏
-│       ├── BatchDeleteDialog.tsx  # C10: 批量删除确认对话框
-│       ├── EmptyState.tsx         # 空状态占位
-│       ├── LoadingSkeleton.tsx    # 加载骨架屏
-│       └── ErrorState.tsx         # 错误状态
-└── pages/
-    └── AssetsPage.tsx             # ★ 重写: 集成所有 C5-C10 组件
+│   ├── module-registry.tsx                [修改] 改 component 指向 AssetsModuleView + sidebarTabs 指向 SidebarExplorer
+│   └── hooks/
+│       ├── useUrlSearchParams.ts          [新增] URL 8 param 同步 hook
+│       └── __tests__/
+│           └── useUrlSearchParams.test.ts [新增] URL 同步单元测试
+├── modules/assets/
+│   ├── AssetsModuleView.tsx                [修改] 集成 useUrlSearchParams + useResponsive
+│   ├── SidebarExplorer.tsx                 [修改] MountItem 消费 is_default + 排序 + 6 状态
+│   └── __tests__/
+│       ├── AssetsModuleView.test.tsx       [新增] 组件集成测试
+│       └── SidebarExplorer.test.tsx        [新增] 默认挂载点 + 6 状态测试
+└── components/assets/
+    ├── AssetCard.tsx                       [修改] aspect-square + hover overlay + AIGC 徽标
+    ├── AssetGrid.tsx                       [修改] 响应式 5/4/3/2 列
+    ├── AssetToolbar.tsx                    [微调] 高度对齐 h-10
+    └── __tests__/
+        ├── AssetCard.test.tsx              [修改] 1:1 + overlay + AIGC 徽标测试
+        └── AssetGrid.test.tsx              [修改] 响应式断点测试
+
+docs/
+└── specs/changes/02-asset-management/
+    ├── design.md                           [本文件 — 增量设计]
+    ├── tasks.md                            [增量任务清单]
+    └── closure-checklist.md                [P0 闭环链]
 ```
 
-**遵循 ADR**:
-- **ADR-020**: assetStore 使用 Zustand，独立于 layout/plugin stores，避免交叉重渲染
-- **ADR-021**: 颜色规范参照 prototypes 中定义的 Tailwind classes（slate-900 卡片、green-500/50 hover 边框等）
-
-### 2.3 数据流
+### 5.2 数据流（增量）
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│                         数据流全景                                    │
-│                                                                      │
-│  用户操作                                                             │
-│    │                                                                 │
-│    ├─ 添加挂载点 ──→ POST /storage-mounts ──→ StorageMountService     │
-│    │                    ──→ INSERT storage_mounts                     │
-│    │                    ──→ emit mount:created                        │
-│    │                                                                 │
-│    ├─ 触发扫描 ──→ POST /storage-mounts/:id/scan                     │
-│    │               ──→ ScannerService.start(mount_id)                 │
-│    │                   │                                              │
-│    │                   ├─ walkdir 遍历文件                             │
-│    │                   ├─ 三级跳过 (mtime → size → hash)              │
-│    │                   ├─ MetadataExtractorRegistry.extract()         │
-│    │                   ├─ ThumbnailGenerator.generate()               │
-│    │                   ├─ INSERT/UPDATE assets + aigc_meta (同事务)    │
-│    │                   ├─ broadcast::send(scan:progress)               │
-│    │                   └─ 完成: 清理孤立 → emit scan:completed         │
-│    │                                                                 │
-│    └─ 浏览资产 ──→ GET /assets?page=&file_type=&search=...           │
-│                    ──→ AssetService.list(query)                       │
-│                    ──→ SELECT ... FROM assets LEFT JOIN aigc_meta     │
-│                    ──→ ApiResponse<PaginatedAssets>                   │
-│                                                                      │
-│  SSE 推送                                                             │
-│    broadcast::Sender ──→ Axum SSE handler                            │
-│      ──→ GET /assets/stream (text/event-stream)                      │
-│      ──→ 前端 EventSource ──→ events.ts ──→ CustomEvent              │
-│      ──→ useScanProgress hook ──→ 进度条更新                          │
-│                                                                      │
-│  React 状态                                                           │
-│    assetStore (Zustand)                                               │
-│      ├─ filters: { fileType, search, favoriteOnly, sortBy, sortOrder }│
-│      ├─ selection: Set<number>  (多选模式)                            │
-│      ├─ viewMode: 'grid' | 'list'                                    │
-│      └─ lightbox: { isOpen, currentIndex, assets[] }                 │
-│                                                                      │
-│    useAssets hook (@tanstack/react-query)                             │
-│      ├─ queryKey: ['assets', filters, page]                          │
-│      ├─ queryFn: apiClient.get('/api/v1/assets', { params })         │
-│      └─ 自动缓存 + 后台刷新                                           │
-└──────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│ Workbench 框架（10-app-shell 提供）                          │
+│  → ActivityBar 点击 [📦 资产管理]                              │
+│  → 渲染 AssetsModuleView（assets.component）                  │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ AssetsModuleView（嵌入 WorkbenchArea）                       │
+│  → useResponsive() → breakpoint 消费                         │
+│  → useUrlSearchParams() → URL ↔ useAssetStore 双向同步         │
+│  → useAssetStore(filters) → 8 param 状态                     │
+└──────────┬───────────────────────────────────┬──────────────┘
+           │                                   │
+           ▼                                   ▼
+┌─────────────────────┐            ┌────────────────────────────┐
+│ ModuleToolbar       │            │ GalleryArea                │
+│ - SearchInput       │            │ - AssetGrid (1:1 卡片)     │
+│ - TypeDropdown      │            │   - aspect-square          │
+│ - SortDropdown      │            │   - hover overlay          │
+│ - ViewToggle        │            │   - AIGC 徽标              │
+│ - ScanButton        │            │ - AssetList (列表)         │
+│ - RefreshButton     │            │ - EmptyState (9 种)         │
+│ - SelectionButton   │            │ - LoadingSkeleton          │
+└─────────────────────┘            │ - ErrorState               │
+                                    │ - BatchToolbar (底部)      │
+                                    │ - Lightbox (z-100)         │
+                                    └────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ Sidebar 资源 Tab（sidebarTabs[0] = SidebarExplorer）          │
+│  → useQuery(['storage-mounts']) → GET /storage-mounts       │
+│  → MountItem[] (56px 行高)                                   │
+│    - ⭐ 默认挂载点 (is_default=true) 顶部                     │
+│    - 6 状态 (idle/scanning/paused/error/error-acc/未扫描)     │
+│    - 删除按钮仅 is_default=false 渲染                        │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### 2.4 复用现有轮子
+### 5.3 接口契约（**引用，不重写**）
 
-| 轮子 | 路径 | 复用方式 |
-|------|------|----------|
-| DB 连接池 | `db/pool.rs` | ScannerService/AssetService/StorageMountService 通过 `AppState.pool` 注入 |
-| 配置 | `config.rs` | `AppConfig.data_dir` 用于缩略图缓存路径 |
-| 错误处理 | `utils/error.rs` | 新增 8 个资产错误码（101001–101008），复用 AppError 四级分类 + IntoResponse |
-| API 客户端 | `src/shared/api-client.ts` | 所有前端 hook 通过 `apiClient.get/post/patch/delete` 调用 |
-| 事件总线 | `src/shared/events.ts` | 扩展 SSE 连接（`/api/v1/assets/stream`）+ CustomEvent 桥接 |
-| SSE 模式 | `api/events.rs` | 复用 broadcast channel + Axum SSE 模式（30s heartbeat） |
-| 诊断反馈 | `src/support/feedbackNotifier.ts` | `reportApiError` 已注入 api-client，资产 API 错误自动报告 |
+涉及接口（已在 [contracts/api-contracts.md](../../contracts/api-contracts.md) approved）：
+
+| 端点 | 用途 | 契约引用 |
+|------|------|---------|
+| `GET /api/v1/storage-mounts` | 挂载点列表（含 is_default） | [api-contracts.md §3.2](../../contracts/api-contracts.md) + [03 spec §API Contract](../../03-default-asset-mount/spec.md) |
+| `POST /api/v1/storage-mounts` | 创建挂载点 | [api-contracts.md §3.1](../../contracts/api-contracts.md) |
+| `DELETE /api/v1/storage-mounts/:id` | 删除挂载点（is_default=true → 403） | [api-contracts.md §3.5](../../contracts/api-contracts.md) + [03 spec §I2](../../03-default-asset-mount/spec.md) |
+| `POST /api/v1/storage-mounts/:id/scan` | 触发扫描 | [api-contracts.md §3.6](../../contracts/api-contracts.md) |
+| `POST /api/v1/storage-mounts/:id/scan/stop` | 停止扫描 | [api-contracts.md §3.7](../../contracts/api-contracts.md) |
+| `GET /api/v1/assets` | 资产列表（含 sort_by/file_type/search/favorite_only/mount_id） | [api-contracts.md §2.1](../../contracts/api-contracts.md) |
+| `PATCH /api/v1/assets/:id/favorite` | 切换收藏 | [api-contracts.md §2.4](../../contracts/api-contracts.md) |
+| `POST /api/v1/assets/batch` | 批量删除 | [api-contracts.md §2.6](../../contracts/api-contracts.md) |
+
+### 5.4 领域模型（**引用，不重写**）
+
+涉及模型（已在 [contracts/domain-models.md](../../contracts/domain-models.md) approved）：
+
+| 模型 | 用途 | 契约引用 |
+|------|------|---------|
+| `StorageMountDetail` | 挂载点详情（含 `is_default?: boolean` 03 增量） | [domain-models.md §4.3](../../contracts/domain-models.md) |
+| `AssetSummary` | 资产列表项（含 `is_favorite`, `technical_meta`） | [domain-models.md §2.4](../../contracts/domain-models.md) |
+| `AssetDetail` | 资产详情（含 `aigc_meta`） | [domain-models.md §2.4](../../contracts/domain-models.md) |
+| `SortBy` / `SortOrder` | 排序字段与方向 | [domain-models.md §2.4](../../contracts/domain-models.md) |
+
+### 5.5 不变量约束（必须遵守）
+
+| ID | 约束 | 来源 |
+|----|------|------|
+| **INV-1** | `is_default=true` 的挂载点不能删除（前端不渲染删除按钮 + 后端 403 双保护） | [03 spec §I2](../../03-default-asset-mount/spec.md) |
+| **INV-2** | AssetGrid 卡片 1:1 比例必须遵守 §7.2 紧凑模式 | [standards/module-integration.md §7.2](../../../standards/module-integration.md) |
+| **INV-3** | 工具栏按钮 ≥ 32px (md+) / 44px (sm/xs) | [standards/module-integration.md §7.5](../../../standards/module-integration.md) |
+| **INV-4** | 列表行高 ≤ 40px（资产列表/任务列表/标签列表） | [standards/module-integration.md §7.2](../../../standards/module-integration.md) |
+| **INV-5** | 模块禁止自行处理窗口大小变化 → 必须通过 `useResponsive()` hook 消费断点 | [standards/module-integration.md §7.4](../../../standards/module-integration.md) |
+| **INV-6** | URL 同步 8 param 双向（pushState + popstate + debounce 300ms） | [assets-module-view.md §3.5](../prototypes/assets-module-view.md) |
 
 ---
 
-## 3. 关键设计权衡
+## 6. 迁移计划（按 M1-M7 顺序回滚安全）
 
-### 3.1 缩略图：同步生成 vs 异步队列
+> 每步 M1-M7 独立可发布、独立可回滚（`git revert`），符合 V7 增量交付原则。
 
-| 维度 | 同步生成（推荐） | 异步队列 |
-|------|:-----------:|:-----:|
-| 复杂度 | 🟢 简单：扫描循环内直接调用 image-rs/ffmpeg | 🔴 高：需要任务队列 + Worker + 状态管理 |
-| 延迟 | 🟡 单张 <500ms（图片）/ <2s（视频），扫描整体会慢 | 🟢 扫描快速返回，缩略图后台生成 |
-| 用户体验 | 🟡 扫描进度条反映真实进度 | 🟢 扫描快速完成但缩略图可能暂时缺失 |
-| 错误处理 | 🟢 同步：缩略图失败当场记录 warning | 🔴 异步：需要重试机制 + 失败队列 |
-| Phase 1 适合度 | 🟢 完全满足 proposal 要求（1000 文件 <5s 扫描 + 缩略图） | 🔴 过度设计，03-task-queue 未实现 |
+| 步骤 | 内容 | 涉及文件 | 关联决策 | 风险 | 回滚 |
+|------|------|---------|---------|:---:|------|
+| **M1** | SidebarExplorer MountItem 增量消费 `is_default` + 6 状态 + 排序 | `src/modules/assets/SidebarExplorer.tsx` | D2, D6 | LOW | git revert |
+| **M2** | AssetsPage 移除顶部大卡片 + module-registry 改用 AssetsModuleView | `src/pages/AssetsPage.tsx`, `src/shared/module-registry.tsx` | D1 | MEDIUM | git revert + 恢复 registry |
+| **M3** | AssetCard 1:1 卡片 + hover overlay + AIGC 徽标 | `src/components/assets/AssetCard.tsx` | D3 | LOW | git revert |
+| **M4** | AssetGrid 响应式 5/4/3/2 列 + useResponsive 集成 | `src/components/assets/AssetGrid.tsx`, `src/modules/assets/AssetsModuleView.tsx` | D4, D7 | LOW | git revert |
+| **M5** | URL 同步 8 param（useUrlSearchParams hook + 集成） | `src/shared/hooks/useUrlSearchParams.ts` (新增), `src/modules/assets/AssetsModuleView.tsx` | D5 | MEDIUM | git revert + 移除 hook |
+| **M6** | ModuleToolbar 紧凑 32×32 + TypeDropdown / ScanButton / SelectionModeButton | `src/modules/assets/AssetsModuleView.tsx` | D1 | LOW | git revert |
+| **M7** | 测试覆盖 + TDD 红绿循环（vitest + Playwright 视觉回归） | `__tests__/*.test.tsx` 全集 | D8 | LOW | git revert（仅测试） |
 
-**推荐**: 同步生成。Phase 1 无任务队列（03-task-queue 是独立阶段），引入异步队列会引入未实现的依赖。同步方式下扫描进度条天然反映实际进度。后续 Phase 2 可迁移到异步。
-
-### 3.2 扫描方式：walkdir 全量 vs 增量（mtime）
-
-| 维度 | 全量扫描 | mtime 增量（推荐） |
-|------|:-----:|:-----------:|
-| 首次扫描 | 相同 | 相同 |
-| 二次扫描 (1000 文件，0 变更) | 1000 次 DB 查询 | 1000 次 mtime 比对（fs::metadata），0 次 DB 查询 |
-| CPU 消耗 | 每次都 SHA256 | 仅变更文件 SHA256 |
-| 实现复杂度 | 🟢 简单 | 🟡 需要 mtime 比对逻辑 |
-
-**推荐**: mtime 增量。proposal 明确要求"三级跳过：mtime 未变 → size 未变 → SHA256 未变"。C2 spec I1 也定义了三级策略。对于创作者反复扫描同一目录的常见场景，增量模式能带来 10-100x 的性能提升。
-
-### 3.3 前端大数据：无限滚动 vs 虚拟滚动
-
-| 维度 | 无限滚动 | 虚拟滚动（推荐） |
-|------|:-----:|:-----------:|
-| >500 资产 | 🔴 大量 DOM 节点，滚动卡顿 | 🟢 仅渲染可视区域 (~20 个节点) |
-| 实现复杂度 | 🟢 简单：IntersectionObserver + 追加数据 | 🟡 需要虚拟滚动库或自研 |
-| 搜索/筛选 | 🟢 直接操作数据 | 🟡 需要配合虚拟列表重新计算 |
-| proposal 要求 | ❌ 不满足 NFR（>500 资产需虚拟滚动） | ✅ 满足 NFR |
-
-**推荐**: 虚拟滚动。proposal §2.2 NFR 明确要求"虚拟滚动（>500 资产时）"。推荐使用 `@tanstack/react-virtual`（与已有的 `@tanstack/react-query` 同生态），轻量且支持动态行高。
-
-### 3.4 搜索：SQL LIKE vs FTS5
-
-| 维度 | SQL LIKE（推荐） | FTS5 |
-|------|:-----------:|:---:|
-| 实现复杂度 | 🟢 简单：`WHERE file_name LIKE ? OR prompt LIKE ?` | 🔴 需要 FTS5 虚拟表 + 触发器同步 |
-| 中文搜索 | 🟡 LIKE 可用但无分词 | 🟢 需额外分词器 |
-| Phase 1 适合度 | 🟢 完全满足（C8 spec 明确 LIKE） | 🔴 Phase 2 计划 |
-
-**推荐**: SQL LIKE。C8 spec I1 明确使用 LIKE，FTS5 已标记为 Phase 2。参数化查询（`LIKE ?`）天然防 SQL 注入。
+**迁移顺序原则**: M1 → M2 → M3 → M4 → M5 → M6 → M7，每步完成后跑 `pnpm tsc && pnpm vitest run` 验证。
 
 ---
 
-## 4. 关键流程设计
+## 7. 风险矩阵
 
-### 4.1 扫描流程详细设计
-
-```
-POST /api/v1/storage-mounts/:id/scan
-  │
-  ├─ 1. 校验
-  │   ├─ 挂载点存在？ → 否 → 404 (101007)
-  │   ├─ enabled=true？ → 否 → 400
-  │   ├─ 已有扫描进行中？ → 是 → 409 (101005)
-  │   └─ base_path 可读？ → 否 → 502 (101006)
-  │
-  ├─ 2. 生成 scan_id (UUID v4)
-  ├─ 3. spawn tokio::task（不阻塞请求线程）
-  │   │
-  │   ├─ 3.1 遍历: walkdir(base_path).filter(非隐藏文件).filter(已知扩展名)
-  │   ├─ 3.2 统计 total = 文件数
-  │   ├─ 3.3 emit scan:started → broadcast
-  │   │
-  │   ├─ 3.4 每 100 个文件一个事务批次:
-  │   │   │
-  │   │   ├─ BEGIN TRANSACTION
-  │   │   ├─ 对批次内每个文件:
-  │   │   │   ├─ 查询 DB: SELECT id, file_hash, modified_time FROM assets WHERE file_path = ?
-  │   │   │   ├─ 三级跳过:
-  │   │   │   │   ├─ Level 1: mtime 未变 → skipped++, continue
-  │   │   │   │   ├─ Level 2: size 未变 → 重新 SHA256
-  │   │   │   │   │   ├─ hash 未变 → skipped++, continue
-  │   │   │   │   │   └─ hash 变更 → updated++
-  │   │   │   │   └─ Level 3: mtime+size 变更 → new/updated
-  │   │   │   ├─ 提取元数据 (MetadataExtractorRegistry)
-  │   │   │   │   └─ 提取失败 → warning 日志，继续入库
-  │   │   │   ├─ 生成缩略图 (图片/视频)
-  │   │   │   │   └─ 生成失败 → warning 日志，thumbnail_path = NULL
-  │   │   │   ├─ INSERT/UPDATE assets
-  │   │   │   ├─ 如有 AIGC meta → INSERT/UPDATE aigc_meta
-  │   │   │   └─ emit scan:progress → broadcast
-  │   │   ├─ COMMIT
-  │   │   └─ 每批次后 yield 给 tokio runtime（避免阻塞其他任务）
-  │   │
-  │   ├─ 3.5 清理孤立记录:
-  │   │   └─ DELETE FROM assets WHERE mount_id = ? AND file_path NOT IN (当前文件列表)
-  │   │
-  │   ├─ 3.6 emit scan:completed → broadcast
-  │   └─ 3.7 更新 storage_mounts.last_scanned_at
-  │
-  └─ 4. 返回 202 { scan_id, message: "扫描已启动" }
-```
-
-### 4.2 缩略图缓存路径策略
-
-```
-{data_dir}/thumbnails/{hash_prefix}/{full_hash}.webp
-
-示例:
-  SHA256 = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
-  路径 = /data/thumbnails/a1/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0.webp
-
-优势:
-  - hash 前缀分片避免单目录文件过多
-  - 同一文件（相同 SHA256）共享缩略图
-  - 资产删除时同步删除缩略图（如无其他资产引用）
-```
-
-### 4.3 前端状态管理设计
-
-```typescript
-// assetStore.ts (Zustand)
-interface AssetStore {
-  // 筛选状态
-  filters: {
-    fileType: AssetFileType[];    // 多选类型
-    search: string;               // 搜索关键词
-    favoriteOnly: boolean;        // 仅收藏
-    sortBy: 'name' | 'date' | 'size' | 'type';
-    sortOrder: 'asc' | 'desc';
-  };
-  
-  // 视图状态
-  viewMode: 'grid' | 'list';
-  
-  // 多选状态 (C10)
-  selectionMode: boolean;
-  selectedIds: Set<number>;
-  lastSelectedIndex: number | null;  // Shift 范围选择
-  
-  // Lightbox 状态 (C6)
-  lightbox: {
-    isOpen: boolean;
-    currentIndex: number;
-    assets: AssetSummary[];  // 当前浏览列表
-  } | null;
-  
-  // 操作
-  setFilter: (key, value) => void;
-  resetFilters: () => void;
-  toggleViewMode: () => void;
-  enterSelectionMode: () => void;
-  exitSelectionMode: () => void;
-  toggleSelect: (id: number) => void;
-  rangeSelect: (fromIndex: number, toIndex: number) => void;
-  openLightbox: (assets: AssetSummary[], index: number) => void;
-  closeLightbox: () => void;
-  navigateLightbox: (direction: 'prev' | 'next') => void;
-}
-```
+| # | 风险 | 影响 | 概率 | 缓解策略 |
+|:-:|------|:---:|:---:|---------|
+| R1 | M2 移除大卡片后用户找不到挂载点管理入口 | 中 | 中 | Sidebar 资源 Tab 顶部有「+ 添加资产目录」按钮（[sidebar-explorer.md §2](../prototypes/sidebar-explorer.md)） |
+| R2 | M3 1:1 卡片缩略图不规整（异形图） | 低 | 中 | 用 `aspect-square + object-cover` 保证比例，异形图裁剪中心 |
+| R3 | M5 URL 同步导致浏览体验中断（前进/后退频繁触发 refetch） | 中 | 低 | debounce 300ms + `history.replaceState`（不污染 history stack） |
+| R4 | M4 响应式断点 1024px 边界行为不一致 | 低 | 中 | 消费框架 `useResponsive` 而非自实现（[§7.4](../../../standards/module-integration.md)） |
+| R5 | M1 默认挂载点 ⭐ 顶部排序与后端返回顺序冲突 | 中 | 低 | 前端排序 `is_default DESC, created_at ASC` 覆盖后端顺序 |
+| R6 | M6 TypeDropdown 改多选后与单选 file_type API 不匹配 | 中 | 中 | file_type API 已支持逗号分隔（[api-contracts.md §2.1](../../contracts/api-contracts.md)） |
+| R7 | D8 测试覆盖不足导致回归 bug | 高 | 中 | 每个 D1-D7 决策至少 1 个 🔴RED 测试 + 1 个集成测试 |
 
 ---
 
-## 5. 文档影响清单
+## 8. 与 03-default-asset-mount 同步
 
-> [MUST] 以下清单通过查询 `docs/` 目录索引确认，覆盖所有需同步的持久文档。
+| 03 spec 项 | 02 实施 | 状态 |
+|-----------|---------|:---:|
+| [§Scenario 1 自动创建默认挂载点](../../03-default-asset-mount/spec.md) | 后端 migration 012 + init_default_mount()（**后端，不在本任务范围**） | ⏸️ 已 approved，本任务不修改 |
+| [§Scenario 4 前端 UI 隐藏删除按钮](../../03-default-asset-mount/spec.md) | D2 + D6 实施 SidebarExplorer MountItem 隐藏删除按钮 | ✅ 覆盖 |
+| [§I1 is_default 不可修改](../../03-default-asset-mount/spec.md) | 后端 handler 强制 is_default=0（**后端，不在本任务范围**） | ⏸️ 已 approved，本任务不修改 |
+| [§I2 DELETE 返回 403](../../03-default-asset-mount/spec.md) | 后端 handler 返回 403（**后端，不在本任务范围**） | ⏸️ 已 approved，本任务不修改 |
+| [§I3 base_path 唯一性](../../03-default-asset-mount/spec.md) | 后端 INSERT OR IGNORE（**后端，不在本任务范围**） | ⏸️ 已 approved，本任务不修改 |
 
-| # | 文档 | 路径 | 变更范围 | 同步时机 |
-|---|------|------|----------|----------|
-| 1 | 资产管理模块 | `docs/modules/01-asset-management.md` | 实施状态从 🟡→🟢；API 端点路径对齐 contracts；事件定义补全；验证规则同步；数据模型字段对齐（parent_path/file_ext 等 15+ 差异） | DOC SYNC #2（代码完成后） |
-| 2 | 架构总览 | `docs/ARCHITECTURE.md` | §1.1 后端模块表新增 services/storage + services/scanner + api/assets + api/storage_mounts 行，状态标记为 🟢 已实现；§4.3 资产管理行 Contract 完成标记更新为 Implemented | DOC SYNC #2 |
-| 3 | 实施路线图 | `docs/scaffold-roadmap.md` | 阶段 1 任务表（1.1-1.11）更新为 🟢 已完成；阶段 1 整体标记完成 | DOC SYNC #2 |
-| 4 | 文档索引 | `docs/README.md` | 02-asset-management 行状态从 🟡 Contract 完成 → 🟢 已完成 | DOC SYNC #2 |
-| 5 | 测试质量门禁 | `docs/test-plan/quality-gating.md` | 如有新增测试策略（contract test 骨架路径、E2E 覆盖），更新测试矩阵 | DOC SYNC #2（如需） |
-| 6 | 数据库 Schema | `docs/contracts/schema.sql` | 不变更（DDL 已在 01-scaffold-foundation 创建，字段与 contracts 一致） | 无需同步 |
-| 7 | ADR | `docs/adr.md` | 不变更（所有相关 ADR 已采纳，无需新决策） | 无需同步 |
-
-**DOC SYNC #1 遗留差异**: `01-asset-management.md` 中 15+ 差异（API 路径 `/api/v1/assets/scan` vs contracts 的 `/api/v1/storage-mounts/:id/scan`、事件定义不完整、数据模型字段缺失 parent_path/file_ext 等）已在 DOC SYNC #1 审计中标记，将在 DOC SYNC #2（代码完成后）统一同步。contracts 为权威来源。
+**结论**: 03 增量的所有前端 UI 部分（badge + 隐藏删除按钮 + 排序）已由 D2 + D6 覆盖；后端部分（migration + handler + 403）保持已 approved 不变。
 
 ---
 
-## 6. AOP POST 自检
+## 9. 变更记录
 
-> 在移交 implementer 前，执行以下自检（V7 要求）。
-
-| # | 检查项 | 状态 | 证据 |
-|---|--------|:----:|------|
-| 1 | 方案对比 ≥ 2 | ✅ | §1: 方案 A（分层）vs 方案 B（全量同步），含对比矩阵 |
-| 2 | 推荐方案有明确理由 | ✅ | §1.4: 4 条理由（架构约束 + ADR-025 + 设计模式验证 + 风险缓解） |
-| 3 | 引用 Ponytail 决策阶梯 | ✅ | §2: 引用了 ADR-008/014/007/020/021/025 |
-| 4 | 关键设计权衡 ≥ 3 | ✅ | §3: 同步 vs 异步缩略图、全量 vs 增量扫描、无限 vs 虚拟滚动、LIKE vs FTS5 |
-| 5 | 文档影响清单覆盖 modules/ | ✅ | §5: 01-asset-management.md 变更范围明确 |
-| 6 | 文档影响清单覆盖 ARCHITECTURE.md | ✅ | §5: §1.1 模块表 + §4.3 状态更新 |
-| 7 | 文档影响清单覆盖 scaffold-roadmap.md | ✅ | §5: 阶段 1 任务表更新 |
-| 8 | 文档影响清单覆盖 test-plan/ | ✅ | §5: quality-gating.md 测试矩阵更新（如需） |
-| 9 | 文档影响清单覆盖 README.md | ✅ | §5: 状态更新 |
-| 10 | contracts 引用一致性 | ✅ | API 端点、事件、模型与 4 contracts 一致 |
-| 11 | 现有轮子复用声明 | ✅ | §2.4: 6 个现有轮子复用方式明确 |
-| 12 | 非功能性需求覆盖 | ✅ | §3: 虚拟滚动（>500）、缩略图缓存、扫描性能 |
-
-**自检结论**: ✅ 12/12 通过。可以移交 implementer。
+| 日期 | 变更 | 作者 |
+|------|------|------|
+| 2026-07-10 | 初始 v1 — 增量 UI/UX 修复 Plan（D1-D8 + M1-M7 + 风险矩阵 + 03 同步） | planner |
 
 ---
 
-## 变更记录
+## 10. 关联文档
 
-| 日期 | 变更 |
-|------|------|
-| 2026-07-06 | 初始版本 — 方案对比（A vs B）+ 架构决策（模块拆分/组件拆分/数据流/轮子复用）+ 4 个设计权衡 + 扫描流程 + 缩略图策略 + 前端状态管理 + 文档影响清单 + AOP 自检 |
+- [proposal.md](./proposal.md) — 10 Capabilities 权威
+- [specs/c1-c10/](./specs/) — 已 approved spec（不修改）
+- [contracts/](./contracts/) — 已 approved 契约（不修改）
+- [prototypes/v4.1/](./prototypes/) — v4.1 原型 12 + 5 _shared/ + UI-INTERACTION-TREE（仅消费）
+- [reports/spec-vs-prototype-alignment.md](./reports/spec-vs-prototype-alignment.md) — 93% CONDITIONAL_PASS
+- [standards/module-integration.md §7](../../../standards/module-integration.md) — 响应式 + 紧凑 UI 权威
+- [modules/01-asset-management.md](../../../modules/01-asset-management.md) — 模块权威文档
+- [03-default-asset-mount spec.md](../../03-default-asset-mount/spec.md) — 03 增量
+- [tasks.md](./tasks.md) — 任务清单（本变更）
+- [closure-checklist.md](./closure-checklist.md) — 闭环链（本变更）

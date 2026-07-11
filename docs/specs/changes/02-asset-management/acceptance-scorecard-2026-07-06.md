@@ -108,7 +108,7 @@
 |---|-------------|------|:---:|------|
 | 5.1 | ARCHITECTURE.md 已更新 | ≥ 5 行 | ✅ PASS | v3.0.0-alpha.14 |
 | 5.2 | README.md 已更新 | 有变更 | ✅ PASS | 状态更新 |
-| 5.3 | DOCSMAP.md 已重建 | build-index 成功 | ⚠️ UNVERIFIED | 待确认 |
+| 5.3 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` 已重建（`doc-map-manager` 技能） | `build-index.py` 成功 | ✅ PASS（2026-07-10 追溯通过） | 原 `DOCSMAP.md` 时代为 ⚠️ UNVERIFIED，2026-07-10 切换至 CODEMAPS+SQLite 后已 PASS |
 | 5.4 | modules/ 全部标记 | 每模块有状态 | ✅ PASS | 01-asset-management 🟢 |
 | 5.5 | prototypes/ 非空 | 非空 | ✅ PASS | gallery/lightbox/metadata-sidebar |
 

@@ -47,6 +47,8 @@ mod tests {
                 crate::services::plugin_registry::PluginRegistry::new(pool),
             )),
             scan_event_tx,
+            logs_buffer: crate::services::logs::create_shared_buffer(),
+            logs_broadcaster: crate::services::logs::create_shared_broadcaster(),
         };
 
         build_router(state)
@@ -95,6 +97,8 @@ mod tests {
                 crate::services::plugin_registry::PluginRegistry::new(pool),
             )),
             scan_event_tx,
+            logs_buffer: crate::services::logs::create_shared_buffer(),
+            logs_broadcaster: crate::services::logs::create_shared_broadcaster(),
         };
 
         let response = health_check(axum::extract::State(state)).await;

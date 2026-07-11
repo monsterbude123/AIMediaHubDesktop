@@ -95,7 +95,7 @@ wildcard_enum_match_arm = "deny"
 
 > 适用范围：`src/components/settings/SettingItem.tsx` 的 5 控件分支。
 > 工件路径：`src/components/settings/__tests__/SettingItem.test.tsx`（7 个测试）。
-> 契约来源：`docs/specs/changes/10-app-shell/contracts/domain-models.md §9.2`。
+> 契约来源：`docs/archive/done/10-app-shell/contracts/domain-models.md §9.2`。
 
 | # | 控件 | 验证点 | 校验失败处理 | 路径 |
 |---|------|--------|-------------|------|
@@ -161,6 +161,40 @@ wildcard_enum_match_arm = "deny"
 | Term consistency | 4 个核心术语在 spec/contract/design 三处一致 | V-LAYOUT-06 (1+ 用例，含 c15-layout-contract.test.tsx 的 `defaultGlobalTabBarCondition` 契约) |
 
 **L3 验收标准**: 5 维度全部 PASS + ≥ 15 用例 100% 通过 + 0 严重 DRIFT + 4 个核心术语交叉引用一致 + 4 个 INV-LAYOUT-01~04 不变式全部就位 + 6 个 V-LAYOUT-01~06 校验规则全部就位
+
+### L3-LOGS BottomPanel 日志 Tab（增量 — 2026-07-10）
+
+> **来源**: docs/archive/done/12-bottom-panel-logs/contracts/ + 12-prototypes/（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
+> **实施状态**: 🟢 已实现 + LogsView 崩溃修复 Round 1+2+3（2026-07-10），Review 4.45/5.0 APPROVE
+> **验收路径**: src-tauri/src/api/logs.rs + src/components/bottom-panel/LogsView.tsx（源码保留原位）
+
+| 维度 | 要求 | 验证 |
+|------|------|------|
+| 4 端点契约 | GET/DELETE /api/logs + GET /api/logs/stream (SSE) + GET /api/logs/export | V-LOGS-API-01 (12 用例：4 端点 happy path + 4 端点错误码 + 4 端点过滤参数) |
+| ring buffer 行为 | INV-LOGS-01: 10K FIFO 淘汰 + next_id 不持久化 | V-LOGS-BUFFER-01 (6 用例：满容量淘汰 / 重复清空幂等 / next_id 单调) |
+| broadcast 溢出 | INV-LOGS-02: 1024 容量 + 慢消费者踢出 + emit error 事件 | V-LOGS-BROADCAST-01 (4 用例：溢出检测 / Lagged 错误 / 慢消费者恢复) |
+| tracing Layer 拦截 | INV-LOGS-03: 所有 event 含 target+level + LogSource 映射正确 | V-LOGS-LAYER-01 (5 用例：target 前缀映射 / 9 源覆盖 / 缺字段 422 错误) |
+| SSE 推送 | 实时 + 30s heartbeat + reconnect 4 变体 | V-LOGS-SSE-01 (8 用例：连接 / heartbeat / 推送 / 重连 attempt 1-3 / 失败 fallback) |
+| React 虚拟滚动 | 10,000 条 ≥ 55 FPS + 选中复制 + 过滤 AND 逻辑 | V-LOGS-UI-01 (10 用例：默认渲染 / 4 状态合订 / 过滤性能 / 选中交互) |
+| 工具栏导出 | JSON/Text 双格式 + 文件名含 UTC 时间戳 | V-LOGS-EXPORT-01 (4 用例：JSON 数组 / Text 单行 / 过滤透传 / 空 buffer) |
+
+**L3 验收标准**: 7 维度全部 PASS + 49 用例 100% 通过（28 Rust + 30 React + 9 跨层）+ 0 严重 DRIFT + 3 个 INV-LOGS-01~03 不变式全部就位
+
+### L3-DIAG BottomPanel 问题 Tab 后端（增量 — 2026-07-10）
+
+> **来源**: docs/specs/changes/18-diagnostic-issues-api/contracts/ + 15 消费方契约  
+> **实施状态**: 📐 Plan + Closure-Define 完成（待 Implement）  
+> **验收路径**: src-tauri/src/api/diagnostic.rs + src/services/diagnostic.rs
+
+| 维度 | 要求 | 验证 |
+|------|------|------|
+| 4 端点契约（消费 15 锁字面） | GET /api/diagnostic/issues + POST /api/diagnostic/issues (resolve) + DELETE /api/diagnostic/issues/:id + GET /api/diagnostic/export (ZIP) | V-DIAG-API-01 (4 用例：路由/字段/错误码 100% 对齐 15 消费方) |
+| SQLite 持久化 | `diagnostic_issues` 1 表 + 2 索引 + 9 列 | V-DIAG-DB-01 (3 用例：插入/查询/索引使用 explain query plan) |
+| emit 公共 API | `services::diagnostic::emit_diagnostic_issue()` 不阻塞 | V-DIAG-EMIT-01 (5 用例：4 source 覆盖 / level 枚举 / context_json 序列化 / 异步非阻塞) |
+| ZIP 导出 | meta.json + incidents.json + logs.txt LIMIT 10000 + 单文件 ≤ 1MB | V-DIAG-EXPORT-01 (3 用例：3 文件齐全 / LIMIT 应用 / 1MB 截断) |
+| 消费方契约零回流 | 15-bottom-panel-problems 路由/字段/错误码 100% 对齐 18 字面契约 | V-DIAG-CONSUMER-01 (1 用例：grep 比对 15 引用与 18 字面契约) |
+
+**L3 验收标准**: 5 维度全部 PASS + 16 用例 100% 通过 + 0 严重 DRIFT + 4 端点零回流 15 消费方契约
 
 **Code Review 检查清单** (每次PR必须完成):
 

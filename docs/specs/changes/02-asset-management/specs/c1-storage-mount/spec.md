@@ -151,3 +151,32 @@ stat(path)   → FileMetadata       — 文件元数据
 - 自动扫描调度（`scan_interval` 字段保留但 Phase 1 不使用）
 - 挂载点加密凭证（`credentials_encrypted` 字段保留）
 - 挂载点配额限制
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| 响应式断点 | xs (<640px) / sm (≥640px) / md+ (≥960px) |
+| 紧凑模式触发 | 视口宽度 < `md` (960px) → 启用紧凑模式 |
+| Sidebar 挂载点卡片 | 字号 12-14px，内边距 ≤ 12px，条目行高 ≤ 36px |
+| 工具栏行高 | ≤ 40px |
+| 状态徽章 | `text-xs`，不超 14px |
+| 操作按钮 | 紧凑排列，hover/focus 状态有清晰视觉反馈 |
+| 移动端降级 | md+ 为主路径；xs/sm 走 `MobileShell`（框架自动处理） |
+
+**关联 UI 规范文档**:
+- Sidebar Explorer 紧凑规范 → [prototypes/sidebar-explorer.md](../../../prototypes/sidebar-explorer.md) §6
+- 挂载点对话框紧凑规范 → [prototypes/sidebar-explorer.md](../../../prototypes/sidebar-explorer.md) §3
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 4 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 + 6 个 API endpoints |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节，引用 10-app-shell §7 响应式 + 紧凑 UI 条款 |

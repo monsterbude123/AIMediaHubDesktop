@@ -1,7 +1,10 @@
 // src/components/layout/BottomPanelContent.tsx
-// BottomPanel 内容区域 — 根据活跃 Tab 渲染对应占位组件
+// BottomPanel 内容区域 — 根据活跃 Tab 渲染对应组件
+// 12-bottom-panel-logs: logs Tab 接入真实 LogsView（替换原 LogsPlaceholder）
+// 13/14/15/16 各自替换对应占位
 
 import type { BottomPanelTab } from '@shared/types/workbench';
+import { LogsView } from '@/components/bottom-panel/logs';
 
 interface BottomPanelContentProps {
   activeTab: BottomPanelTab;
@@ -9,29 +12,12 @@ interface BottomPanelContentProps {
 
 export default function BottomPanelContent({ activeTab }: BottomPanelContentProps) {
   return (
-    <div className="flex-1 overflow-auto p-4">
-      {activeTab === 'logs' && <LogsPlaceholder />}
+    <div className="flex-1 overflow-hidden p-0 h-full">
+      {activeTab === 'logs' && <LogsView />}
       {activeTab === 'terminal' && <TerminalPlaceholder />}
       {activeTab === 'output' && <OutputPlaceholder />}
       {activeTab === 'problems' && <ProblemsPlaceholder />}
       {activeTab === 'queue' && <QueuePlaceholder />}
-    </div>
-  );
-}
-
-// ── 占位组件 ──
-
-function LogsPlaceholder() {
-  return (
-    <div className="text-xs text-muted-foreground font-mono space-y-1">
-      <p className="text-green-400">[12:00:01] INFO  系统启动完成</p>
-      <p className="text-muted-foreground">[12:00:02] DEBUG 加载配置文件...</p>
-      <p className="text-muted-foreground">[12:00:03] INFO  连接存储挂载点: /mnt/assets</p>
-      <p className="text-yellow-400">[12:00:05] WARN  检测到低磁盘空间: 15% 剩余</p>
-      <p className="text-muted-foreground">[12:00:10] INFO  模块注册: assets, ai-services</p>
-      <p className="text-xs text-muted-foreground/60 mt-4 italic">
-        日志功能预留 — Phase 2 实现虚拟滚动
-      </p>
     </div>
   );
 }

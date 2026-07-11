@@ -206,3 +206,31 @@ AssetLightbox
 - 文本编辑
 - 复制 prompt/seed 到剪贴板（Phase 2）
 - 幻灯片自动播放
+
+---
+
+## UI 规范 (v7 §7 引用)
+
+> **权威来源**: [module-integration.md §7](../../../../../standards/module-integration.md) 响应式 + 紧凑 UI 条款
+
+| 维度 | 规范 |
+|------|------|
+| 全屏遮罩 | `bg-oklch(0.10 0.01 260)`，紧凑模式保留 |
+| MetadataSidebar 宽度 | w-80 (320px)，紧凑模式（<md）自动折叠为底部抽屉 |
+| 顶部工具栏行高 | ≤ 40px，紧凑模式字号 12-14px |
+| 导航箭头按钮 | 紧凑尺寸 `size="icon"`，左右贴边定位 |
+| 视频/音频控件 | HTML5 native，紧凑模式隐藏部分次要按钮 |
+| 快捷键提示 | 紧凑模式下隐藏键位提示浮层 |
+
+**关联 UI 规范文档**:
+- Lightbox 详细规范 → [prototypes/lightbox.md](../../../prototypes/lightbox.md)
+- MetadataSidebar 详细规范 → [prototypes/metadata-sidebar.md](../../../prototypes/metadata-sidebar.md)
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-07-06 | 初始版本 — 7 个 BDD 场景 + 3 个 Invariants + 3 个 E2E 场景 |
+| 2026-07-10 | **[doc-updater ADDITIVE 修缮]**: 新增「UI 规范 (v7 §7 引用)」章节 |
