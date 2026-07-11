@@ -1,0 +1,254 @@
+// ── 模块声明 ──
+
+pub mod api;
+pub mod config;
+pub mod db;
+pub mod middleware;
+pub mod models;
+pub mod services;
+pub mod utils;
+
+// ── 重新导出核心类型 ──
+
+pub use config::AppConfig;
+pub use services::plugin_registry::PluginRegistry;
+
+use crate::models::scanner::ScanEvent;
+use sqlx::SqlitePool;
+use std::sync::Arc;
+use tokio::sync::{broadcast, RwLock};
+
+/// 应用全局状态，注入到 Axum Router 和 Tauri 状态管理
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: SqlitePool,
+    pub config: AppConfig,
+    pub plugin_registry: Arc<RwLock<PluginRegistry>>,
+    pub scan_event_tx: broadcast::Sender<ScanEvent>,
+}
+
+/// 初始化默认挂载点（公开版本，供测试使用）
+///
+/// 从 `config.default_assets_dir` 读取路径，如果路径存在则 INSERT OR IGNORE
+/// 创建 is_default=1 挂载点；路径不存在则 warn! 日志，不阻止启动。
+pub async fn init_default_mount(pool: &SqlitePool, config: &AppConfig) {
+    let default_dir = match &config.default_assets_dir {
+        Some(dir) if !dir.is_empty() => dir.clone(),
+        _ => {
+            tracing::debug!("DEFAULT_ASSETS_DIR not set, skipping default mount creation");
+            return;
+        }
+    };
+
+    // 检查路径是否存在
+    let path = std::path::Path::new(default_dir.as_str());
+    if !path.exists() {
+        tracing::warn!(
+            "DEFAULT_ASSETS_DIR '{}' does not exist, skipping default mount creation",
+            default_dir
+        );
+        return;
+    }
+
+    if !path.is_dir() {
+        tracing::warn!(
+            "DEFAULT_ASSETS_DIR '{}' is not a directory, skipping default mount creation",
+            default_dir
+        );
+        return;
+    }
+
+    // 规范化路径：Windows 上 /tmp/assets 会变成 C:\tmp\assets（当前盘符前缀），
+    // canonicalize 将其转为真实绝对路径，避免相对路径拼接到错误盘符。
+    let canonical_dir = match std::fs::canonicalize(path) {
+        Ok(p) => {
+            let s = p.to_string_lossy().to_string();
+            // Windows canonicalize 返回 \\?\ 前缀，需剥离
+            #[cfg(target_os = "windows")]
+            let s = s.strip_prefix("\\\\?\\").unwrap_or(&s).to_string();
+            s
+        }
+        Err(e) => {
+            tracing::warn!(
+                "Failed to canonicalize '{}': {}, using raw path as fallback",
+                default_dir,
+                e
+            );
+            default_dir.clone()
+        }
+    };
+
+    // 从规范化路径提取目录名作为挂载名
+    let mount_name = std::path::Path::new(&canonical_dir)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Default Assets".to_string());
+
+    let mount_id = uuid::Uuid::new_v4().to_string();
+
+    // 清理之前版本因 Windows canonicalize \\?\ 前缀导致的残留记录
+    #[cfg(target_os = "windows")]
+    {
+        let cleaned = sqlx::query(
+            "DELETE FROM storage_mounts WHERE is_default = 1 AND base_path LIKE '\\\\?\\%'",
+        )
+        .execute(pool)
+        .await;
+        if let Ok(r) = cleaned {
+            if r.rows_affected() > 0 {
+                tracing::info!(
+                    "Cleaned up {} stale default mount(s) with \\\\?\\ prefix",
+                    r.rows_affected()
+                );
+            }
+        }
+    }
+
+    match sqlx::query(
+        "INSERT OR IGNORE INTO storage_mounts \
+         (id, name, mount_type, base_path, enabled, scan_interval, is_default) \
+         VALUES (?, ?, 'local', ?, 1, 0, 1)",
+    )
+    .bind(&mount_id)
+    .bind(&mount_name)
+    .bind(&canonical_dir)
+    .execute(pool)
+    .await
+    {
+        Ok(result) => {
+            if result.rows_affected() > 0 {
+                tracing::info!(
+                    "Default mount '{}' created at '{}' (is_default=true, raw_env='{}')",
+                    mount_name,
+                    canonical_dir,
+                    default_dir
+                );
+            } else {
+                tracing::debug!(
+                    "Default mount at '{}' already exists (INSERT OR IGNORE skipped)",
+                    canonical_dir
+                );
+            }
+        }
+        Err(e) => {
+            tracing::warn!(
+                "Failed to create default mount at '{}' (raw_env='{}'): {:?}",
+                canonical_dir,
+                default_dir,
+                e
+            );
+        }
+    }
+}
+
+// ── Tauri 原有模板（保留 00 的所有代码） ──
+
+#[tauri::command]
+fn greet(name: &str) -> String {
+    format!("Hello, {}! You've been greeted from Rust!", name)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![greet])
+        .setup(|app| {
+            // ── 01-scaffold-foundation: 启动流程（在 Tauri setup hook 中） ──
+
+            let _tauri_handle = app.handle().clone();
+
+            // 步骤 1: tracing 已在 main.rs 中最早初始化（这里做 fallback）
+            // 步骤 2: 加载配置
+            let app_config = AppConfig::load().unwrap_or_else(|e| {
+                tracing::warn!("Failed to load config, using defaults: {}", e);
+                AppConfig::default()
+            });
+
+            let config = app_config.clone();
+
+            // 步骤 3-8: 在后台线程中启动专用 Tokio runtime
+            // Tauri v2 setup hook 不保证 Tokio 上下文，用独立线程保持 runtime 存活
+            std::thread::spawn(move || {
+                let rt = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
+                rt.block_on(async move {
+                // 步骤 3: 创建数据库连接池
+                let pool = match db::pool::create_pool(&config.database.path, 5).await {
+                    Ok(p) => p,
+                    Err(e) => {
+                        tracing::error!("Failed to create DB pool: {:?}", e);
+                        return;
+                    }
+                };
+
+                // 步骤 4: 运行 migration
+                if let Err(e) = sqlx::migrate!("src/db/migrations").run(&pool).await {
+                    tracing::error!("Migration failed: {:?}", e);
+                    return;
+                }
+                tracing::info!("Database migrations completed successfully");
+
+                // 步骤 4.5: 初始化默认挂载点（在 migration 后、AppState 前）
+                init_default_mount(&pool, &config).await;
+
+                // 步骤 5: 扫描插件目录
+                let plugin_dir = std::path::PathBuf::from(&config.plugins.dir);
+                let mut registry = PluginRegistry::new(pool.clone());
+
+                match registry.scan(&plugin_dir).await {
+                    Ok(result) => {
+                        tracing::info!(
+                            "Plugin scan complete: scanned={}, new={}, updated={}, unchanged={}, failed={}",
+                            result.scanned,
+                            result.new,
+                            result.updated,
+                            result.unchanged,
+                            result.failed
+                        );
+                    }
+                    Err(e) => {
+                        tracing::warn!("Plugin scan failed: {:?}", e);
+                    }
+                }
+
+                // 步骤 5.5: 创建扫描事件广播通道
+                let (scan_event_tx, _rx) = broadcast::channel::<ScanEvent>(256);
+
+                // 步骤 8 前置: 提取地址（在 config move 之前）
+                let addr = format!("{}:{}", config.server.host, config.server.port);
+
+                // 步骤 6: 构建 AppState
+                let state = AppState {
+                    pool,
+                    config,
+                    plugin_registry: Arc::new(RwLock::new(registry)),
+                    scan_event_tx,
+                };
+
+                // 步骤 7: 构建 Axum Router
+                let router = api::build_router(state);
+
+                // 步骤 8: 启动 Axum server（地址来自 AppConfig，零硬编码）
+                let listener = match tokio::net::TcpListener::bind(&addr).await {
+                    Ok(l) => l,
+                    Err(e) => {
+                        tracing::error!("Failed to bind to {}: {}", addr, e);
+                        return;
+                    }
+                };
+
+                tracing::info!("Axum server starting on {}", addr);
+
+                if let Err(e) = axum::serve(listener, router).await {
+                    tracing::error!("Axum server error: {}", e);
+                }
+                });
+            });
+
+            // 步骤 9: Tauri 窗口已由默认模板创建
+            tracing::info!("Tauri application setup complete");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

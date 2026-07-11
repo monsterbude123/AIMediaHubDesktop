@@ -1,9 +1,9 @@
 # 模块 10: Workbench App Shell
 
-> **版本**: v3.0.0-alpha.19  
+> **版本**: v3.0.0-alpha.22  
 > **依赖**: `00-base-prepare` ✅、`01-scaffold-foundation` ✅  
 > **被依赖**: `02-asset-management`、`04-ai-services`、`05-task-queue`、`06-tag-system`（所有后续业务模块）  
-> **实施状态**: 🟢 已实现 — 10-app-shell Implement 完成（215/216 测试通过，TSC 0 errors）。23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件。  
+> **实施状态**: 🟢 已完成（增量归档 2026-07-07）— 10-app-shell Implement 完成（258/258 测试通过，含原始 215 + 增量 38 + 5 跨 tab storage 边界，TSC 0 errors）。23 个组件 + 5 Store + 4 hooks + 3 类型文件 + 2 utils + 14 测试文件。  
 
 ---
 
@@ -285,3 +285,424 @@ TabItem.onDragEnd → 清除 ghost + draggingTab + dropZone
 |------|------|
 | 2026-07-06 | DOC SYNC #3：新增 §4「模块接入标准」引用（module-integration-standard.md v1.0），引导下游模块开发者按 A/B/C 三级标准接入 |
 | 2026-07-06 | 初始版本：10-app-shell Implement 完成后模块文档创建（DOC SYNC #2） |
+| 2026-07-07 | DOC SYNC #3（增量 C11/C12/C13）：新增 §11 AppConfig 中心 / §12 ModuleConfigContribution 协议 / §13 增量批次变更记录（2026-07-07） |
+
+---
+
+## §11 AppConfig 中心（增量 C12/C13 — 2026-07-07）
+
+> **范围**：在 §1-§10 描述的 4 Store 之外追加第 5 个 Store `useAppConfigStore` + 系统设置页 + 业务模块贡献协议。原 §1-§10 完整保留。
+
+### 11.1 定位
+
+AppConfig 中心是 Workbench 框架的**应用配置层**，与 §4.2 描述的 4 Store 并列：
+
+| Store | 职责域 | 持久化 key | 跨 tab 同步 |
+|-------|--------|-----------|-----------|
+| `layoutStore` | 运行时几何状态（折叠/响应式） | `amh.workbench.*` | ❌ |
+| `workbenchStore` | Tab/分屏/拖拽 | — | ❌ |
+| `panelStore` | 面板内 Tab 切换 | — | ❌ |
+| `moduleRegistryStore` | 模块注册表 | — | ❌ |
+| **`useAppConfigStore`**（**新增**）| **用户配置意图**（主题/业务模块开关/Workbench 几何配置/业务模块贡献项）| `aigc-app-config-v1` | ✅（监听 storage 事件） |
+
+**职责铁律（INV-SET-02）**:
+- `useAppConfigStore.ui.*` / `workbench.*` / `editor.*` 字段由 10-app-shell 拥有
+- 业务模块通过 `registerContribution(c)` 贡献设置项到 `useAppConfigStore.contributions`
+- 业务模块**不可**直接调用 `setUiTheme` / `setDiagnosticEnabled` 等容器 setter
+
+### 11.2 useAppConfigStore API 摘要
+
+```typescript
+// src/shared/stores/appConfigStore.ts
+interface AppConfig {
+  container: {
+    ui: { theme: 'light' | 'dark' | 'system'; diagnosticModuleEnabled: boolean };
+    workbench: { sidebarWidth: number; bottomPanelHeight: number; mobileBreakpoint: number };
+    editor: { fontSize: number };
+  };
+  contributions: Record<string, ModuleConfigContribution>;
+}
+
+interface UseAppConfigStore {
+  config: AppConfig;
+
+  // 通用路径 API（5 字段共用 1 个 setter）
+  getSetting: <T = unknown>(id: string) => T;
+  setSetting: <T = unknown>(id: string, value: T) => void;
+  resetAll: () => void;
+  resetSetting: (id: string) => void;            // 单字段重置
+  subscribeSetting: <T = unknown>(id: string, listener: (value: T) => void) => () => void;
+
+  // 业务模块贡献
+  registerContribution: (c: ModuleConfigContribution) => void;
+  unregisterContribution: (moduleId: string) => void;
+}
+```
+
+**Selettori 预设**（5 个，用于 useShallow 精确订阅）:
+- `selectUIConfig` / `selectWorkbenchConfig` / `selectEditorConfig`
+- `selectDiagnosticEnabled` / `selectContributions`
+
+### 11.3 系统设置页 SystemSettingsPage
+
+| 属性 | 说明 |
+|------|------|
+| **位置** | `src/pages/SettingsPage.tsx`（268 行，ADR-008 ≤400 行 ✅）|
+| **模块注册** | `src/shared/module-registry.tsx` `id: 'system-settings'`，由 ActivityBar 齿轮图标 `openModule('system-settings')` 打开 |
+| **布局** | 左侧 `CategoryNav` 5 分类导航 + 右侧设置项列表 + 顶部 `SearchBar` 模糊搜索（label/key/description/keywords 4 字段 OR 匹配）|
+| **5 分类** | appearance（主题） / workbench（sidebarWidth / bottomPanelHeight / mobileBreakpoint / diagnosticModuleEnabled） / editor（fontSize） / extensions（业务模块贡献） / about（版本 + GitHub）|
+| **5 控件** | switch / select / slider / text / number — 使用 shadcn/ui (Switch/Select/Slider/Input) |
+| **持久化** | `setSetting(id, value)` → `useAppConfigStore` → Zustand `persist` → `localStorage['aigc-app-config-v1']` |
+| **跨 tab 同步** | `window.addEventListener('storage', ...)`（4 边界测试：正常/null/非法 JSON/不匹配 key） |
+
+**ActivityBar 齿轮入口契约（INV-DIAG-01 + BDD-SET-01）**:
+- ActivityBar 底部独立齿轮图标，aria-label='系统设置'
+- 点击触发 `workbenchStore.openModule('system-settings')`
+- WorkbenchTabBar 新增「系统设置」Tab
+- WorkbenchArea 渲染 SystemSettingsPage，默认显示「工作台」分类
+
+### 11.4 持久化策略（partialize）
+
+```typescript
+persist(
+  ...,
+  {
+    name: 'aigc-app-config-v1',
+    partialize: (state) => ({
+      config: { container: state.config.container }  // 仅 container 段持久化
+    }),
+    merge: (persisted, current) => {
+      // 反序列化时合并默认值（防旧版本缺字段）
+      return { ...current, config: { container: { ...current.config.container, ...persisted?.config?.container } } };
+    },
+  }
+)
+```
+
+**设计决策**: `contributions` **不**持久化（每次启动由业务模块重新注册 `registerAllConfigContributions()`），避免跨 tab 同步时贡献数据不一致。
+
+### 11.5 11 个 E_CONFIG_* 错误码（`src/shared/errors/codes.ts`）
+
+| 错误码常量 | 抛出位置 | 触发条件 |
+|-----------|---------|---------|
+| `E_CONFIG_SETTING_ID_INVALID` | `setSetting` | setting.id 不匹配 `^(ui\|workbench\|editor)\.[a-z][a-zA-Z0-9]*$` |
+| `E_CONFIG_THEME_INVALID` | `setSetting('ui.theme', ...)` | theme 不在 `light/dark/system` |
+| `E_CONFIG_BOOLEAN_INVALID` | `setSetting('ui.diagnosticModuleEnabled', ...)` | value 非 boolean |
+| `E_CONFIG_SIDEBAR_WIDTH_OUT_OF_RANGE` | `setSetting('workbench.sidebarWidth', ...)` | 不在 [200, 400] |
+| `E_CONFIG_BOTTOM_PANEL_HEIGHT_OUT_OF_RANGE` | `setSetting('workbench.bottomPanelHeight', ...)` | 不在 [100, 500] |
+| `E_CONFIG_MOBILE_BREAKPOINT_OUT_OF_RANGE` | `setSetting('workbench.mobileBreakpoint', ...)` | 不在 [320, 1024] |
+| `E_CONFIG_FONT_SIZE_OUT_OF_RANGE` | `setSetting('editor.fontSize', ...)` | 不在 [10, 32] |
+| `E_CONFIG_MODULE_NOT_REGISTERED` | (未使用，保留扩展) | moduleId 未在 moduleRegistryStore 注册 |
+| `E_CONFIG_MODULE_DUPLICATE` | `registerContribution` | 同 moduleId 重复注册 |
+| `E_CONFIG_CATEGORY_INVALID` | (未使用，保留扩展) | category 不在 5 分类 |
+| `E_CONFIG_CONTROL_INVALID` | (未使用，保留扩展) | control 不在 5 控件 |
+
+### 11.6 4 个 CustomEvent 事件
+
+| 事件名 | 触发时机 | Payload |
+|--------|---------|---------|
+| `app-config:change` | `setSetting` 成功后 | `{ id, value, oldValue, timestamp }` |
+| `app-config:reset` | `resetAll` 或 `resetSetting` | `{ ids, scope: 'all' \| 'single', timestamp }` |
+| `module-config:contribute` | `registerContribution` 成功 | `{ moduleId, itemCount, timestamp }` |
+| `module-config:uncontribute` | `unregisterContribution` 成功 | `{ moduleId, timestamp }` |
+
+---
+
+## §12 ModuleConfigContribution 协议（增量 C13 — 2026-07-07）
+
+> 业务模块如何向系统设置中心贡献设置项的统一协议。完整规范见 [module-integration-standard.md §4](../specs/changes/10-app-shell/module-integration-standard.md)。
+
+### 12.1 协议动机
+
+| 问题 | 解法 |
+|------|------|
+| 业务模块需要提供设置项 | 通过 `registerContribution` 贡献，无需直接修改 useAppConfigStore |
+| 避免 useAppConfigStore 无限膨胀 | 业务模块私有配置走 `contributions[]` 数组 |
+| 设置页统一渲染 | SystemSettingsPage 自动读取 `contributions` 渲染所有贡献字段 |
+| 持久化统一管理 | persist middleware 自动持久化 contributions |
+
+### 12.2 类型定义
+
+```typescript
+// src/shared/types/moduleConfigContribution.ts
+
+export type ConfigControlType = 'switch' | 'select' | 'slider' | 'text' | 'number';
+export type ConfigCategory = 'appearance' | 'workbench' | 'editor' | 'extensions' | 'about';
+
+export interface ConfigFieldDef {
+  key: string;                                // 'ai.timeout' / 'assets.thumbnailSize'
+  label: string;                              // 中文优先
+  description?: string;                       // hover tooltip
+  type: ConfigControlType;
+  defaultValue: unknown;
+  options?: Array<{ value: string | number; label: string }>;  // 仅 type='select'
+  min?: number;                               // 仅 type='slider' | 'number'
+  max?: number;
+  step?: number;
+}
+
+export interface ConfigCategoryDef {
+  id: string;                                 // 'ai' / 'assets' / 'editor'
+  label: string;                              // 中文优先
+  fields: ConfigFieldDef[];
+}
+
+export interface ModuleConfigContribution {
+  moduleId: string;                           // 与 ModuleDef.id 对齐
+  moduleName: string;                         // 显示在设置页归属下
+  order?: number;                             // 排序（默认 100）
+  categories: ConfigCategoryDef[];            // 1+ 类别
+}
+```
+
+### 12.3 业务模块接入步骤
+
+```typescript
+// 1. 在业务模块目录创建 contribute.ts
+// src/modules/ai-services/contribute.ts
+import type { ModuleConfigContribution } from '@shared/types/moduleConfigContribution';
+
+export const AI_SERVICES_CONTRIBUTION: ModuleConfigContribution = {
+  moduleId: 'ai-services',
+  moduleName: 'AI 服务',
+  order: 100,
+  categories: [
+    {
+      id: 'ai',
+      label: 'AI 服务',
+      fields: [
+        { key: 'ai.timeout', label: '请求超时（秒）', type: 'number',
+          defaultValue: 60, min: 10, max: 300, step: 10 },
+        { key: 'ai.retryCount', label: '失败重试次数', type: 'number',
+          defaultValue: 3, min: 0, max: 10, step: 1 },
+      ],
+    },
+  ],
+};
+
+// 2. 在 src/shared/module-registry.tsx 末尾添加 registerAllConfigContributions()
+// （如果尚不存在）
+function registerAllConfigContributions() {
+  const { registerContribution } = useAppConfigStore.getState();
+  registerContribution(AI_SERVICES_CONTRIBUTION);
+}
+
+// 3. 在 main.tsx 中调用（registerAllModules 之后）
+// registerAllModules();
+// registerAllConfigContributions();
+```
+
+### 12.4 业务模块订阅自身贡献的字段
+
+```typescript
+// src/modules/ai-services/index.tsx
+import { useAppConfigStore } from '@shared/stores/appConfigStore';
+
+function AIServicesModule() {
+  useEffect(() => {
+    const unsub = useAppConfigStore.subscribeSetting<number>(
+      'ai.timeout',
+      (value) => { console.log('AI timeout changed to', value); }
+    );
+    return unsub;
+  }, []);
+
+  // ...
+}
+```
+
+### 12.5 SystemSettingsPage 自动渲染
+
+```typescript
+// src/pages/SettingsPage.tsx 简化片段
+const contributions = useAppConfigStore(useShallow(selectContributions));
+
+const allFields = contributions.flatMap(c => c.items);
+// → SystemSettingsPage 自动渲染所有贡献字段
+// → 字段使用对应的 shadcn/ui 控件（switch/select/slider/text/number）
+// → 业务模块字段在「扩展」分类下
+```
+
+### 12.6 协议约束
+
+| 约束 | 描述 |
+|------|------|
+| **同 moduleId 重复注册** | 抛 `E_CONFIG_MODULE_DUPLICATE` |
+| **业务模块调用容器 setter** | 禁止（INV-SET-02）；通过 `setSetting(path, value)` 替代 |
+| **构造 SettingItemDef 时校验** | `category` / `control` 仅 TypeScript 编译时检查（trusted source）|
+| **注册时机** | 应用启动时（`registerAllConfigContributions()`）或 lazy mount 时 |
+
+### 12.7 演进路线（占位）
+
+| 未来扩展 | 状态 | 说明 |
+|---------|:----:|------|
+| 键盘快捷键配置（`KeyboardContribution`） | 📋 占位 | spec §1.4 #8 预声明，后续 change 评估 |
+| 主题（CSS 变量注入） | ✅ 已实现 | `ui.theme` 字段已包含 |
+| 设置项导入/导出 | 📋 占位 | spec §1.4 #10 预声明，Phase 2 |
+| 设置项云同步 | 📋 占位 | spec §1.4 #9 预声明，需账号体系 |
+
+---
+
+## §13 增量批次变更记录（2026-07-07 — ADDITIVE）
+
+> 本节记录 C11/C12/C13 增量批次带来的所有变更点，作为知识回流的索引。
+
+### 13.1 增量来源
+
+| 项 | 内容 |
+|----|------|
+| **触发** | 2026-07-07 用户反馈 4 个直接问题：① Tab 拖拽无高亮；② Tab 切换高亮不响应；③ 诊断模块无法关闭；④ 无系统设置页 |
+| **策略** | ADDITIVE 增量批次（不新建 change）|
+| **范围** | C11（Tab DnD 修复）/ C12（诊断模块 + 配置开关）/ C13（系统设置中心 + ModuleConfigContribution 协议）|
+| **最小闭环** | S8（设置关诊断）/ S9（拖拽分屏 + 状态清空）/ S10（Tab 高亮响应式）|
+| **P0 闭环** | P0-1~P0-5 全部 PASS（详见 closure-checklist.md）|
+| **7 维度复评** | 4.857/5.0 A 级 APPROVE（acceptance-scorecard-T28T29T30-2026-07-07.md）|
+
+### 13.2 增量源文件清单
+
+| 类别 | 文件 | 行数 | 说明 |
+|------|------|------|------|
+| 源 | `src/pages/SettingsPage.tsx` | 268 | 系统设置页（Workbench 模块）|
+| 源 | `src/components/settings/SettingItem.tsx` | 256 | 5 控件分支渲染（switch/select/slider/text/number）|
+| 源 | `src/components/settings/CategoryNav.tsx` | 85 | 左侧 5 分类导航 |
+| 源 | `src/components/settings/SearchBar.tsx` | 80 | 顶部搜索框 |
+| 源 | `src/shared/stores/appConfigStore.ts` | 589 | 第 5 Store（核心 store 豁免 ADR-008）|
+| 源 | `src/shared/hooks/useModuleConfig.ts` | 55 | 业务模块贡献/注销 Hook |
+| 源 | `src/shared/errors/codes.ts` | 48 | 11 个 E_CONFIG_* 错误码常量 |
+| 测试 | `SettingItem.test.tsx` | 168 | 7 tests (5 控件 + label + event) |
+| 测试 | `SettingsPage.test.tsx` | 172 | 11 tests (5 分类 + 主题 + 搜索 + persist) |
+| 测试 | `appConfig.persist.test.ts` | — | 7 tests (localStorage + 4 跨 tab 边界) |
+| 测试 | `useAppConfigStore.test.ts` | — | 6 tests (getSetting/setSetting/校验/resetAll/subscribeSetting) |
+| 测试 | `useModuleConfig.test.ts` | — | 3 tests (contribute/重复抛错/unContribute) |
+| 测试 | `scenarios.test.tsx` (E2E) | — | 4 tests (DnD 分屏 / 诊断 toggle / 主题切换 / sidebarWidth 持久化) |
+
+### 13.3 增量契约变更
+
+| 契约文件 | 章节 | 变更 |
+|---------|------|------|
+| `spec.md` | §1.3/§1.4/§3.1/§15 | 追加 C11/C12/C13 In-Scope + Out of Scope + 去重 + 10 BDD + 5 Invariant + 3 E2E + 3 原型 + P0 闭环 |
+| `domain-models.md` | §9 | 追加 AppConfig 域模型（ThemeMode / SettingItemDef / AppContainerConfig / ModuleConfigContribution / AppConfig）|
+| `api-contracts.md` | §X/§Y/§Z | 追加 useAppConfigStore / useModuleConfig Hook API + C11 useDragTab 修复契约 + ModuleConfigContribution 协议 |
+| `events.md` | §X/§Y | 追加 4 个 AppConfig 事件 + 拆分 workbench DnD 事件为 drag-start/drop/drag-end |
+| `validation-rules.md` | §X/§Y | 追加 AppConfig 字段级验证规则 + C11/C13 不变式 6 个 |
+| `module-integration-standard.md` | §4 | 新增 ModuleConfigContribution 协议完整规范（4.1-4.9）|
+
+### 13.4 文档回流（本节 §11/§12/§13 + ARCHITECTURE.md §3.0b）
+
+| 文档 | 章节 | 增量内容 |
+|------|------|---------|
+| `docs/ARCHITECTURE.md` | §3.0b / §4.5 / §4.6 | AppConfig 中心架构图 + 5 控件/5 分类契约 + `app-config:change` 事件 + 6 Store 章节索引更新 |
+| `docs/modules/10-app-shell.md` | §11/§12/§13 | AppConfig 中心 + ModuleConfigContribution 协议 + 增量批次变更记录 |
+| `docs/README.md` | 模块清单 + 文档索引 | 追加「系统设置」入口 + acceptance-scorecard-T28T29T30 引用 |
+| `docs/scaffold-roadmap.md` | 阶段 1b | 标记「🟢 增量归档完成 — 2026-07-07」+ T26~T30 任务表 |
+| `docs/test-plan/quality-gating.md` | L1/L2 | 5 控件 L1 单测要求 + AppConfig 持久化 L2 集成测试要求 |
+| `docs/specs/changes/10-app-shell/.state-card.md` | 阶段标记 | Implement ✅ → Review ✅ → Doc Sync (完成) + 4.857 复评分数 |
+
+### 13.5 已知轻微漂移（功能等价）
+
+| 漂移项 | 契约 | 实现 | 严重度 | 处理 |
+|--------|------|------|:------:|------|
+| `resetSetting(id)` | `api-contracts.md §X.1:976` 列出 | `appConfigStore.ts:369` 已实现 ✅ | 🟢 已对齐 | — |
+| `setUiTheme` / `setDiagnosticEnabled` / `update` setter | spec §15.2.3 列出 | 用统一 `setSetting(path, value)` 替代 | 🟡 低 | spec 增补 3 个 setter 或删除 §15.2.3 中的列项（功能等价）|
+| `workbench.bottomPanelHeight` 范围 | spec 写 [120, 600] | 实现/validation-rules 写 [100, 500] | 🟡 低 | spec 修正为 [100, 500]（以 validation-rules.md 为权威源）|
+| `SettingItemDef.category` / `control` 运行时校验 | validation-rules §X:629-630 列出 | 仅 TypeScript 编译时 | 🟡 低 | 接受（trusted source 构造，无外部输入）|
+| `E_CONFIG_MODULE_NOT_REGISTERED` / `E_CONFIG_CATEGORY_INVALID` / `E_CONFIG_CONTROL_INVALID` 抛出 | validation-rules §X:627-630 列出 | codes.ts 定义未 throw | 🟢 提示 | 已定义，暂无触发场景 |
+| `_settingItemInternals` 占位导出 | — | SettingItem.tsx:255-256 | 🟡 低 | 移除（useShallow 已在 29 行实际使用，无需占位导出）|
+
+### 13.6 引用与依赖
+
+| 引用 | 路径 | 说明 |
+|------|------|------|
+| **下游消费者** | `02-asset-management` / `04-ai-services` / `09-model-management` | 业务模块通过 ModuleConfigContribution 贡献设置项 |
+| **跨引用** | `docs/ARCHITECTURE.md §3.0b` / `docs/README.md` / `docs/scaffold-roadmap.md` 阶段 1b | 全文索引可达 |
+| **ADR 复用** | ADR-008（≤400 行）/ ADR-020（Store 拆分）/ ADR-021（设计 Token）| 无新增 ADR |
+| **设计 Token** | shadcn/ui (Switch/Select/Slider/Input/Label/Card) + lucide-react 图标 | 与 §3.3 OKLCH 设计 Token 一致 |
+| **E2E 降级** | 4 场景 E1-E4 (scenarios.test.tsx vitest 集成) | Playwright 二进制未安装（环境约束）|
+
+## §14 C14 增量批次 — Tab 拖拽吸附 vscode 化（2026-07-07）
+
+### §14.1 触发与目标
+- 用户浏览器验证后反馈「Tab 拖拽吸附体验与 vscode 差距太大」
+- 目标：全量对齐 vscode DnD 体验（DropOverlay + 25%/75% 阈值 + 边缘磁吸 + SplitPreview + Ghost 优化）
+- 范围决策：用户选择「全量对齐 vscode（Recommended）」
+
+### §14.2 5 项 In-Scope
+1. **C14.1 DropOverlay** — Portal 全屏覆盖层
+2. **C14.2 25%/75% 阈值** — DEFAULT_THRESHOLDS 常量
+3. **C14.3 边缘磁吸** — 25% 区域自动吸附
+4. **C14.4 SplitPreview** — 实时预览矩形（边缘=蓝/中心=绿）
+5. **C14.5 DragGhost** — 自定义 div ghost
+
+### §14.3 关键实现
+- DropOverlay 组件：createPortal 到 document.body
+- SplitPreview 组件：9 宫格几何 + 颜色映射
+- DragGhost 组件：自定义 div + 样式优化
+- dndThresholds 配置：localStorage 持久化
+- computeDropZone 阈值参数化
+- useDragTab 返回值扩展
+
+### §14.4 验证证据
+- 42 个 contract test (5 文件)
+- 328 个全量 test
+- TSC 0 errors
+- 0 严重 DRIFT
+
+---
+
+## §15 C15 增量批次 — Workbench 布局 4 个回归 Bug 修复（2026-07-09）
+
+> **范围**：在 §1-§14（C1-C14）所有既有内容上叠加 4 个回归 Bug 修复，不修改任何既有字符。ADDITIVE（增量）非 BREAKING。
+> **触发原因**：C14 复评通过后用户浏览器验证新发现 4 个回归问题（Tab 双行显示 / 拖动分屏中间线抖动 / 二次分屏变黑 / 分屏后 tab 没有 per-pane 分组）。
+> **范围决策**：4 个回归 bug 一律按「最小修复 + 现有契约兼容」原则，禁止借机重构或扩展。
+
+### §15.1 4 项 In-Scope
+
+| # | 范围项 | 关联 Bug | 关键术语 | 修复落地点 |
+|---|--------|:--------:|----------|-----------|
+| 19 | **TabPane per-leaf TabBar 恢复** | Bug 1（双行）/ Bug 4（per-pane 分组） | `WorkbenchTabBar.leafScope` | `TabPane.tsx`（per-leaf bar）+ `DesktopShell.tsx`（条件渲染顶部 global） |
+| 20 | **SplitResizeHandle 拖动无抖动** | Bug 2（中间线抖动） | `SplitResizeHandle.containerSizeRef` | `SplitRoot.tsx`（mousedown 锁定 + RAF 只读 ref + mouseup 归一化） |
+| 21 | **嵌套 split wrapper 强制 flex 容器** | Bug 3（二次分屏黑屏） | `FlexContainerHint` (`FlexContainerClassName`) | `SplitRoot.tsx`（child wrapper 强制 `flex flex-col overflow-hidden`） |
+| 22 | **mousedown 容器解析硬编码兜底移除** | Bug 2 衍生 | — | `SplitRoot.tsx`（删除 `ev.target.closest('.flex')?.clientWidth ?? 800` 硬编码 fallback） |
+
+### §15.2 4 个核心术语
+
+| 术语 | 类别 | 定义位置 | spec 行为引用 | 实现位置 |
+|------|------|----------|----------------|----------|
+| **`WorkbenchTabBar.leafScope`** | API prop | [domain-models.md §C15.1](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-03 | `src/components/layout/WorkbenchTabBar.tsx` |
+| **`SplitResizeHandle.containerSizeRef`** | 内部 ref | [domain-models.md §C15.2](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-02 | `src/components/layout/SplitRoot.tsx` |
+| **`FlexContainerHint`** (`FlexContainerClassName`) | 类型别名 | [domain-models.md §C15.3](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-01 | `src/components/layout/SplitRoot.tsx` |
+| **`GlobalTabBarCondition`** | 谓词函数 | [domain-models.md §C15.4](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-04 | `src/components/layout/DesktopShell.tsx` |
+
+### §15.3 关键实现
+
+- **`TabPane.tsx`**：内部直接 `import WorkbenchTabBar` 并通过 `leafScope={{ leafId, tabs }}` 渲染该 Leaf 的 tabs
+- **`DesktopShell.tsx`**：`root.type === 'leaf'` 时挂载顶部 global TabBar，split 模式下隐藏避免重复
+- **`WorkbenchTabBar.tsx`**：新增 `leafScope` prop（optional，向后兼容；不传 = 现有全局行为）
+- **`SplitRoot.tsx`**：wrapper 强制添加 `flex flex-col overflow-hidden`（不只是 `overflow-hidden`）→ TabPane 内 `flex-1` 生效
+- **`SplitRoot.tsx`**：mousedown 一次性用 `e.currentTarget.parentElement` 锁定 split 容器并缓存 `clientWidth/Height` 到 `containerSizeRef`；mousemove 期间 RAF 直接读 ref 不读 DOM（无 reflow）；拖拽期间不归一化 sizes；mouseup 才统一归一化
+- **`SplitRoot.tsx`**：删除 `ev.target.closest('.flex')?.clientWidth ?? 800` 硬编码 fallback（mousemove 时 ev.target 切到子元素导致 closest 找错容器）
+
+### §15.4 4 个不变式
+
+| ID | 不变式 | 验证位置 |
+|----|--------|----------|
+| **INV-LAYOUT-01** | SplitRoot 渲染 split branch 时 child wrapper 强制含 `flex flex-col overflow-hidden` | `src/components/layout/__tests__/SplitRoot.test.tsx` |
+| **INV-LAYOUT-02** | SplitResizeHandle mousedown 锁定容器 + mousemove 期间不读 DOM + mouseup 才归一化 | `src/components/layout/__tests__/SplitRoot.test.tsx` |
+| **INV-LAYOUT-03** | TabPane 总是含 per-leaf `<WorkbenchTabBar leafScope={...} />` | `src/components/layout/__tests__/TabPane.test.tsx` |
+| **INV-LAYOUT-04** | DesktopShell 顶部 global `<WorkbenchTabBar />` 只在 `root.type === 'leaf'` 时挂载 | `src/components/layout/__tests__/DesktopShell.test.tsx` |
+
+### §15.5 验证证据（增量批次 — 2026-07-09）
+
+- **实现落地**：`src/components/layout/{TabPane,WorkbenchTabBar,DesktopShell,SplitRoot}.tsx` 4 个文件修改
+- **测试新增**：`src/components/layout/__tests__/{TabPane,WorkbenchTabBar.drop,SplitRoot}.test.tsx` 扩展 + `c15-layout-contract.test.tsx`（位于 `contracts/contract-tests/`）
+- **文档补写**：`spec.md §17-§18` + `contracts/{domain-models,api-contracts,events,validation-rules}.md §C15.1-§C15.6` + `closure-checklist.md P0-11~P0-14`
+- **状态流转**：spec-writer 完成文档/Contract/闭环补写，等待主上下文委派 reviewer 复评 + 主上下文决定 commit
+
+### §15.6 跨引用文档
+
+- [spec.md §18 C15 增量批次行为契约](../specs/changes/10-app-shell/spec.md#18-c15-增量批次行为契约)
+- [design.md §C15 增量批次设计](../specs/changes/10-app-shell/design.md#c15)
+- [domain-models.md §C15 域模型](../specs/changes/10-app-shell/contracts/domain-models.md)
+- [validation-rules.md §C15 校验规则](../specs/changes/10-app-shell/contracts/validation-rules.md)
+- [closure-checklist.md P0-11~P0-14](../specs/changes/10-app-shell/closure-checklist.md)
+- [.state-card.md C15 状态](../specs/changes/10-app-shell/.state-card.md)

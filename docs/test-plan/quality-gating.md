@@ -1,8 +1,8 @@
 # v3.0 缰绳工程 — 质量验收体系
 
 > **文档类型**: 工程质量设计  
-> **版本**: v3.0.0-alpha.5  
-> **日期**: 2026-06-13  
+> **版本**: v3.0.0-alpha.23  
+> **日期**: 2026-07-09  
 
 ---
 
@@ -91,6 +91,22 @@ wildcard_enum_match_arm = "deny"
 }
 ```
 
+#### L1-AppConfig 5 控件单测要求（10-app-shell 增量 C12/C13 — 2026-07-07）
+
+> 适用范围：`src/components/settings/SettingItem.tsx` 的 5 控件分支。
+> 工件路径：`src/components/settings/__tests__/SettingItem.test.tsx`（7 个测试）。
+> 契约来源：`docs/specs/changes/10-app-shell/contracts/domain-models.md §9.2`。
+
+| # | 控件 | 验证点 | 校验失败处理 | 路径 |
+|---|------|--------|-------------|------|
+| L1-CFG-SW | `switch` | 渲染 Switch 组件 + `onCheckedChange(true/false)` → `setSetting(id, true/false)` → store 更新 | 非法 boolean → E_CONFIG_BOOLEAN_INVALID | `SettingItem.test.tsx:SwitchControl` |
+| L1-CFG-SE | `select` | 渲染原生 `<select>` + 选项列表 + 选中后 `onChange` → `setSetting(id, value)` | 非法 enum → E_CONFIG_THEME_INVALID | `SettingItem.test.tsx:SelectControl` |
+| L1-CFG-SL | `slider` | 渲染 `<input type=range>` + min/max/step + 拖动 → `setSetting(id, number)` | 越界 → E_CONFIG_*_OUT_OF_RANGE | `SettingItem.test.tsx:SliderControl` |
+| L1-CFG-TX | `text` | 渲染 `<Input type=text>` + maxLength/pattern + 受控输入 → `setSetting(id, string)` | 暂不校验（trusted source） | `SettingItem.test.tsx:TextControl` |
+| L1-CFG-NU | `number` | 渲染 `<Input type=number>` + min/max/integer + clamp → `setSetting(id, number)` | 越界 → E_CONFIG_*_OUT_OF_RANGE | `SettingItem.test.tsx:NumberControl` |
+| L1-CFG-LB | label 渲染 | `<Label htmlFor=...>` 正确指向控件 + 渲染 description | — | `SettingItem.test.tsx:label` |
+| L1-CFG-EV | 事件冒泡 | onChange 异常被吞掉 + console.warn 输出 | — | `SettingItem.test.tsx:errorSwallow` |
+
 ---
 
 ### L2 — 代码门（每次提交触发）
@@ -106,6 +122,45 @@ wildcard_enum_match_arm = "deny"
 | 依赖检查 | `cargo udeps` | 无未使用依赖 |
 | 循环依赖检查 | `cargo tree --invert` | 无循环 |
 | 设计原则检查 | 人工 Code Review | 对照原则清单逐条通过 |
+
+#### L2-AppConfig 持久化集成测试（10-app-shell 增量 C12/C13 — 2026-07-07）
+
+> 适用范围：`useAppConfigStore` 持久化与跨标签页同步集成测试。
+> 工件路径：`src/__tests__/integration/appConfig.persist.test.ts`（7 个测试）。
+
+| # | 测试项 | 验证点 | 路径 |
+|---|--------|--------|------|
+| L2-CFG-01 | localStorage 写入 | `setSetting('ui.theme', 'dark')` → `localStorage['aigc-app-config-v1']` 含 `state.config.container.ui.theme = 'dark'` | `appConfig.persist.test.ts:basicPersist` |
+| L2-CFG-02 | localStorage 读取 | 预填 localStorage → `useAppConfigStore.getState().getSetting('ui.theme')` 等于预填值 | `appConfig.persist.test.ts:hydrate` |
+| L2-CFG-03 | partialize 仅持久化 container | `registerContribution({ moduleId: 'test', items: [] })` → 刷新页面 → `useAppConfigStore.getState().config.contributions` 为空（不持久化 contributions）| `appConfig.persist.test.ts:partialize` |
+| L2-CFG-04 | merge 合并默认值 | 旧版本 localStorage 缺 `editor.fontSize` → 加载后 `editor.fontSize === 14`（默认值兜底）| `appConfig.persist.test.ts:mergeDefaults` |
+| L2-CFG-05 | 跨 tab 同步（正常） | tab A `setSetting('ui.theme', 'dark')` → 模拟 tab B `storage` 事件 → tab B store 已更新 | `appConfig.persist.test.ts:crossTabSync` |
+| L2-CFG-06 | 跨 tab 同步（null/不匹配 key） | `storage` 事件 `e.key === null` 或 `e.key !== 'aigc-app-config-v1'` → 静默忽略 | `appConfig.persist.test.ts:crossTabIgnore` |
+| L2-CFG-07 | 跨 tab 同步（非法 JSON） | `storage` 事件 `e.newValue = 'invalid{'` → 静默忽略，不抛错 | `appConfig.persist.test.ts:crossTabParseFail` |
+
+### L3-C14 DnD 体验 vscode 化（增量 — 2026-07-07）
+
+| 维度 | 要求 | 验证 |
+|------|------|------|
+| DropOverlay 挂载/卸载 | INV-DND-VSC-01: draggingTab 严格同步 | V-DND-OVERLAY-MOUNT-01 (6 用例) |
+| 阈值 25/75 对称 | INV-DND-VSC-02: DEFAULT_THRESHOLDS 比例 | V-DND-THRESH-01 (8 用例) |
+| 阈值可配置 | 向后兼容 33% 行为 | V-DND-THRESH-02 (10 用例) |
+| SplitPreview 颜色 | INV-DND-VSC-03: 边缘=蓝/中心=绿 | V-DND-PREVIEW-COLOR-01 (10 用例) |
+| DragGhost 渲染 | data-component="drag-ghost" DOM 存在 | V-DND-GHOST-VISIBLE-01 (8 用例) |
+
+**L3 验收标准**: 5 维度全部 PASS + 42 用例 100% 通过 + 0 严重 DRIFT
+
+### L3-C15 Workbench 布局 4 个回归 Bug 修复（增量 — 2026-07-09）
+
+| 维度 | 要求 | 验证 |
+|------|------|------|
+| TabPane per-leaf TabBar 恢复 | INV-LAYOUT-03: TabPane 总是含 per-leaf `<WorkbenchTabBar leafScope={...} />` | V-LAYOUT-01 (3+ 用例，含 per-leaf 渲染 / drop target 锁定 / 跨 leaf 隔离) |
+| Global TabBar 条件挂载 | INV-LAYOUT-04: DesktopShell 顶部 global 仅在 `root.type === 'leaf'` 时挂载 | V-LAYOUT-02 (2+ 用例，含 leaf/split 模式切换) |
+| SplitResizeHandle 拖动无抖动 | INV-LAYOUT-02: mousedown 锁定 + mousemove 不读 DOM + mouseup 归一化 | V-LAYOUT-03 (3+ 用例) + V-LAYOUT-04 (2+ 用例，含 split:resize:start/move/end 事件可观测) |
+| 嵌套 split wrapper 强制 flex | INV-LAYOUT-01: child wrapper 含 `flex flex-col overflow-hidden` | V-LAYOUT-05 (3+ 用例，含单层 split / 嵌套 split / 二次分屏后高度) |
+| Term consistency | 4 个核心术语在 spec/contract/design 三处一致 | V-LAYOUT-06 (1+ 用例，含 c15-layout-contract.test.tsx 的 `defaultGlobalTabBarCondition` 契约) |
+
+**L3 验收标准**: 5 维度全部 PASS + ≥ 15 用例 100% 通过 + 0 严重 DRIFT + 4 个核心术语交叉引用一致 + 4 个 INV-LAYOUT-01~04 不变式全部就位 + 6 个 V-LAYOUT-01~06 校验规则全部就位
 
 **Code Review 检查清单** (每次PR必须完成):
 

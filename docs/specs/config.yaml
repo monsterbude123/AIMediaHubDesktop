@@ -1,0 +1,28 @@
+# AIGC Media Hub v3 — 项目上下文配置
+# 遵循 fullstack4traev7 V7 规范
+
+project:
+  name: "AIGC Media Hub v3"
+  description: "本地优先的 AIGC 资产管理平台，Tauri + Rust + React"
+  repo: "aigc-media-hub"
+  language: "zh-CN"
+
+# 文档路径（相对于项目根目录）
+doc_paths:
+  architecture: "docs/ARCHITECTURE.md"
+  prd: "docs/prd.md"
+  adr: "docs/adr.md"
+  modules: "docs/modules/"
+  contracts: "docs/contracts/"
+  test_plan: "docs/test-plan/"
+  roadmap: "docs/scaffold-roadmap.md"
+  prototypes: "docs/prototypes/"
+
+# 圆桌会议（MVP 阶段关闭，Phase 3+ 开启）
+roundtable:
+  enabled: false
+  max_rounds: 3
+  auto_converge: true
+
+# 变更命名规范: {NN}-{kebab-case}
+# 编号按阶段递进: 01-scaffold, 02-assets, 03-ai-services, 04-task-queue, 05-tags, 06-mvp-integration

@@ -111,7 +111,7 @@ docker-compose.override.yml
 coverage/
 
 docs/references/
-
+.docmap/
 screenshots/
 
 # ---- Diagnostic（Bug 报告 + 验收截图，不可忽略）----
@@ -137,3 +137,8 @@ CLAUDE.MD
 
 pnpm-lock.yaml
 package-lock.json
+
+Cargo.lock
+*.log
+logs/
+.dbg/

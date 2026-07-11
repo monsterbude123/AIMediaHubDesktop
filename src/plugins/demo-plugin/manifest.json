@@ -1,0 +1,25 @@
+{
+  "id": "demo-plugin",
+  "name": "Demo 插件",
+  "version": "1.0.0",
+  "description": "用于验证插件系统的 Demo 插件",
+  "platform_version": ">=3.0.0",
+  "entry": "index.tsx",
+  "permissions": ["assets:read", "tasks:create"],
+  "tag_dimensions": [
+    {
+      "key": "demo_type",
+      "name": "Demo 类型",
+      "parent": null,
+      "preset_values": ["类型A", "类型B"]
+    }
+  ],
+  "ui_contributions": {
+    "sidebar_menu": {
+      "label": "Demo 插件",
+      "icon": "box",
+      "order": 10
+    },
+    "routes": ["/plugins/demo-plugin/*"]
+  }
+}

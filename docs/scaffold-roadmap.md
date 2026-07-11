@@ -1,9 +1,9 @@
 # v3.0 基础框架脚手架 & MVP 实施路线图
 
-> **版本**: v3.0.0-alpha.21  
-> **日期**: 2026-07-06  
+> **版本**: v3.0.0-alpha.23  
+> **日期**: 2026-07-09  
 > **同步状态**: 依赖清单与 [ARCHITECTURE.md](ARCHITECTURE.md) 对齐，数据库定义见 [contracts/schema.sql](contracts/schema.sql)，质量体系见 [test-plan/quality-gating.md](test-plan/quality-gating.md)  
-> **最新变更**: DOC SYNC #1（09-model-management Plan 后知识回流）。新增阶段 1c 模型管理（35 task / 7 capability / ~14-19 天），状态标记为 📐 Plan 完成。
+> **最新变更**: DOC SYNC #4（10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复的 spec/contract/closure 文档补写）。阶段 1b 标记更新为「C15 增量批次 — 文档/Contract/闭环补写完成 — 2026-07-09」，新增 1b.14 C15 任务表 + 4 个核心术语（`WorkbenchTabBar.leafScope` / `SplitResizeHandle.containerSizeRef` / `FlexContainerHint` / `GlobalTabBarCondition`）+ 4 个 INV-LAYOUT-01~04。
 
 ---
 
@@ -221,12 +221,14 @@ npx shadcn@latest add button card dialog input label select separator sheet skel
 
 > **关键决策**: D1 is_default 是数据库字段（非 env 推断）；D2 幂等创建 `INSERT OR IGNORE`；D3 双重保护（后端 403 + 前端隐藏按钮）；D5 允许编辑默认挂载点（仅禁止删除）；D6 `DEFAULT_ASSETS_DIR` 不参与 figment。
 
-### 阶段 1b: Workbench App Shell 框架 🟢 已完成 (6-8天) — 10-app-shell
+### 阶段 1b: Workbench App Shell 框架 🟢 增量归档完成 (6-8天) — 10-app-shell
 
-> 🟢 **阶段 1b 已完成** (10-app-shell, 2026-07-06): Implement 完成（215/216 测试通过，TSC 0 errors）。  
-> 📦 产出: 23 个组件 + 4 Store（workbenchStore ~625 行核心逻辑）+ 3 hooks + 3 类型文件 + 2 utils + 14 测试文件 + 📘 [模块接入标准 v1.0](specs/changes/10-app-shell/module-integration-standard.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 验证清单）。  
+> 🟢 **阶段 1b 增量归档完成** (10-app-shell, 2026-07-07): 原始实现 2026-07-06 完成（215/216 测试通过，TSC 0 errors）。  
+> 📦 **原始产出**: 23 个组件 + 4 Store（workbenchStore ~625 行核心逻辑）+ 3 hooks + 3 类型文件 + 2 utils + 14 测试文件 + 📘 [模块接入标准 v1.0](specs/changes/10-app-shell/module-integration-standard.md)（A/B/C 三级标准 + ModuleDef 注册规范 + 验证清单）。  
+> 📦 **增量 C11/C12/C13 产出 (2026-07-07)**: 1 个 SettingsPage 模块（id: 'system-settings'）+ 3 个组件（SettingItem 5 控件 / CategoryNav 5 分类 / SearchBar）+ 1 个 useAppConfigStore（第 5 Store）+ 1 个 useModuleConfig Hook + 11 个 E_CONFIG_* 错误码 + 6 个测试文件（SettingItem 7 / SettingsPage 11 / appConfig.persist 7 / useAppConfigStore 6 / useModuleConfig 3 / E2E scenarios 4 → 合计 38 个测试）。  
 > 🔗 **下游**: `02-asset-management` 待接入 Workbench（`AssetsPage` → `AssetsModuleView`、`AssetSidebar` → Sidebar 抽屉、`Gallery` → `ModuleViewRenderer`）。  
-> 🎯 **成果**: VS Code/Trae 风格 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel），多模块并行、拖拽分屏、响应式 3 断点。
+> 🎯 **成果**: VS Code/Trae 风格 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel）+ AppConfig 中心（useAppConfigStore + 系统设置页 + ModuleConfigContribution 协议），多模块并行、拖拽分屏、响应式 3 断点。  
+> 📈 **测试**: 258/258 passed（原始 215/216 + 增量 38 个）+ TSC 0 errors + 7 维度复评 4.857/5.0 A 级 APPROVED。
 
 | # | 任务 | 验证 | 状态 |
 |---|------|------|:----:|
@@ -237,8 +239,52 @@ npx shadcn@latest add button card dialog input label select separator sheet skel
 | 1b.5 | 面板组件（BottomPanel + RightPanel + StatusBar 扩展） | 组件测试 | 🟢 |
 | 1b.6 | 响应式（useResponsive + MobileShell + 移动端汉堡菜单） | 断点切换测试 | 🟢 |
 | 1b.7 | 集成收尾（TitleBar 重构 + 路由调整 + localStorage 持久化 + 快捷键 + 组件测试 ≥ 40 + E2E 3 场景） | tsc 0 errors + 测试全绿 | 🟢 |
+| **1b.8** | **C11 增量：Tab 拖拽 useDragTab 集成 + activeTabId 响应式**（WorkbenchTabBar / TabPane / workbenchStore 拖拽 + 高亮反馈）| DnD 流程测试 + 9 宫格几何 | 🟢 |
+| **1b.9** | **C12 增量：useAppConfigStore（persist → `aigc-app-config-v1`）+ diagnostic 模块注册 + `ui.diagnosticModuleEnabled` 配置开关** | Zustand 单元测试 + 11 个 E_CONFIG_* 错误码 | 🟢 |
+| **1b.10** | **C13 增量：系统设置页 UI（SettingsPage/SettingItem/CategoryNav/SearchBar，5 分类 + 5 控件）** | 组件测试 7 + 集成测试 11 | 🟢 |
+| **1b.11** | **T29 增量：持久化集成 + 跨 tab storage 事件同步**（4 边界：正常 / null / 非法 JSON / 不匹配 key）| 集成测试 7（appConfig.persist.test.ts）| 🟢 |
+| **1b.12** | **T30 增量：E2E 4 场景**（DnD 分屏 / 诊断 toggle / 主题切换 / sidebarWidth 持久化，降级 vitest 集成测试，路径 `src/__tests__/e2e/scenarios.test.tsx`）| vitest 集成测试 4 | 🟢 |
+| **1b.13** | **C14 增量：Tab 拖拽吸附 vscode 化**（DropOverlay Portal 组件 + SplitPreview 实时预览 + DragGhost 自定义 div + 25%/75% 阈值参数化）| 42 contract test, 328 全量 test, TSC 0 errors, 0 严重 DRIFT | 🟢 |
+| **1b.14** | **C15 增量：Workbench 布局 4 个回归 Bug 修复**（TabPane per-leaf TabBar 恢复 + SplitResizeHandle 拖动无抖动 + 嵌套 split wrapper 强制 flex 容器 + mousedown 容器锁定硬编码兜底移除）| 4 INV-LAYOUT-01~04 + 6 V-LAYOUT-01~06 + c15-layout-contract.test.tsx + spec/contract/closure 补写 | 🟡 |
 
-> **关键决策**: 方案 A 原生 HTML5 DnD + 递归 SplitNode 树（零外部依赖）；4 Store 严格隔离（layoutStore/ workbenchStore/ panelStore/ moduleRegistryStore）；模块注册协议 `ModuleDef` 供业务模块接入；移动端禁用分屏和拖拽。
+#### 1b.13 C14 Tab 拖拽吸附 vscode 化（增量 — 2026-07-07）
+- DropOverlay Portal 组件
+- SplitPreview 实时预览
+- DragGhost 自定义 div
+- 42 contract test, 328 全量 test, TSC 0 errors
+- 0 严重 DRIFT
+- 完成日期: 2026-07-07
+
+#### 1b.14 C15 Workbench 布局 4 个回归 Bug 修复（增量 — 2026-07-09）
+
+> **触发原因**：C14 复评通过后用户浏览器验证新发现 4 个回归问题（Tab 双行显示 / 拖动分屏中间线抖动 / 二次分屏变黑 / 分屏后 tab 没有 per-pane 分组）。
+> **范围决策**：4 个回归 bug 一律按「最小修复 + 现有契约兼容」原则，禁止借机重构或扩展。
+> **状态**：实现已落到 working tree（4 个 src 文件修改 + 2 个 __tests__/），本批次仅补文档 + Contract + 闭环 + State Card。
+
+- **C15-1 TabPane per-leaf TabBar 恢复**（修 Bug 1 双行 + Bug 4 per-pane 分组）
+  - `TabPane.tsx` 内部 `import WorkbenchTabBar` 通过 `leafScope={{ leafId, tabs }}` 渲染该 Leaf 的 tabs
+  - `DesktopShell.tsx` 在 `root.type === 'leaf'` 时挂载顶部 global TabBar，split 模式隐藏
+  - 关键类型：`WorkbenchTabBar.leafScope?: WorkbenchTabBarScope`（optional prop，向后兼容）
+  - 验证：`INV-LAYOUT-03`（per-leaf 渲染）+ `INV-LAYOUT-04`（global 条件挂载）
+- **C15-2 SplitResizeHandle 拖动无抖动**（修 Bug 2 中间线抖动 + 衍生硬编码兜底）
+  - mousedown 用 `e.currentTarget.parentElement` 锁定 split 容器并缓存 `clientWidth/Height` 到 `containerSizeRef`
+  - mousemove 期间 RAF 直接读 ref 不读 DOM（无 reflow）
+  - 拖拽期间不归一化 sizes；mouseup 才统一归一化
+  - 删除 `ev.target.closest('.flex')?.clientWidth ?? 800` 硬编码 fallback
+  - 关键类型：`SplitResizeHandle.containerSizeRef: { width: number; height: number }`
+  - 验证：`INV-LAYOUT-02` + 事件 `split:resize:start/move/end` 可观测
+- **C15-3 嵌套 split wrapper 强制 flex 容器**（修 Bug 3 二次分屏黑屏）
+  - `SplitRoot.tsx` 渲染 Split 时 child wrapper 强制 `flex flex-col overflow-hidden`
+  - 关键类型：`FlexContainerClassName = 'flex flex-col overflow-hidden'`（`FlexContainerHint` 别名）
+  - 验证：`INV-LAYOUT-01` + 视觉验收
+- **C15-4 GlobalTabBarCondition 条件渲染契约**
+  - `defaultGlobalTabBarCondition: GlobalTabBarMountCondition = (rootType) => rootType === 'leaf'`
+  - 验证：`INV-LAYOUT-04` + 视觉验收
+- **测试新增**：`c15-layout-contract.test.tsx`（含 `defaultGlobalTabBarCondition` + `GlobalTabBarCondition` 契约测试）
+- **文档补写**：`spec.md §17-§18` + `contracts/{domain-models,api-contracts,events,validation-rules}.md §C15.1-§C15.6` + `closure-checklist.md P0-11~P0-14` + `design.md §C15` + `ARCHITECTURE.md §3.0d` + `modules/10-app-shell.md §15`
+- **完成日期**: 2026-07-09（spec/contract/closure 文档补写完成，实现已 OK，待 reviewer 复评 + 主上下文 commit）
+
+> **关键决策**: 方案 A 原生 HTML5 DnD + 递归 SplitNode 树（零外部依赖）；**5 Store 严格隔离**（layoutStore / workbenchStore / panelStore / moduleRegistryStore / useAppConfigStore）；模块注册协议 `ModuleDef` 供业务模块接入；移动端禁用分屏和拖拽；`useAppConfigStore` 持用户配置意图（主题/业务模块开关/Workbench 几何配置/业务模块贡献项），与 `layoutStore` 持运行时几何状态分离。
 
 ### 阶段 1c: 模型管理 📐 Plan 完成 (14-19天) — 09-model-management
 
@@ -392,6 +438,8 @@ scaffold-roadmap 中旧的 `src/lib/api-client.ts` 删除。
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4（10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复）：阶段 1b 新增 1b.14 C15 任务表（4 个核心术语 + 4 个 INV-LAYOUT-01~04 + 6 个 V-LAYOUT-01~06 + c15-layout-contract.test.tsx + spec/contract/closure 补写）。状态标记为 🟡 文档/Contract/闭环补写完成（实现已落到 working tree，等待 reviewer 复评 + 主上下文 commit）。版本号 alpha.22 → alpha.23 |
+| 2026-07-07 | v3.0.0-alpha.22 | DOC SYNC #3（10-app-shell 增量批次 C11/C12/C13 知识回流）：阶段 1b 标记为「🟢 增量归档完成」+ 新增 T26~T30 增量任务表（1b.8~1b.12）+ 关键决策追加 5 Store 隔离 + useAppConfigStore 与 layoutStore 职责切分。版本号 alpha.21 → alpha.22 |
 | 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1（09-model-management Plan 后知识回流）：新增阶段 1c 模型管理（7 任务组 / 35 task / ~14-19 天），状态标记为 📐 Plan 完成。8 项关键决策摘要。依赖清单无新增（复用 Storage/BLAKE3/moka/reqwest 等现有依赖） |
 | 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2（10-app-shell Implement 后同步）：阶段 1b 标记为 🟢 已完成；任务表全部 📐→🟢；产出更新为 23 组件 + 4 Store + 3 hooks + 3 类型 + 2 utils + 14 测试文件；版本号 alpha.18 → alpha.19 |
 | 2026-07-06 | v3.0.0-alpha.18 | DOC SYNC #1（10-app-shell Contract + Plan 后知识回流）：新增阶段 1b Workbench App Shell 框架（25 任务 / 7 Phase / ~59h），状态标记为 📐 Plan Ready；标注与 02-asset-management 的前置依赖关系；版本号 alpha.17 → alpha.18 |

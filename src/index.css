@@ -1,0 +1,40 @@
+@import "@fontsource/fira-code";
+@import "@fontsource/fira-sans";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Fira Sans', sans-serif;
+  --font-mono: 'Fira Code', monospace;
+
+  /* Dark theme color palette */
+  --color-background: #020617;
+  --color-foreground: #F8FAFC;
+  --color-card: #0F172A;
+  --color-card-foreground: #F8FAFC;
+  --color-primary: #22C55E;
+  --color-primary-foreground: #020617;
+  --color-secondary: #1E293B;
+  --color-secondary-foreground: #F8FAFC;
+  --color-muted: #1E293B;
+  --color-muted-foreground: #94A3B8;
+  --color-accent: #1E293B;
+  --color-accent-foreground: #F8FAFC;
+  --color-destructive: #EF4444;
+  --color-destructive-foreground: #F8FAFC;
+  --color-border: #1E293B;
+  --color-input: #1E293B;
+  --color-ring: #22C55E;
+  --color-popover: #0F172A;
+  --color-popover-foreground: #F8FAFC;
+  --color-sidebar: #0F172A;
+  --color-sidebar-foreground: #94A3B8;
+  --color-sidebar-accent: #1E293B;
+  --color-sidebar-accent-foreground: #F8FAFC;
+  --color-sidebar-border: #1E293B;
+
+  --radius: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}

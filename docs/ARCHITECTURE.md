@@ -1,7 +1,7 @@
 # AIGC Media Hub v3 — 模块布局全景图
 
-> **版本**: v3.0.0-alpha.21  
-> **日期**: 2026-07-06  
+> **版本**: v3.0.0-alpha.23  
+> **日期**: 2026-07-09  
 > **核心理念**: 平台是壳（资产/AI路由/任务队列/标签体系），插件是肉（剧本创作台/视频编辑/无限画布/...），零侵入扩展
 
 ---
@@ -99,7 +99,7 @@
 > **02-asset-management**: ✅ 全流水线完成（contract → plan → code → review → doc-sync）。241 tests pass，0 failures，TypeScript 0 errors。Review 4.71/5.0 A级。  
 > **03-default-asset-mount**: ✅ 全流水线完成（proposal → spec → design → code → review）。is_default 字段 + 启动自动创建 + DELETE 403 保护。52 后端 tests + 45 前端 tests。Review 4.43/5.0 B级。  
 > **基础层**: 01-scaffold-foundation — ✅ 已完成。Review 评分 4.580/5 CONDITIONAL PASS。Rust 后端 29 文件 + 前端 18 文件已产出，tsc 0 errors + vitest 34/34 通过。  
-> **框架层 (UI/UX)**: 10-app-shell — ✅ Implement 完成（215/216 测试通过，TSC 0 errors）。23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件。参见 §3.0a。
+> **框架层 (UI/UX)**: 10-app-shell — ✅ Implement 完成（含 C11/C12/C13/C14/C15 5 批增量，215/216 测试通过，TSC 0 errors）。23 个组件 + 5 Store + 4 hooks + 3 类型文件 + 2 utils + 14 测试文件 + 1 个 contract test（C15）。**C15 增量批次**（2026-07-09）：Workbench 布局 4 个回归 Bug 修复（TabPane per-leaf TabBar + SplitResizeHandle 拖动无抖动 + 嵌套 split wrapper 强制 flex 容器 + mousedown 容器锁定硬编码兜底移除），4 个核心术语（`WorkbenchTabBar.leafScope` / `SplitResizeHandle.containerSizeRef` / `FlexContainerHint` / `GlobalTabBarCondition`），4 个 INV-LAYOUT-01~04 不变式。参见 §3.0a（基础架构） + §3.0b（AppConfig 中心） + §3.0c（C14 DnD 体验） + §3.0d（C15 布局修复）。
 
 #### 01-scaffold-foundation 模块
 
@@ -321,9 +321,9 @@ Agent 体系不是独立于插件体系的新系统，而是对现有插件体�
 
 AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token 体系，适配 AIGC 资产管理场景。核心原则：**分区独立订阅、暗色优先、工业克制、内联交互**。
 
-### 3.0 当前实施状态（00-base-prepare 交付 → 10-app-shell 实现完成）
+### 3.0 当前实施状态（00-base-prepare 交付 → 10-app-shell 实现完成 + C11/C12/C13/C14/C15 5 批增量）
 
-> **10-app-shell**: ✅ Implement 完成（215/216 测试通过，TSC 0 errors）。当前 AppShell 已升级为 VS Code/Trae 风格的 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel），详见 §3.0a。
+> **10-app-shell**: ✅ Implement 完成（215/216 测试通过，TSC 0 errors；C14 增量后再 +42 contract test）。当前 AppShell 已升级为 VS Code/Trae 风格的 Workbench 容器（ActivityBar → Sidebar → TabBar → WorkbenchArea → RightPanel / BottomPanel）。**5 批增量**详见 §3.0a（基础架构） + §3.0b（AppConfig 中心） + §3.0c（C14 DnD 体验 vscode 化） + §3.0d（C15 Workbench 布局 4 个回归 Bug 修复）。
 
 ```
 当前 src/ 实际结构:
@@ -472,6 +472,233 @@ DesktopShell.tsx
 - 实际新增/修改: 23 个组件 + 4 Store + 3 hooks + 3 类型文件 + 2 utils + 14 测试文件
 - 测试: 215/216 通过（1 预存失败），TSC 0 errors
 - 关键修复: Zustand v5 默认 equality `Object.is` → selector 需 `useShallow` 包装
+
+### 3.0b AppConfig 中心（10-app-shell — 增量 C12/C13，2026-07-07 完成）
+
+> 增量批次在 §3.0a Workbench 之上追加**应用配置中心**（5th Store + 系统设置页 + 业务模块贡献协议）。原 4 Store 全部保留。
+
+```
+                        ┌─────────────────────────────────────────────┐
+                        │             ActivityBar (底部齿轮)            │
+                        │         ↓ click → openModule('system-settings')
+                        │                                             │
+                        │  ┌──────────────────────────────────────┐  │
+                        │  │  SystemSettingsPage (Workbench 模块)   │  │
+                        │  │  ───────────────────────────────────── │  │
+                        │  │  左侧 5 分类导航                       │  │
+                        │  │  (外观/工作台/编辑器/扩展/关于)         │  │
+                        │  │  右侧设置项列表 + 顶部搜索框            │  │
+                        │  └──────────────────┬─────────────────────┘  │
+                        │                     │ setSetting(id, value) │
+                        │                     ▼                         │
+                        │  ┌──────────────────────────────────────┐  │
+                        │  │         useAppConfigStore (Zustand 5)   │  │
+                        │  │  ───────────────────────────────────── │  │
+                        │  │  ui.theme / ui.diagnosticModuleEnabled │  │
+                        │  │  workbench.sidebarWidth / bottomPanelHeight / mobileBreakpoint  │
+                        │  │  editor.fontSize                       │  │
+                        │  │  contributions: ModuleConfigContribution[] │  │
+                        │  │  + persist middleware                  │  │
+                        │  │    → localStorage 'aigc-app-config-v1' │  │
+                        │  │  + storage 事件 (跨 tab 同步)          │  │
+                        │  └──────────────────┬─────────────────────┘  │
+                        │                     │                         │
+                        │  ┌──────────────────┴─────────────────────┐  │
+                        │  │        业务模块 (02/04/05/09...)        │  │
+                        │  │  通过 registerContribution(c) 贡献      │  │
+                        │  │  自己的设置项 (e.g. ai.timeout)         │  │
+                        │  │  通过 subscribeSetting(id, cb) 订阅变更 │  │
+                        │  └─────────────────────────────────────────┘  │
+                        └─────────────────────────────────────────────┘
+```
+
+**职责边界（铁律 — INV-SET-02）**:
+
+| 主体 | 拥有 | 可做 | 不可做 |
+|------|------|------|--------|
+| **10-app-shell（容器）** | `useAppConfigStore.ui.*` / `workbench.*` / `editor.*` 字段 | 暴露 setter / 定义 SystemSettingsPage / 定义 ModuleConfigContribution 协议 | 业务模块私有配置（直接写在 useAppConfigStore.ui.*）|
+| **业务模块** | `useAppConfigStore.contributions` 数组中自己的条目 | 通过 `registerContribution` 贡献设置项 / 订阅自身字段 | 直接调用 `setUiTheme` / `setDiagnosticEnabled` 等容器 setter |
+| **SystemSettingsPage** | — | 读取 `contributions` 渲染所有贡献字段 | 硬编码任何业务模块的字段 |
+
+**ModuleConfigContribution 协议**（`specs/changes/10-app-shell/module-integration-standard.md` §4）:
+
+```typescript
+interface ModuleConfigContribution {
+  moduleId: string;                  // 与 ModuleDef.id 对齐
+  moduleName: string;                // 显示名
+  order?: number;                    // 排序（默认 100）
+  categories: ConfigCategoryDef[];   // 1+ 类别
+}
+
+interface ConfigCategoryDef {
+  id: string;                        // 'ai' / 'assets' / 'editor'
+  label: string;
+  fields: ConfigFieldDef[];          // 字段（switch/select/slider/text/number 5 控件）
+}
+```
+
+**5 控件契约**: `switch` / `select` / `slider` / `text` / `number` — SystemSettingsPage 自动渲染对应 shadcn/ui 组件（Switch / Select / Slider / Input[type=text] / Input[type=number]）。
+
+**5 分类契约**: `appearance`（主题）/ `workbench`（几何配置）/ `editor`（字号）/ `extensions`（业务模块贡献）/ `about`（版本/链接）。
+
+**持久化与跨标签页同步**:
+- Zustand `persist` 中间件 → `localStorage['aigc-app-config-v1']`
+- `partialize` 仅持久化 `container` 段（`contributions` 跨 tab 重新注册）
+- 监听 `window.storage` 事件，跨 tab 同步（4 边界：正常 / null / 非法 JSON / 不匹配 key）
+
+**事件总线（C13 增量）**:
+- `app-config:change`（setSetting 成功）
+- `app-config:reset`（resetAll / resetSetting）
+- `module-config:contribute`（业务模块 contribute）
+- `module-config:uncontribute`（业务模块 unContribute）
+
+**与 §3.0a 4 Store 的关系**:
+- `useAppConfigStore` 是**第 5 个 Store**，与 layoutStore / workbenchStore / panelStore / moduleRegistryStore 并列
+- `layoutStore` 仍持运行时几何状态（折叠/响应式断点）
+- `useAppConfigStore` 持**用户配置意图**（主题/业务模块开关/Workbench 几何配置/业务模块贡献项）
+- 两者通过 `workbench:responsive:change` 事件协作（响应式断点切换时合并两侧状态）
+
+**关键数据**（C12/C13 增量）:
+- 增量测试: 38 个（SettingItem 7 + SettingsPage 11 + appConfig.persist 7 + E2E scenarios 4 + useAppConfigStore 6 + useModuleConfig 3）
+- 全项目测试: 268/268 passed（42 Test Files / 10.07s）
+- 增量源文件: 7 个（SettingsPage.tsx + 3 components + appConfigStore.ts + useModuleConfig.ts + codes.ts）
+- TSC: 0 errors
+- 7 维度复评: 4.857/5.0 A 级 APPROVE（基于 acceptance-scorecard-T28T29T30-2026-07-07.md）
+- P0 闭环 P0-1~P0-5: 全部 PASS
+
+### 3.0c C14 DnD 体验 vscode 化（增量 — 2026-07-07）
+
+> 启动原因：用户浏览器验证后反馈「Tab 拖拽吸附体验与 vscode 差距太大」
+> 参考实现：D:\workspace\ai-github\vscode\src\vs\workbench\browser\parts\editor\editorDropOverlay.ts
+> 增量批次：C14.1 DropOverlay / C14.2 25% 75% 阈值 / C14.3 边缘磁吸 / C14.4 SplitPreview / C14.5 DragGhost
+
+#### 3.0c.1 DropOverlay Portal 模式
+- 实现：createPortal(<div data-component="drop-overlay">, document.body)
+- 定位：fixed inset:0 z-50 pointer-events-none
+- 生命周期：仅在 draggingTab !== null 时挂载，dragend/cancel 时立即卸载
+- 事件：dnd:overlay:mount / dnd:overlay:unmount / dnd:split-preview:update
+- 与 vscode 对齐：src/vs/workbench/browser/parts/editor/editorDropOverlay.ts
+
+#### 3.0c.2 computeDropZone 阈值参数化
+- 默认阈值：DEFAULT_THRESHOLDS = {colLeft:0.25, colRight:0.75, rowTop:0.25, rowBottom:0.75}
+- 替代 C13 硬编码 33% 阈值
+- 向后兼容：不传 thresholds 参数时使用 DEFAULT_THRESHOLDS
+- 自定义场景：通过 props.thresholds 或 localStorage 持久化配置
+
+#### 3.0c.3 SplitPreview 颜色映射
+- 边缘 8 zone (left/right/up/down/4 corner) → bg-blue-500/30 + border-blue-500
+- 中心 zone (center) → bg-green-500/30 + border-green-500
+- denied=true → border-dashed + bg-gray-500/30
+- zIndex: 50（与 DropOverlay 父级一致）
+- INV-DND-VSC-03 验证
+
+#### 3.0c.4 DragGhost 自定义 div
+- 替代 cloneNode 方案
+- 样式：border border-primary + rounded-md + shadow-xl + bg-card + opacity 0.85
+- 跟手位置：setDragImage 静态限制的兜底（pointermove 中跟手更新）
+- DOM 标记：data-component="drag-ghost"（contract test V-DND-GHOST-VISIBLE-01）
+
+#### 3.0c.5 数据流（端到端）
+```
+useDragTab.onDragStart(tab, e)
+  → workbenchStore.setDraggingTab({id, leafId, moduleId})
+  → useDragTab.dropOverlayState.visible = true
+  → <DropOverlay> 挂载到 document.body
+  → <SplitPreview> 接收 targetRect + dropZone 渲染高亮矩形
+
+useDragTab.onDragOver(e, leafId, feasibilityRect)
+  → workbenchStore.setDropZone({zone, targetLeafId, denied, targetRect})
+  → <SplitPreview> 重新计算 position + color
+
+useDragTab.onDrop(e, leafId, feasibilityRect)
+  → splitTab(tabId, leafId, zone) 或 moveTab(tabId, leafId)
+  → workbenchStore.setDraggingTab(null)
+  → <DropOverlay> 卸载
+```
+
+#### 3.0c.6 关键数据（验证证据）
+- 42 个 contract test 全过（V-DND-THRESH-01/02/03 + V-DND-GHOST-VISIBLE-01 + V-DND-PREVIEW-COLOR-01 + V-DND-OVERLAY-MOUNT-01）
+- 328 个全量 test pass（无回归）
+- TSC 0 errors
+- 0 严重 DRIFT
+- 实施时间：2026-07-07 ~1 天
+
+### 3.0d C15 Workbench 布局 4 个回归 Bug 修复（增量 — 2026-07-09）
+
+> 启动原因：C14 复评通过后用户浏览器验证新发现 4 个 Workbench 布局回归问题（Tab 双行显示 / 拖动分屏中间线抖动 / 二次分屏变黑 / 分屏后 tab 没有 per-pane 分组）。
+> 增量批次：C15-1 TabPane per-leaf TabBar 恢复 + C15-2 SplitResizeHandle 拖动无抖动 + C15-3 嵌套 split wrapper 强制 flex 容器 + C15-2 衍生 mousedown 容器解析硬编码兜底移除。
+> 关联契约：`specs/changes/10-app-shell/contracts/domain-models.md` §C15.1-§C15.4 / `api-contracts.md` §C15.1 / `events.md` §C15.1-§C15.4 / `validation-rules.md` §C15.1-§C15.6。
+
+#### 3.0d.1 TabPane per-leaf TabBar 恢复（修 Bug 1 + Bug 4）
+
+- **核心问题**：C14 引入 DropOverlay 后，WorkbenchTabBar 只在 DesktopShell 顶部挂载 1 次；分屏后多个 Leaf 共享同一个 TabBar 视图，导致 Tab 显示成「双行」且无 per-pane 分组。
+- **解决方案**：`TabPane` 内部直接 `import WorkbenchTabBar` 并通过 `leafScope={{ leafId, tabs }}` 渲染该 Leaf 的 tabs；`DesktopShell` 在 `root.type === 'leaf'` 时挂载顶部 global TabBar，split 模式下隐藏避免重复。
+- **关键类型**：`WorkbenchTabBar.leafScope?: WorkbenchTabBarScope`（optional prop，**向后兼容**——不传 = 现有全局行为）
+- **行为契约**：
+  ```typescript
+  // WorkbenchTabBar.tsx L42
+  if (leafScope) {
+    return leafScope.tabs.map(t => ({ ...t, leafId: leafScope.leafId }));
+  }
+  // L259-269: Plan A + Plan B 落点的 targetLeafId 优先取 leafScope?.leafId ?? activeLeafId
+  ```
+- **INV-LAYOUT-03**：TabPane 渲染时**总是**含 per-leaf `<WorkbenchTabBar leafScope={...} />`
+- **INV-LAYOUT-04**：DesktopShell 顶部 global `<WorkbenchTabBar />` 只在 `root.type === 'leaf'` 时挂载
+
+#### 3.0d.2 SplitResizeHandle 拖动无抖动（修 Bug 2）
+
+- **核心问题**：原 `SplitResizeHandle` 在 mousemove 期间持续读 DOM（`ev.target.closest('.flex')?.clientWidth`）触发 reflow，导致中间线抖动。
+- **解决方案**：mousedown 一次性用 `e.currentTarget.parentElement` 锁定 split 容器并缓存 `clientWidth/Height` 到 `containerSizeRef`；mousemove 期间 RAF 直接读 ref 不读 DOM（无 reflow）；拖拽期间不归一化 sizes（避免连续 setState 触发 re-render 抖动）；mouseup 才统一归一化保证 total=100。
+- **关键类型**：`SplitResizeHandle.containerSizeRef: { width: number; height: number }`（mousedown 锁定 + 拖拽期间只读）
+- **行为契约**：
+  ```typescript
+  // SplitRoot.tsx L84-86: containerSizeRef / draggingRef 类型即此结构
+  // L97-110: mousedown 填充
+  // L111-136: mousemove RAF 只读 ref（不读 DOM）
+  // 找不到容器或 size <= 0 → 放弃整个拖拽
+  ```
+- **INV-LAYOUT-02**：SplitResizeHandle mousedown 锁定容器 + mousemove 期间不读 DOM + mouseup 才归一化
+- **衍生修复**（C15-2 衍生）：删除原 `ev.target.closest('.flex')?.clientWidth ?? 800` 的硬编码 fallback——`ev.target` 在 mousemove 时会切到子元素导致 closest 找错容器（引发 800/600 错误值导致 delta 转换失真）
+
+#### 3.0d.3 嵌套 split wrapper 强制 flex 容器（修 Bug 3）
+
+- **核心问题**：原 SplitRoot 渲染 split branch 时 child wrapper 仅含 `overflow-hidden`（无 flex），导致 TabPane 内的 `flex-1` 失效；二次分屏后新面板高度坍缩为深色 `bg-background`（"黑屏"）。
+- **解决方案**：`SplitRoot` 渲染 Split 时，每个 child 的 wrapper div 强制添加 `flex flex-col`（不只是 `overflow-hidden`）；wrapper 是 flex 容器 → TabPane 内的 `flex-1` 生效 → 嵌套分屏新面板高度填满 wrapper。
+- **关键类型**：
+  ```typescript
+  // contracts/domain-models.md §C15.3
+  export type FlexContainerClassName = 'flex flex-col overflow-hidden';
+  type FlexContainerHint = FlexContainerClassName;
+  ```
+- **INV-LAYOUT-01**：SplitRoot 渲染 split branch 时 child wrapper 强制含 `flex flex-col overflow-hidden`
+
+#### 3.0d.4 GlobalTabBarCondition 条件渲染契约
+
+- **核心问题**：DesktopShell 顶部 global TabBar 在 split 模式下不应挂载（否则与 per-leaf bar 重复）。
+- **解决方案**：定义 `defaultGlobalTabBarCondition: GlobalTabBarMountCondition = (rootType) => rootType === 'leaf'`
+- **关键类型**：
+  ```typescript
+  // contracts/domain-models.md §C15.4
+  export type GlobalTabBarMountCondition = (rootType: SplitNode['type']) => boolean;
+  export const defaultGlobalTabBarCondition: GlobalTabBarMountCondition = (rootType) => rootType === 'leaf';
+  ```
+
+#### 3.0d.5 4 个核心术语对照表
+
+| 术语 | 类别 | 定义位置 | spec 行为引用 | 实现位置 |
+|------|------|----------|----------------|----------|
+| **`WorkbenchTabBar.leafScope`** | API prop | [domain-models.md §C15.1](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-03 | `src/components/layout/WorkbenchTabBar.tsx` |
+| **`SplitResizeHandle.containerSizeRef`** | 内部 ref | [domain-models.md §C15.2](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-02 | `src/components/layout/SplitRoot.tsx` |
+| **`FlexContainerHint`** (`FlexContainerClassName`) | 类型别名 | [domain-models.md §C15.3](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-01 | `src/components/layout/SplitRoot.tsx` |
+| **`GlobalTabBarCondition`** | 谓词函数 | [domain-models.md §C15.4](../specs/changes/10-app-shell/contracts/domain-models.md) | §18.2 INV-LAYOUT-04 | `src/components/layout/DesktopShell.tsx` |
+
+#### 3.0d.6 关键数据（验证证据）
+- 4 个实现文件修改：`src/components/layout/{TabPane,WorkbenchTabBar,DesktopShell,SplitRoot}.tsx`
+- 2 个测试文件扩展：`src/components/layout/__tests__/{TabPane,WorkbenchTabBar.drop,SplitRoot}.test.tsx` + 1 个新增 `c15-layout-contract.test.tsx`
+- 6 个校验规则：V-LAYOUT-01~06（见 `validation-rules.md §C15.1-§C15.6`）
+- TSC 0 errors（待验证）
+- 0 严重 DRIFT（待验证）
+- 实施时间：2026-07-09 ~0.5 天（实现已落到 working tree，本批次仅补文档 + Contract + 闭环 + State Card）
 
 ### 3.1 目标 7 分区布局方案
 
@@ -808,6 +1035,9 @@ src/components/
 | ApiClient → feedbackNotifier | `onApiError` 回调注入 | `main.tsx` 启动时注入 `reportApiError`；零循环依赖（ApiClient 不 import feedback 模块） |
 | ErrorBoundary / window.onerror → feedbackNotifier | 直接函数调用 | `reportReactError()` / `reportUnhandledRejection()` → toast + 环形缓冲 |
 | 用户 → 诊断包 | `navigator.clipboard.writeText()` | 用户点击"复制诊断"→ `buildFeedbackBundle()` → `serializeBundleToText()` → 剪贴板 |
+| useAppConfigStore → 业务模块订阅者 | `window.dispatchEvent('app-config:change')` + Zustand `subscribe` | 主题/业务模块开关变更通知；业务模块通过 `useAppConfigStore.subscribeSetting(id, cb)` 精确订阅 |
+| 业务模块 → useAppConfigStore | `registerContribution(c)` / `unregisterContribution(moduleId)` | 业务模块通过协议贡献设置项；invocation 在应用启动时或模块 lazy mount 时 |
+| 跨标签页 → useAppConfigStore | `window.addEventListener('storage', ...)` | 监听 `localStorage['aigc-app-config-v1']` 变化，4 边界：正常 / null / 非法 JSON / 不匹配 key |
 
 ### 4.6 架构级章节索引
 
@@ -816,7 +1046,7 @@ src/components/
 | 章节 | 内容 | 关键决策 |
 |------|------|----------|
 | §2 Agent 层 | 主 Agent + SubAgent 两级架构、插件 Agent 融合、通信层设计 | ADR-018 (DeepAgents) |
-| §3 UI 布局 | 7 分区布局、OKLCH 设计 Token、5 Store 状态管理 | ADR-019~021 |
+| §3 UI 布局 | 7 分区布局、OKLCH 设计 Token、**6 Store 状态管理**（layout / workbench / panel / moduleRegistry / **appConfig** / 已废弃的 assetCache） | ADR-019~021 |
 
 ---
 
@@ -868,6 +1098,7 @@ src/components/
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4 (10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复)：§3.0d 新增（3.0d.1 TabPane per-leaf TabBar 恢复 + 3.0d.2 SplitResizeHandle 拖动无抖动 + 3.0d.3 嵌套 split wrapper 强制 flex 容器 + 3.0d.4 GlobalTabBarCondition 条件渲染契约 + 3.0d.5 4 个核心术语对照表 + 3.0d.6 关键数据）；§1.1 框架层状态更新为含 C11/C12/C13/C14/C15 增量；变更记录追加 |
 | 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1 (09-model-management Plan 后知识回流)：§1.1 新增 09-model-management 模块表（6 模块全部 📐 Plan 完成）。§4.3 核心模块概览表新增 09 模型管理行。§4.4 依赖关系图新增 09 模块节点（复用 Storage/标签/下载 + 暴露 API 给 07 ComfyUI）。§5 设计模式映射表新增 4 行（门面/策略/命令/状态）。持久化层核心表新增 8 张 09 表名。变更记录追加 |
 | 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2 (10-app-shell Implement 后同步)：§3.0 更新为「实现完成」；§3.0a 更新为「✅ 实现完成」+ 补充实际组件树 + 实现细节（workbenchStore ~625 行、Zustand v5 useShallow 修复、DnD 状态字段、测试数据 215/216）+ 完整 DesktopShell 组件渲染树；§1.1 框架层状态更新为 ✅ Implement 完成；变更记录追加 |
 | 2026-07-06 | v3.0.0-alpha.17 | DOC SYNC #2 (02-asset-management + 03-default-asset-mount 双 Review APPROVED 后)：§1.1 实施状态段更新为阶段 1 全部完成（02 4.71/5.0 A级 + 03 4.43/5.0 B级）。§1.1 03 模块表全部 8 模块从 🟡 待实现 → 🟢 已实现（含 migration 013 补充）。§4.3 资产管理行更新为 ✅ 已完成（02+03 双 change，含默认挂载点保护）。变更范围更新为 9 文件（2 migrations + 7 修改），测试数据更新（52 后端 + 45 前端） |

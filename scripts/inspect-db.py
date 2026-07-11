@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+import sqlite3
+conn = sqlite3.connect('docs/.docmap/docmap.db')
+cur = conn.execute("PRAGMA table_info(files)")
+print('files cols:', [r[1] for r in cur.fetchall()])
+cur = conn.execute("PRAGMA table_info(headings)")
+print('headings cols:', [r[1] for r in cur.fetchall()])
+cur = conn.execute('SELECT COUNT(*) FROM files')
+print('files count:', cur.fetchone()[0])
+cur = conn.execute('SELECT * FROM files LIMIT 1')
+r = cur.fetchone()
+print('SAMPLE row:', r)
+cur = conn.execute('SELECT * FROM headings LIMIT 1')
+r = cur.fetchone()
+print('SAMPLE heading:', r)
