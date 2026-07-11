@@ -229,9 +229,9 @@
 
 | 路径 | 类型 | 状态 |
 |------|:----:|:----:|
-| `docs/specs/changes/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md` | A | ✅ 本文件 |
-| `docs/specs/changes/02-asset-management/.state-card.md` | M | ✅ Phase 5/6/7 标记 |
-| `docs/specs/changes/03-default-asset-mount/.state-card.md` | M | ✅ Phase 5/6/7 标记 |
+| `docs/archive/done/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md` | A | ✅ 本文件 |
+| `docs/archive/done/02-asset-management/.state-card.md` | M | ✅ Phase 5/6/7 标记 |
+| `docs/archive/done/03-default-asset-mount/.state-card.md` | M | ✅ Phase 5/6/7 标记 |
 | `src/modules/assets/SidebarExplorer.tsx` | M | ✅ +101/-8 |
 | `src/modules/assets/AssetsModuleView.tsx` | M | ✅ +187/-52 |
 | `src/modules/assets/__tests__/SidebarExplorer.test.tsx` | A | ✅ 7 BDD |
@@ -251,7 +251,7 @@
 | `src/shared/module-registry.tsx` | M | ✅ +17/-7 |
 | `src/components/layout/BottomPanelContent.tsx` | M | ✅ (M1-M2 包含) |
 | `docs/reports/screenshots/m3m4-*.png` | A | ✅ 6 截图（M3+M4）|
-| `docs/specs/changes/02-asset-management/e2e-2026-07-10-m5m6m7/` | A | ⚠️ 2 截图（4 受 LogsView 阻塞）|
+| `docs/archive/done/02-asset-management/e2e-2026-07-10-m5m6m7/` | A | ⚠️ 2 截图（4 受 LogsView 阻塞）|
 | `docs/reports/20260710-019-implement-m1m2-completion-report.md` | A | ✅ |
 | `docs/reports/20260710-020-implement-m3m4-completion-report.md` | A | ✅ |
 | `docs/reports/20260710-021-implement-m5m6m7-completion-report.md` | A | ✅ |

@@ -182,7 +182,7 @@ wildcard_enum_match_arm = "deny"
 
 ### L3-DIAG BottomPanel 问题 Tab 后端（增量 — 2026-07-10）
 
-> **来源**: docs/specs/changes/18-diagnostic-issues-api/contracts/ + 15 消费方契约  
+> **来源**: docs/archive/done/18-diagnostic-issues-api/contracts/ + 15 消费方契约  
 > **实施状态**: 📐 Plan + Closure-Define 完成（待 Implement）  
 > **验收路径**: src-tauri/src/api/diagnostic.rs + src/services/diagnostic.rs
 

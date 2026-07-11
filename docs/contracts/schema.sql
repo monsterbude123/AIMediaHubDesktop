@@ -207,6 +207,7 @@ CREATE TABLE plugin_registry (
 
 -- ============================================================================
 -- 11. 存储挂载点 (modules/01-asset-management.md)
+-- 03-default-asset-mount 增量 (ADR-XXX): is_default 列 + 唯一/辅助索引
 -- ============================================================================
 CREATE TABLE storage_mounts (
     id                  TEXT PRIMARY KEY,
@@ -217,8 +218,14 @@ CREATE TABLE storage_mounts (
     base_path           TEXT NOT NULL,
     enabled             INTEGER NOT NULL DEFAULT 1,
     scan_interval       INTEGER NOT NULL DEFAULT 0, -- 0=手动触发
-    last_scanned_at     TEXT
+    last_scanned_at     TEXT,
+    is_default          INTEGER NOT NULL DEFAULT 0  -- 03-default-asset-mount: 默认挂载点标记 (迁移 014)
 );
+
+-- 03-default-asset-mount: 唯一索引保证 INSERT OR IGNORE 幂等性
+CREATE UNIQUE INDEX IF NOT EXISTS idx_storage_mounts_base_path ON storage_mounts(base_path);
+-- 03-default-asset-mount: 辅助索引加速默认挂载点查询
+CREATE INDEX IF NOT EXISTS idx_storage_mounts_is_default ON storage_mounts(is_default);
 
 -- ============================================================================
 -- 12. 系统设置 — 独立键值对表，用于持久化平台配置 (ADR-016)

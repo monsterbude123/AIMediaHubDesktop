@@ -112,7 +112,7 @@
 | `src-tauri/Cargo.toml` | +`zip = { version = "2", features = ["deflate"] }` | — |
 | `src-tauri/tests/diagnostic_api_contract_test.rs` | 18 contract test (L=8 + D=3 + C=3 + E=4) | — |
 
-**契约来源**: `docs/specs/changes/18-diagnostic-issues-api/contracts/` (4 端点规范)  
+**契约来源**: `docs/archive/done/18-diagnostic-issues-api/contracts/` (4 端点规范)  
 **消费方契约零回流**: 15-bottom-panel-problems 100% 字面引用 `/api/diagnostic/issues*` — 18 实施后 9/9 字段 + 11 错误场景字面一致  
 **emit 调用方接入点** (V2 集成): 02-asset-management / 05-task-queue / 09-model-management / 12-bottom-panel-logs LogsLayer
 

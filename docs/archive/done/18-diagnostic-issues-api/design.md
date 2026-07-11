@@ -603,7 +603,7 @@ pub async fn export_diagnostic_bundle(
 | 8 | `docs/test-plan/README.md` | **无变更** — 测试金字塔不变，contract test 追加到新文件 | N/A | — |
 | 9 | `docs/test-plan/quality-gating.md` | **无变更** — L1-L5 门禁阈值不变 | N/A | — |
 | 10 | `docs/test-plan/pitfalls.md` | 可选新增: `tokio::task::block_in_place` 在 emit 中的使用注意 | DOC SYNC #1 可选 | 🟢 可选 |
-| 11 | `docs/specs/changes/18-diagnostic-issues-api/.state-card.md` | 状态更新: intake → proposal → spec → design (本阶段) → implement | 本阶段更新 | 🔴 必须 |
+| 11 | `docs/archive/done/18-diagnostic-issues-api/.state-card.md` | 状态更新: intake → proposal → spec → design (本阶段) → implement | 本阶段更新 | 🔴 必须 |
 | 12 | `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` | **无变更** — 15 已锁契约；本 change 与之 100% 对齐（§2.1 决策 #1） | N/A | — |
 | 13 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | 自动重建（build-index.py） | DOC SYNC #1 自动 | 🔴 必须 |
 
@@ -657,7 +657,7 @@ pub async fn export_diagnostic_bundle(
 | `docs/contracts/schema.sql` | SQL | **修改** | 追加 `diagnostic_issues` 表 + 索引 |
 | `docs/modules/08-diagnostic.md` | Markdown | **新增** | 模块设计文档 |
 | `docs/ARCHITECTURE.md` | Markdown | **修改** | §1.1 + §1 全景图 |
-| `docs/specs/changes/18-diagnostic-issues-api/.state-card.md` | Markdown | **修改** | 状态推进 |
+| `docs/archive/done/18-diagnostic-issues-api/.state-card.md` | Markdown | **修改** | 状态推进 |
 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | Markdown/SQLite | **自动重建** | build-index.py |
 
 ---

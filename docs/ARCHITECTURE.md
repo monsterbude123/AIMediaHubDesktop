@@ -166,7 +166,7 @@
 
 #### 18-diagnostic-issues-api 新增模块（✅ Implement 完成，Review 4.43/5.0 APPROVED）
 
-> **DOC SYNC #2 完成**（2026-07-10，doc-updater 委派）。详见 [18-diagnostic-issues-api](../specs/changes/18-diagnostic-issues-api/) + [acceptance-scorecard](../specs/changes/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次新建）。
+> **DOC SYNC #2 完成**（2026-07-10，doc-updater 委派）。详见 [18-diagnostic-issues-api](../archive/done/18-diagnostic-issues-api/) + [acceptance-scorecard](../archive/done/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次新建）。**Phase 9 Archive 完成**（2026-07-11）— 6 文件迁移至 `archive/done/18-diagnostic-issues-api/`（详见 [项目驾驶舱 18 归档详情段](../specs/.state-card.md)）。
 
 | 模块 | 目录 | 职责 | 状态 |
 |------|------|------|:------:|
@@ -178,7 +178,7 @@
 | **前端 diagnosticApi** | `src/shared/api-client.ts` | 4 方法：list / deleteOne / clearResolved / exportZip | 🟢 已实现 |
 | **15 消费方契约** | `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` | 字面引用 `/api/diagnostics/*` 4 端点（19 M1 迁移后）— 18 实施后**消费方零回流** | 🟢 已验证（15 校准就绪） |
 
-> **变更范围**: 5 个后端文件 + 2 个前端文件 + 1 张新表（`diagnostic_issues`）+ 1 个新依赖（`zip = "2"` deflate）。**Review 4.43/5.0 APPROVE**：4 端点 + 9 字段 + 11 错误场景 100% 字面契约对齐 + 13 单元 + 18 contract test = 31/31 通过 + 9 RED→GREEN bug 修复 + emit 公共 API 签名锁定。详见 [acceptance-scorecard](../specs/changes/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次 DOC SYNC #2 新建）。
+> **变更范围**: 5 个后端文件 + 2 个前端文件 + 1 张新表（`diagnostic_issues`）+ 1 个新依赖（`zip = "2"` deflate）。**Review 4.43/5.0 APPROVE**：4 端点 + 9 字段 + 11 错误场景 100% 字面契约对齐 + 13 单元 + 18 contract test = 31/31 通过 + 9 RED→GREEN bug 修复 + emit 公共 API 签名锁定。详见 [acceptance-scorecard](../archive/done/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次 DOC SYNC #2 新建）。
 
 #### 19-source-health-monitor 新增模块（📐 Plan Approved，DOC SYNC #1 完成 2026-07-11）
 

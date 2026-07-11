@@ -403,9 +403,9 @@ Text: 不生成缩略图
 - TDD 显式 RED→GREEN（6 文件）
 
 ### 引用
-- 详细决策: docs/specs/changes/02-asset-management/design.md
-- 任务清单: docs/specs/changes/02-asset-management/tasks.md
-- 验收卡: docs/specs/changes/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md
+- 详细决策: docs/archive/done/02-asset-management/design.md
+- 任务清单: docs/archive/done/02-asset-management/tasks.md
+- 验收卡: docs/archive/done/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md
 
 ---
 

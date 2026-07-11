@@ -227,7 +227,7 @@ pub fn emit_diagnostic_issue(
 
 | # | 改进项 | 优先级 | 归属 |
 |---|--------|:------:|------|
-| 1 | **阶段 7.3 DOC SYNC #2**：完成 `docs/contracts/schema.sql` §13 diagnostic_issues 表追加 / `docs/ARCHITECTURE.md` §1.1 模块行 + §1 全景图 / `docs/modules/08-diagnostic.md` 新建 / `docs/specs/changes/18-diagnostic-issues-api/.state-card.md` 状态推进 / `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` 重建（`build-index.py --docs-dir docs/`） | P0 | doc-updater（阶段 7.5） |
+| 1 | **阶段 7.3 DOC SYNC #2**：完成 `docs/contracts/schema.sql` §13 diagnostic_issues 表追加 / `docs/ARCHITECTURE.md` §1.1 模块行 + §1 全景图 / `docs/modules/08-diagnostic.md` 新建 / `docs/archive/done/18-diagnostic-issues-api/.state-card.md` 状态推进 / `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` 重建（`build-index.py --docs-dir docs/`） | P0 | doc-updater（阶段 7.5） |
 | 2 | **阶段 8 E2E 冒烟**：启动 `bash scripts/dev-service.sh start` 后跑 8 步 curl 验证（migration→emit 3 条→list 倒序→list level 过滤→DELETE 单条→DELETE 批量→GET 验证清空→GET export ZIP 解压） | P0 | 实施/验收 |
 | 3 | **性能基线扩展**：criterion bench 测 emit p50/p99 延迟 + ZIP 导出大表（10000 issues）p99 + 10000 并发 1h 稳定性 | P3 | 后续 V2 |
 | 4 | **emit 公共 API 异步化评估**：V2 阶段评估 `pub async fn emit_diagnostic_issue` 是否替代 `block_in_place` 同步方案（取消 multi_thread 限制） | P3 | V2 性能 |
@@ -301,7 +301,7 @@ src-tauri/src/services/mod.rs                                +pub mod diagnostic
 docs/contracts/schema.sql                                    §13 待加
 docs/ARCHITECTURE.md                                         §1.1/§1 待加
 docs/modules/08-diagnostic.md                                待新建
-docs/specs/changes/18-diagnostic-issues-api/.state-card.md    待推进
+docs/archive/done/18-diagnostic-issues-api/.state-card.md    → Phase 9 Archive 已完成（2026-07-11）
 docs/CODEMAPS/*.md + docs/.docmap/docmap.db                  待重建
 ```
 

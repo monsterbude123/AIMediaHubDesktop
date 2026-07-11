@@ -498,11 +498,11 @@
 ### 11.1 验证输入清单
 
 **Spec 文件**（5 份）：
-- `docs/specs/changes/02-asset-management/specs/c2-scanner/spec.md`
-- `docs/specs/changes/02-asset-management/specs/c5-gallery/spec.md`
-- `docs/specs/changes/02-asset-management/specs/c8-search-filter/spec.md`
-- `docs/specs/changes/02-asset-management/specs/c9-favorites/spec.md`（边界）
-- `docs/specs/changes/02-asset-management/specs/c10-batch/spec.md`（边界）
+- `docs/archive/done/02-asset-management/specs/c2-scanner/spec.md`
+- `docs/archive/done/02-asset-management/specs/c5-gallery/spec.md`
+- `docs/archive/done/02-asset-management/specs/c8-search-filter/spec.md`
+- `docs/archive/done/02-asset-management/specs/c9-favorites/spec.md`（边界）
+- `docs/archive/done/02-asset-management/specs/c10-batch/spec.md`（边界）
 
 **v4 原型文件**（14 份 + 1 README + 1 交互树）：
 - `prototypes/README.md`（索引）
@@ -544,7 +544,7 @@
 - ❌ 未委派子代理
 - ❌ 未读取 .docindex.json / .docmap.json / DOCSMAP.md
 
-仅新增文件：`docs/specs/changes/02-asset-management/reports/spec-vs-prototype-alignment.md`（本报告）
+仅新增文件：`docs/archive/done/02-asset-management/reports/spec-vs-prototype-alignment.md`（本报告）
 
 ---
 

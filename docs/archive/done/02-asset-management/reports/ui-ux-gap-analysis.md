@@ -157,10 +157,10 @@
 
 ## 6. 关联产出
 
-- 修订后原型: `docs/specs/changes/02-asset-management/prototypes/gallery.md`
-- 完整页面布局原型: `docs/specs/changes/02-asset-management/prototypes/assets-page.md`
-- Spec 修订附录: `docs/specs/changes/02-asset-management/specs/c5-gallery/spec.md`
-- Spec 修订附录: `docs/specs/changes/02-asset-management/specs/c8-search-filter/spec.md`
+- 修订后原型: `docs/archive/done/02-asset-management/prototypes/gallery.md`
+- 完整页面布局原型: `docs/archive/done/02-asset-management/prototypes/assets-page.md`
+- Spec 修订附录: `docs/archive/done/02-asset-management/specs/c5-gallery/spec.md`
+- Spec 修订附录: `docs/archive/done/02-asset-management/specs/c8-search-filter/spec.md`
 - 实现清单: 见本报告第 7 节
 
 ---

@@ -944,12 +944,12 @@ AssetsModuleView
 
 ## 7. 关联文档
 
-- 02-asset-management proposal → `docs/specs/changes/02-asset-management/proposal.md`
-- 02-asset-management ui-ux-gap-analysis → `docs/specs/changes/02-asset-management/reports/ui-ux-gap-analysis.md`
-- 03-default-asset-mount spec → `docs/specs/changes/03-default-asset-mount/spec.md`
+- 02-asset-management proposal → `docs/archive/done/02-asset-management/proposal.md`
+- 02-asset-management ui-ux-gap-analysis → `docs/archive/done/02-asset-management/reports/ui-ux-gap-analysis.md`
+- 03-default-asset-mount spec → `docs/archive/done/03-default-asset-mount/spec.md`
 - 模块接入标准 → `docs/standards/module-integration.md` §7
 - 模块文档（权威）→ `docs/modules/01-asset-management.md` §12
-- v4 原型文件 → `docs/specs/changes/02-asset-management/prototypes/`
+- v4 原型文件 → `docs/archive/done/02-asset-management/prototypes/`
 
 ---
 

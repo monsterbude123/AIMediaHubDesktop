@@ -258,7 +258,7 @@
 | 7.3.2 | `docs/ARCHITECTURE.md` §1.1 — 新增 18-diagnostic-issues-api 模块行 | 🟢 GREEN | 5min | 7.3.1 | design.md §5 #2 |
 | 7.3.3 | `docs/ARCHITECTURE.md` §1 (全景图) — 平台核心层新增「诊断问题服务」框 | 🟢 GREEN | 5min | 7.3.2 | design.md §5 #3 |
 | 7.3.4 | 创建 `docs/modules/08-diagnostic.md` — 模块设计文档 (领域模型 + API + 数据流 + emit 契约) | 🟢 GREEN | 20min | 7.3.3 | design.md §5 #4 |
-| 7.3.5 | `docs/specs/changes/18-diagnostic-issues-api/.state-card.md` — 状态推进 (design → implement → review) | 🟢 GREEN | 3min | 7.3.4 | design.md §5 #11 |
+| 7.3.5 | `docs/archive/done/18-diagnostic-issues-api/.state-card.md` — 状态推进 (design → implement → review) | 🟢 GREEN | 3min | 7.3.4 | design.md §5 #11 |
 | 7.3.6 | 重建 `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` — `python build-index.py --docs-dir docs/`（走 `doc-map-manager` 技能） | 🟢 GREEN | 2min | 7.3.5 | design.md §5 #13 |
 
 **DOC SYNC 完成标准**: ✅ schema.sql + ARCHITECTURE.md + modules/08-diagnostic.md + .state-card.md 全部更新 + CODEMAPS/*.md 与 SQLite 索引重建
@@ -359,7 +359,7 @@ C5 (Migration 015)
 | 10 | `docs/contracts/schema.sql` | **修改** | C5 | 7.3.1 |
 | 11 | `docs/ARCHITECTURE.md` | **修改** | — | 7.3.2-3 |
 | 12 | `docs/modules/08-diagnostic.md` | **新增** | — | 7.3.4 |
-| 13 | `docs/specs/changes/18-diagnostic-issues-api/.state-card.md` | **修改** | — | 7.3.5 |
+| 13 | `docs/archive/done/18-diagnostic-issues-api/.state-card.md` | **修改** | — | 7.3.5 |
 | 14 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | **自动重建** | — | 7.3.6 |
 
 **总计**: 9 个新增文件 + 5 个修改文件 + 1 个自动重建

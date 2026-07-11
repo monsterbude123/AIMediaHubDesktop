@@ -33,9 +33,9 @@
 | 文档 | 增量说明 | 同步时机 |
 |------|---------|:---:|
 | [docs/modules/01-asset-management.md](../../../modules/01-asset-management.md) | 末尾追加章节"v4.1 增量 UI/UX 修复（2026-07-10）"，标注组件布局已对齐 §7 响应式 + 紧凑 UI 条款 | DOC SYNC #2 阶段 |
-| [docs/specs/changes/02-asset-management/acceptance-scorecard-v4-prototype.md](./acceptance-scorecard-v4-prototype.md) | 追加"v4.1 → 实现"对照表 | Review 阶段 |
-| [docs/specs/changes/03-default-asset-mount/.state-card.md](../../03-default-asset-mount/.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
-| [docs/specs/changes/02-asset-management/.state-card.md](./.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
+| [docs/archive/done/02-asset-management/acceptance-scorecard-v4-prototype.md](./acceptance-scorecard-v4-prototype.md) | 追加"v4.1 → 实现"对照表 | Review 阶段 |
+| [docs/archive/done/03-default-asset-mount/.state-card.md](../../03-default-asset-mount/.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
+| [docs/archive/done/02-asset-management/.state-card.md](./.state-card.md) | 标记 Phase 5 Plan + Closure-Define 完成 | 本任务 |
 
 ### 1.2 P0 prototypes/（保持 v4.1 不变 — 已是最新）
 
@@ -362,7 +362,7 @@ src/
         └── AssetGrid.test.tsx              [修改] 响应式断点测试
 
 docs/
-└── specs/changes/02-asset-management/
+└── archive/done/02-asset-management/
     ├── design.md                           [本文件 — 增量设计]
     ├── tasks.md                            [增量任务清单]
     └── closure-checklist.md                [P0 闭环链]

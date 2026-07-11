@@ -152,7 +152,7 @@ FilterBar
 ## UI/UX 修订附录（v2 — 2026-07-06）
 
 > 依据参考原型 `AIGCMediaHubAlpah/docs/prototypes/asset-management/assets-main.md` 与当前实现差距分析修订。
-> 完整差距分析见 `docs/specs/changes/02-asset-management/reports/ui-ux-gap-analysis.md`。
+> 完整差距分析见 `docs/archive/done/02-asset-management/reports/ui-ux-gap-analysis.md`。
 
 ### 修订要点
 
