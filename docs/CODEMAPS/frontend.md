@@ -1,6 +1,6 @@
 # Frontend Codemap — AIGC Media Hub v3
 
-> **生成时间**: 2026-07-12（DOC SYNC #1 增量更新：15-bottom-panel-problems Plan ✅ + §2.2 组件结构按 design.md §7 校准）  
+> **生成时间**: 2026-07-12（DOC SYNC #2 增量更新：15-bottom-panel-problems Review APPROVE 4.34/5.0 → 从 §2 Plan 段迁移至 §1.8 已实现段 + Store/Hook/Component/Type/Util/MSW 索引全部追加）  
 > **数据源**: docs/specs/changes/ + src/ (镜像)  
 > **维护规则**: 每次新 change 进入 Plan 阶段 → 同步追加该 change 的模块索引
 
@@ -10,13 +10,13 @@
 
 | 维度 | 数量 |
 |------|------|
-| 活跃模块（已 Implement） | 7 (+2: 12-logs + 18-diagnostic) |
-| 活跃模块（Plan 完成） | 3 (+1: 15-bottom-panel-problems, 2026-07-12) |
-| 组件数 | 67+ (+7: 12-logs LogsView/LogToolbar/SseReconnectBanner/...) |
-| Store (Zustand 5) | 8 |
-| Hook | 14 (+1: useLogStream 实施完成) |
-| 类型文件 | 7 (+1: logs.ts 镜像) |
-| 测试文件 | 25+ (+7: 12 logs 单测 + 15 problems contract test) |
+| 活跃模块（已 Implement） | 8 (+1: 15-bottom-panel-problems, 2026-07-12 Review APPROVE 4.34/5.0) |
+| 活跃模块（Plan 完成） | 2 (-1: 15 移至已实现) |
+| 组件数 | 76+ (+9: 15 ProblemsView + 7 子组件 + 1 StatusBar 增量) |
+| Store (Zustand 5) | 9 (+1: problemsFilterStore 实施完成) |
+| Hook | 15 (+1: useProblemsData 实施完成) |
+| 类型文件 | 8 (+1: diagnostic-events.ts 镜像) |
+| 测试文件 | 30+ (+5: 15 problems 集成 + store + hook + validation + MSW) |
 
 ---
 
@@ -113,6 +113,65 @@
 **消费方契约零回流**: 100% 字面引用 `/api/diagnostic/issues*`（15 ProblemsView 实施时直接复用，无需修改）  
 **15 集成路径**: `src/components/bottom-panel/ProblemsView.tsx` → `diagnosticApi.list()` / `.delete()` / `.exportZip()`
 
+### 1.8 15-bottom-panel-problems (v3.0.0-alpha.25, 2026-07-12 DOC SYNC #2, 4.34/5.0 APPROVE)
+
+> **消费方契约已锁**: 100% 字面引用 `/api/diagnostics/*`（18 提供方 Accept 4.43/5.0, 2026-07-10）
+> **Plan 完成**: design.md D1-D8 方案 A × 8 + D9-D12 决策 + tasks.md 7 阶段 45 任务 + 100% 契约引用覆盖（2026-07-12）
+> **实施完成**: 9 组件 + 5 supporting + 2 MSW handler + 1 状态卡联动，commit 7267306 修复 2 DRIFT，192/192 tests + 0 typecheck（2026-07-12）
+> **Review APPROVE**: 7 维度量化评分 4.34/5.0（2 P1 finding 不阻断：F1 spec 漂移 + F2 覆盖 gap，3 视觉证据存档）
+
+| 路径 | 职责 | 入口 |
+|------|------|------|
+| `src/components/bottom-panel/BottomPanelProblemsView.tsx` | 容器 — 协调 4 状态 (loading/error/empty/data) + selectedIds + filter 联动 | `BottomPanelProblemsView` |
+| `src/components/bottom-panel/ProblemsTable.tsx` | 列表 — 4 列 (select + 级别 + 描述 + 来源 + 时间) + useMemo 倒序 (I1) | `ProblemsTable` |
+| `src/components/bottom-panel/ProblemRow.tsx` | 单行 — 4 emoji 渲染 (🔴/⚠️/ℹ️/✅) + description 200 字符截断 + Tooltip + 复选框 | `ProblemRow` |
+| `src/components/bottom-panel/ProblemsFilter.tsx` | 过滤下拉 — 4 选项 (all/error/warning/info) + role="radio" + aria-checked | `ProblemsFilter` |
+| `src/components/bottom-panel/ProblemsToolbar.tsx` | 工具栏 — 3 按钮 (复制/导出/清除) + 「已选 N 项」+ serializeToMarkdown | `ProblemsToolbar` |
+| `src/components/bottom-panel/ProblemsSkeleton.tsx` | 加载 — 5 行 shimmer | `ProblemsSkeleton` |
+| `src/components/bottom-panel/ProblemsEmptyState.tsx` | 空态 — 「✅ 未检测到问题」+ 副文案 | `ProblemsEmptyState` |
+| `src/components/bottom-panel/ProblemsErrorState.tsx` | 错误 — 「⚠️ 加载问题失败」+ 重试按钮 | `ProblemsErrorState` |
+| `src/stores/problemsFilterStore.ts` | Zustand 5 + persist, key=`amh-problems-filter`, 5 INV-PFS-01~05 校验 | `useProblemsFilterStore` |
+| `src/hooks/useProblemsData.ts` | React Query 封装 (30s refetchInterval) + sanitizeFilters 11 INV-VR-* 校验 | `useProblemsData` |
+| `src/api/diagnostic.ts` | 4 端点类型化封装 (getIssues/deleteIssue/clearResolvedIssues/exportDiagnosticBundle) + DiagnosticApiError + handleDiagnosticError | 4 端点函数 |
+| `src/types/diagnostic.ts` | DiagnosticIssue 镜像 + 4 响应类型 (GetIssues/DeleteIssue/DeleteResolved/ApiResponse 包装) | — |
+| `src/types/diagnostic-events.ts` | ProblemsFilterChangeEvent 类型 + onProblemsEvent 安全订阅辅助 | — |
+| `src/utils/diagnostic-validation.ts` | 6 校验函数 (isValidIssueLevel/isValidIssueSource/parseBooleanStrict/isValidISODate/clampLimit) + VALIDATION_LIMITS | — |
+| `src/components/layout/StatusBar.tsx` | 增量 — 「🔴 N 个问题」按钮 + handleOpenProblems 联动 (F1 P1 偏差：二次点击折叠) | `StatusBar` |
+| `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<ProblemsPlaceholder />` → `<BottomPanelProblemsView />` | — |
+| `src/__tests__/msw/handlers/diagnostic.ts` | MSW handlers — GET list / DELETE resolved / GET export / DELETE single (4 端点 wrap ApiResponse) | — |
+| `src/__tests__/msw/handlers/__tests__/diagnostic.test.ts` | MSW handler test — 15 tests (4 端点 happy + error 路径) | — |
+| `src/stores/__tests__/problemsFilterStore.test.ts` | Store test — 12 tests (持久化 + migrate + setFilter 校验) | — |
+| `src/hooks/__tests__/useProblemsData.test.ts` | Hook test — sanitize + filter 集成 | — |
+| `src/utils/__tests__/diagnostic-validation.test.ts` | Validation test — 6 函数 + 边界 | — |
+| `src/components/bottom-panel/__tests__/BottomPanelProblemsView.test.tsx` | 容器集成 test — 9 tests (4 状态分支) | — |
+| `src/components/bottom-panel/__tests__/ProblemsTable.test.tsx` | Table test — 11 tests (排序/选中/全选) | — |
+| `src/components/bottom-panel/__tests__/ProblemRow.test.tsx` | Row test — 14 tests (emoji/截断/checkbox) | — |
+| `src/components/bottom-panel/__tests__/ProblemsFilter.test.tsx` | Filter test — 11 tests (4 选项/aria) | — |
+| `src/components/bottom-panel/__tests__/ProblemsToolbar.test.tsx` | Toolbar test — 22 tests (复制/导出/清除) | — |
+| `src/components/bottom-panel/__tests__/states/ProblemsErrorState.test.tsx` | ErrorState test — 3 tests | — |
+| `src/components/bottom-panel/__tests__/states/ProblemsEmptyState.test.tsx` | EmptyState test — 3 tests | — |
+| `src/components/bottom-panel/__tests__/states/ProblemsSkeleton.test.tsx` | Skeleton test — 3 tests | — |
+| `e2e/e2e-15-problems-view.spec.ts` | E2E test — 3 tests (E1 启动 + E2 联动 + E5 持久化) + 3 视觉证据 | — |
+
+**契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules) + 4 contract-test 文件 (api-contracts.test.ts + problemsFilterStore.test.ts + validation.test.ts + README.md)，2026-07-09 Accept  
+**复用模式**: 12 已有 react-query 集成模式 + 10-app-shell 的 panelStore 强类型 `setActiveBottomPanelTab` + 18 已有 `diagnosticsApiClient` (复用 baseUrl = /api) + 12 既有 `useLogStream` 30s 轮询 + 02 已有 Problems 视觉规范 (复用 10 原型图 5)  
+**关键不变量**: 
+- **INV-15-PFS-01~05**: 持久化 key=`amh-problems-filter` + 非法值降级 + setFilter enum 校验
+- **INV-15-VR-* (11)**: sanitizeFilters (level/source/resolved/from/to/limit) 客户端校验
+- **INV-15-01**: 列表倒序 (ProblemsTable L24-30 useMemo)
+- **INV-15-02**: 稳定 key=issue.id (无 index 兜底)
+- **INV-15-03**: StatusBar 计数同步 (30s refetchInterval)
+- **设计 D7 三件套**: Skeleton (5 行) + EmptyState (✅ + 副文案) + ErrorState (⚠️ + 重试)
+
+**关键数据**: 7 维度 4.34/5.0 APPROVE（192/192 scoped tests + 0 typecheck + bottom-panel 90.26% 覆盖率 + 2 P1 finding 不阻断）  
+**已修复 DRIFT (commit 7267306)**: (1) clearResolvedIssues type/runtime 漂移 → wrapped.data ?? { deleted: 0 }; (2) ProblemRow Tooltip asChild → render prop; (3) api-contracts.test.ts response 结构断言 body.issues → body.data.issues  
+**已知 P1 finding (Reviewer)**: 
+- **F1**: StatusBar 二次点击折叠 spec 漂移 (handleOpenProblems 仅在折叠时 toggle) — 下轮 PR 1 行修复
+- **F2**: `src/api/diagnostic.ts` 覆盖率 0% (集成测试 mock useProblemsData 跳过 4 函数) — 下轮 8 unit test 补
+- **F3 [P3]**: 1000 条列表滚动帧率 + 100KB ZIP 下载未压测 — V2 性能加固
+
+**模块文档**: `docs/modules/15-bottom-panel-problems.md` (DOC SYNC #2 新建)
+
 ---
 
 ## 2. 计划中模块（📐 Plan 完成，待 Implement）
@@ -124,34 +183,7 @@
 | `src/pages/ModelsPage.tsx` | B 级 Workbench 模块入口 (icon=Boxes, order=60), 懒加载 | — |
 | `src/components/models/` | 12 UI 组件 (ModelCard/ModelDetail/FilterBar/ScannerDialog/TagPicker/DependencyList/RecommendPanel/ArchiveDialog/DiskUsagePanel/DownloadDialog/JSONViewer/OrphanList) | — |
 
-### 2.2 15-bottom-panel-problems (v3.0.0-alpha, Plan ✅ + Doc Sync #1 进行中, 2026-07-12)
-
-> **消费方契约已锁**: 100% 字面引用 `/api/diagnostic/issues*`（18 提供方 Accept 4.43/5.0, 2026-07-10）
-> **Plan 完成**: design.md D1-D8 方案 A × 8 + D9-D12 决策 + tasks.md 7 阶段 45 任务 + 100% 契约引用覆盖（2026-07-12）
-> **DOC SYNC #1 启动**: 状态卡漂移修正 + CODEMAPS 重建（2026-07-12）— 待 5.6 Closure-Define → 6.0 Implement
-
-| 路径 | 职责 | 入口 |
-|------|------|------|
-| `src/components/bottom-panel/BottomPanelProblemsView.tsx` | 容器 — 协调 4 状态 (loading/error/empty/data) + selectedIds + filter | `BottomPanelProblemsView` |
-| `src/components/bottom-panel/ProblemsTable.tsx` | 列表 — 5 列 (select + 级别 + 描述 + 来源 + 时间) | `ProblemsTable` |
-| `src/components/bottom-panel/ProblemRow.tsx` | 单行 — 4 emoji 渲染 (🔴/⚠️/ℹ️/✅) + description 截断 | `ProblemRow` |
-| `src/components/bottom-panel/ProblemsFilter.tsx` | 过滤下拉 — 4 选项 (all/error/warning/info) | `ProblemsFilter` |
-| `src/components/bottom-panel/ProblemsToolbar.tsx` | 工具栏 — 3 按钮 (清除/复制/导出) + 「已选 N 项」徽标 | `ProblemsToolbar` |
-| `src/components/bottom-panel/ProblemsSkeleton.tsx` | 加载 — 5 行 shimmer | `ProblemsSkeleton` |
-| `src/components/bottom-panel/ProblemsEmptyState.tsx` | 空态 — 「✅ 未检测到问题」 | `ProblemsEmptyState` |
-| `src/components/bottom-panel/ProblemsErrorState.tsx` | 错误 — 「⚠️ 加载问题失败」+ 重试按钮 | `ProblemsErrorState` |
-| `src/stores/problemsFilterStore.ts` | Zustand 5 + persist, key=`amh-problems-filter`, 5 INV-PFS-01~05 校验 | `useProblemsFilterStore` |
-| `src/hooks/useProblemsData.ts` | React Query 封装 + sanitizeFilters 11 INV-VR-* 校验 | `useProblemsData` |
-| `src/api/diagnostic.ts` | 4 端点类型化封装 + DiagnosticApiError | `getIssues/deleteIssue/clearResolvedIssues/exportDiagnosticBundle` |
-| `src/types/diagnostic.ts` | DiagnosticIssue 镜像 + 4 响应类型 | — |
-| `src/types/diagnostic-events.ts` | ProblemsFilterChangeEvent 类型 | — |
-| `src/utils/diagnostic-validation.ts` | 6 校验函数 + VALIDATION_LIMITS | — |
-| `src/components/layout/StatusBar.tsx` | 增量 +25 行 — 「🔴 N 个问题」按钮 + handleOpenProblems | `StatusBar` |
-| `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<ProblemsPlaceholder />` → `<BottomPanelProblemsView />` | — |
-| `src/__tests__/msw/handlers/diagnostic.ts` | MSW handlers — GET list / DELETE resolved / GET export / DELETE single | — |
-| `src/__tests__/contracts/5 文件` | 契约测试骨架 — api-contracts + problemsFilterStore + useProblemsData + events + validation | — |
-
-### 2.3 16-bottom-panel-queue (v3.0.0-alpha, Contract 完成, 等 05 Accept)
+### 2.2 16-bottom-panel-queue (v3.0.0-alpha, Contract 完成, 等 05 Accept)
 
 | 路径 | 职责 | 入口 |
 |------|------|------|

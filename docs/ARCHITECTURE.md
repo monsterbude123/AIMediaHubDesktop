@@ -222,6 +222,27 @@
 
 > **变更范围**: 5 个后端文件 + 2 个前端文件 + 1 张新表（`diagnostic_issues`）+ 1 个新依赖（`zip = "2"` deflate）。**Review 4.43/5.0 APPROVE**：4 端点 + 9 字段 + 11 错误场景 100% 字面契约对齐 + 13 单元 + 18 contract test = 31/31 通过 + 9 RED→GREEN bug 修复 + emit 公共 API 签名锁定。详见 [acceptance-scorecard](../archive/done/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次 DOC SYNC #2 新建）。
 
+#### 15-bottom-panel-problems 新增模块（✅ Implement 完成，Review 4.34/5.0 APPROVED）
+
+> **DOC SYNC #2 完成**（2026-07-12，doc-updater 委派）。详见 [15-bottom-panel-problems](../specs/changes/15-bottom-panel-problems/) + [acceptance-scorecard](../specs/changes/15-bottom-panel-problems/acceptance-scorecard.md) + [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md)（本次新建）。
+
+| 模块 | 目录 | 职责 | 状态 |
+|------|------|------|:------:|
+| **前端 BottomPanelProblemsView** | `src/components/bottom-panel/BottomPanelProblemsView.tsx` | 容器 — 协调 4 状态 (loading/error/empty/data) + selectedIds + filter 联动 | 🟢 已实现 |
+| **前端 ProblemsTable / ProblemRow** | `src/components/bottom-panel/ProblemsTable.tsx` + `ProblemRow.tsx` | 列表 + 单行 — 4 emoji 渲染 (🔴/⚠️/ℹ️/✅) + 4 列 + 复选框 + 200 字符截断 Tooltip | 🟢 已实现 |
+| **前端 ProblemsFilter / ProblemsToolbar** | `src/components/bottom-panel/ProblemsFilter.tsx` + `ProblemsToolbar.tsx` | 过滤下拉 (4 选项) + 工具栏 (复制/导出/清除) + aria 规范 | 🟢 已实现 |
+| **前端 3 状态组件** | `src/components/bottom-panel/Problems{Skeleton,EmptyState,ErrorState}.tsx` | 设计 D7 三件套：5 行 shimmer + 「✅ 未检测到问题」 + 「⚠️ 加载失败」+ 重试 | 🟢 已实现 |
+| **前端 problemsFilterStore** | `src/stores/problemsFilterStore.ts` | Zustand 5 + persist, key=`amh-problems-filter`, 5 INV-PFS-01~05 校验 + migrate | 🟢 已实现 |
+| **前端 useProblemsData** | `src/hooks/useProblemsData.ts` | React Query 封装 (30s refetchInterval) + sanitizeFilters 11 INV-VR-* 校验 | 🟢 已实现 |
+| **前端 api/diagnostic** | `src/api/diagnostic.ts` | 4 端点类型化封装 (getIssues/deleteIssue/clearResolvedIssues/exportDiagnosticBundle) + DiagnosticApiError + handleDiagnosticError | 🟢 已实现 |
+| **前端 types/diagnostic** | `src/types/diagnostic.ts` + `src/types/diagnostic-events.ts` | DiagnosticIssue 镜像 + 4 响应类型 + ProblemsFilterChangeEvent | 🟢 已实现 |
+| **前端 utils/diagnostic-validation** | `src/utils/diagnostic-validation.ts` | 6 校验函数 (level/source/boolean/ISO 8601/limit clamp) + VALIDATION_LIMITS 常量 | 🟢 已实现 |
+| **前端 StatusBar 增量** | `src/components/layout/StatusBar.tsx` | 「🔴 N 个问题」按钮 + handleOpenProblems 联动 (F1 P1 偏差：二次点击折叠) | 🟢 已实现 |
+| **前端 BottomPanelContent 集成** | `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<ProblemsPlaceholder />` → `<BottomPanelProblemsView />` | 🟢 已实现 |
+| **MSW handlers** | `src/__tests__/msw/handlers/diagnostic.ts` | 4 端点 MSW handler（GET list / DELETE resolved / GET export / DELETE single） | 🟢 已实现 |
+
+> **变更范围**: 12 个新文件 + 2 个修改文件（BottomPanelContent 1 行替换 + StatusBar 增量联动）+ 1 状态卡联动。**Review 4.34/5.0 APPROVE**（192/192 scoped tests + 0 typecheck + bottom-panel 90.26% 覆盖率 + 3 视觉证据存档）。**复用模式**: 12 已有 react-query 集成 + 18 已有 `diagnosticsApiClient` (复用 baseUrl = /api) + 12 既有 `useLogStream` 30s 轮询模式 + 02 已有 Problems 视觉规范 (复用 10 原型图 5) + Zustand 5 persist 模式（11 命中复用）。**契约零回流**: 100% 字面引用 `/api/diagnostics/*` 4 端点（18 Accept 4.43/5.0 后 15 实施零修改契约）。**已修复 DRIFT (commit 7267306)**: (1) clearResolvedIssues type/runtime 漂移 → wrapped.data ?? { deleted: 0 }; (2) ProblemRow Tooltip asChild → render prop; (3) api-contracts.test.ts response 结构断言 body.issues → body.data.issues。**已知 P1 finding**: F1 StatusBar 二次点击折叠 spec 漂移 (1 行修复, 下轮 PR) + F2 api/diagnostic.ts 覆盖率 0% (8 unit test 补, 下轮)。详见 [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md)（本次 DOC SYNC #2 新建）。
+
 #### 19-source-health-monitor 新增模块（📐 Plan Approved，DOC SYNC #1 完成 2026-07-11）
 
 10 个日志源通道（AXUM / SCANNER / DB / ASSET / PLUGIN / AIGC / HTTP / DIAGNOSTIC / SSE / WORKBENCH）的实时健康度监控 + 启动联通测试 + 异常双重反馈 + 18-diagnostic 路径复数化迁移。
@@ -270,12 +291,12 @@
 | Tab | Change | 阶段 | 数据源 | 状态 |
 |-----|--------|------|--------|:----:|
 | **Logs** | 12-bottom-panel-logs | Implement → Review → **APPROVE 4.43/5.0** | `/api/logs/*` + SSE `/api/logs/stream` | 🟢 已实现 |
-| **Problems** | 15-bottom-panel-problems | Contract ✅ → 18 Accept 后启 Plan（消费 `/api/diagnostics/*` 4 端点） | 18 已提供 | 🟢 Contract 完成（消费方契约已锁） |
+| **Problems** | 15-bottom-panel-problems | Implement → Review → **APPROVE 4.34/5.0**（2026-07-12）| `/api/diagnostics/*` 4 端点（18 提供）| 🟢 已实现 |
 | **Output** | 14-bottom-panel-output | ⏸️ Proposal 暂缓（PoC 接入方 + SSE 决策） | 待定 | ⏸️ 暂缓 |
 | **Queue** | 16-bottom-panel-queue | Contract ✅ → 硬门禁等 05-task-queue Accept | 05 提供 | 🟢 Contract 完成 |
 | **Terminal** | 13-bottom-panel-terminal | ⏸️ Proposal 暂缓（PoC + 沙箱严格度） | 待定 | ⏸️ 暂缓 |
 
-**关键路径（DOC SYNC #2 后）**: 12 + 18 实施 + Review APPROVE → 18 emit 公共 API 已就位（待 15/02/05/09 集成消费）→ 15 等 18 Accept 后启 Plan（消费 18 端点，**消费方零回流已验证**）→ 16 等 05 Accept（消费 05 队列 API）。
+**关键路径（DOC SYNC #2 后 v3.0.0-alpha.25）**: 12 + 18 + 15 三 change 全 Review APPROVE → 18 emit 公共 API 已就位（15/02/05/09 集成消费）→ 15 ProblemsView 已消费 18 端点（**消费方零回流** + 2 P1 finding 不阻断）→ 16 等 05 Accept（消费 05 队列 API）。
 
 #### 03-default-asset-mount 新增模块（ADDITIVE 增量，✅ 已完成）
 
@@ -1107,6 +1128,7 @@ src/components/
 | 8 | 诊断问题 API | [08-diagnostic.md](modules/08-diagnostic.md) (DOC SYNC #2 新建) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（18 提供方，15 消费方 UI） | 🟢 已实现 (18-diagnostic-issues-api 4.43/5.0 APPROVE) |
 | 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
 | 10 | 源健康度监控 | [19-source-health-monitor](../archive/done/19-source-health-monitor/) (Phase 9 Archive 2026-07-11) | 10 source × 启动联通 + 实时活跃度 + UI 圆点 + 双重反馈 + 配置化阈值 + 18-diagnostic 路径复数化迁移 | ✅ 已完成（Review 4.43/5.0 APPROVE, 2026-07-11） |
+| 15 | 问题面板 | [15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) (DOC SYNC #2 新建) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 18 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
 
 ### 4.4 模块间依赖关系
 
@@ -1233,6 +1255,7 @@ src/components/
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-07-12 | v3.0.0-alpha.26 | DOC SYNC #2 (15-bottom-panel-problems 实施 + Review APPROVE 后)：§1.1 新增 15-bottom-panel-problems 模块表（12 模块全 🟢 已实现 + 192/192 tests + 4.34/5.0 APPROVE + 2 P1 finding 不阻断 + 3 DRIFT 修复）；§1.1 BottomPanel 5-Tab 进度表 Problems 升级为 🟢 已实现（APPROVE 4.34/5.0）；§4.3 核心模块概览表新增 15 问题面板行（[15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) DOC SYNC #2 新建）；变更记录追加 |
 | 2026-07-11 | v3.0.0-alpha.25 | DOC SYNC #1 (19-source-health-monitor Plan 后知识回流 + 18-diagnostic 路径复数化)：§1.1 18-diagnostic URL 字符串全部更新为 `/api/diagnostics/*`（带 s）+ 新增 19-source-health-monitor 模块表（10 模块全 📐 Plan）+ §1.1 BottomPanel 5-Tab 表 15 消费 URL 同步；§4.3 核心模块概览表新增 10 源健康度监控行；§变更记录追加 |
 | 2026-07-10 | v3.0.0-alpha.24 | DOC SYNC #2 (12-bottom-panel-logs + 18-diagnostic-issues-api 实施 + Review APPROVE 后)：§1.1 12-logs + 18-diagnostic 模块表从 📐 Plan 升级为 🟢 已实现（含实施后真实文件路径 + 31/5 文件变更 + 4.43/5.0 双 APPROVE）；§3 BottomPanel 5-Tab 进度表更新（Logs 🟢 已实现，Problems 消费方契约零回流已验证）；§4.3 核心模块概览表新增 08 诊断问题 API 行（[08-diagnostic.md](modules/08-diagnostic.md) DOC SYNC #2 新建）；变更记录追加 |
 | 2026-07-10 | v3.0.0-alpha.23 | DOC SYNC #1 (12-bottom-panel-logs + 18-diagnostic-issues-api 合并)：§1.1 新增 12-bottom-panel-logs 模块表（11 模块全部 📐 Plan 完成）+ 18-diagnostic-issues-api 模块表（7 模块 6 📐 Plan + 1 ⏳ 等 15 Implement）+ BottomPanel 5-Tab 进度表（Logs/Problems/Output/Queue/Terminal 5 状态矩阵 + 关键路径）；版本号更新 |
