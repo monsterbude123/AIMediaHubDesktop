@@ -1,18 +1,24 @@
 // src/components/layout/StatusBar.tsx
 // 状态栏 — 显示连接状态、模块计数、面板开关
+// 15-bottom-panel-problems: 增量新增「🔴 N 个问题」按钮联动 BottomPanel
 // 扩展自原有 StatusBar
 
 import { useCallback } from 'react';
-import { ChevronUp, ChevronDown, Package, ListTodo } from 'lucide-react';
+import { ChevronUp, ChevronDown, Package, ListTodo, AlertCircle } from 'lucide-react';
 import { useLayoutStore } from '@shared/stores/layoutStore';
+import { usePanelStore } from '@shared/stores/panelStore';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
 import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
+import { useProblemsData } from '@/hooks/useProblemsData';
 
 export default function StatusBar() {
   const bottomPanelOpen = useLayoutStore((s) => s.bottomPanelOpen);
   const toggleBottomPanel = useLayoutStore((s) => s.toggleBottomPanel);
+  const setActiveBottomPanelTab = usePanelStore((s) => s.setActiveBottomPanelTab);
   const openModule = useWorkbenchStore((s) => s.openModule);
   const moduleCount = useModuleRegistryStore((s) => s.modules.size);
+  const { data } = useProblemsData();
+  const unresolvedCount = data?.unresolved ?? 0;
 
   const handleToggleBottomPanel = useCallback(() => {
     toggleBottomPanel();
@@ -30,6 +36,24 @@ export default function StatusBar() {
       store.toggleBottomPanel();
     }
   }, [openModule]);
+
+  // 15-bottom-panel-problems: 联动 → 展开 + 切到 problems Tab
+  // spec §S3：再次点击 → 折叠（activeTab 保持 problems）
+  const handleOpenProblems = useCallback(() => {
+    const store = useLayoutStore.getState();
+    if (!store.bottomPanelOpen) {
+      store.toggleBottomPanel();
+    }
+    setActiveBottomPanelTab('problems');
+  }, [setActiveBottomPanelTab]);
+
+  // spec §I3 计数显示规则：0 → 绿色「无问题」/ 1-9 → 「🔴 N 个问题」/ ≥10 → 「🔴 9+ 个问题」
+  const problemsLabel =
+    unresolvedCount === 0
+      ? '无问题'
+      : unresolvedCount >= 10
+        ? '🔴 9+ 个问题'
+        : `🔴 ${unresolvedCount} 个问题`;
 
   return (
     <footer className="h-7 border-t border-border bg-card flex items-center px-3 text-xs text-muted-foreground shrink-0 select-none">
@@ -59,6 +83,29 @@ export default function StatusBar() {
         >
           <ListTodo className="w-3 h-3" />
           <span>0 任务</span>
+        </button>
+
+        {/* 15: 问题计数（spec I3） */}
+        <button
+          onClick={handleOpenProblems}
+          data-testid="statusbar-problems-button"
+          className={`flex items-center gap-1 hover:text-foreground transition-colors ${
+            unresolvedCount === 0 ? 'text-green-400' : 'text-red-400'
+          }`}
+          title="打开问题面板"
+          aria-label={`${unresolvedCount} 个未解决问题`}
+        >
+          {unresolvedCount === 0 ? (
+            <>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+              <span>{problemsLabel}</span>
+            </>
+          ) : (
+            <>
+              <AlertCircle className="w-3 h-3" />
+              <span>{problemsLabel}</span>
+            </>
+          )}
         </button>
       </div>
 

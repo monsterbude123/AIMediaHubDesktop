@@ -486,3 +486,100 @@ export interface ResponsiveConfig {
 | icon 使用不存在的 Lucide 图标 | 先确认 exist，再注册 |
 | C 级模块使用 React.lazy 包装 | C 级体量极小，直接引入即可 |
 | 忘记更新接入状态表 | 接入时同步更新 §4 |
+
+---
+
+## §9 V8 治理条款（2026-07-12 起强制）
+
+> **依据**: [ADR-028「fullstack4TraeV7 → V8 升级治理（一次切换）」](../adr.md#adr-028)
+> **生效日期**: 2026-07-12
+> **DEPRECATED 窗口期**: 6 个月（2026-07-12 ~ 2027-01-12），V7 技能调用入口保留但告警
+
+### 9.1 V8 唯一规范
+
+所有新模块接入必须按 [fullstack4TraeV8 SKILL.md](file:///c:/Users/septe/.trae-cn/skills/fullstack4TraeV8/SKILL.md) §0 骨架流程 + §1 相位门禁表执行：
+
+- **V8 11 phase 流水线**：Phase 0 Cockpit → Phase 1 Intake → Phase 2 Proposal → Phase 3 Spec → [Phase 3.5 Prototype] → Phase 4 Contract → Phase 5 Plan → **Phase 5.5 DOC SYNC #1** → **Phase 5.6 Closure-Define** → Phase 6 Implement → Phase 7 Review → **Phase 7.5 DOC SYNC #2** → Phase 8 Accept
+- **不可跳过阶段**：Contract / Closure-Define / DOC SYNC（DOC SYNC #1 + #2 必须执行）
+- **硬门禁链**（V8 §1）：Intake→Proposal→Spec→Contract→Plan→Closure-Define→Implement→Review→Accept，每道门禁不可越级
+
+### 9.2 V7 DEPRECATED 兼容期
+
+| 范围 | 状态 | 处理 |
+|------|:--:|------|
+| `fullstack4TraeV7` skill name | 🟡 保留 | 旧 change 工件可继续加载，但默认调用 V8 |
+| V7 阶段术语（Cockpit/Intake/Proposal/Spec/Contract/Plan/Code/Review/Commit = 9 phase） | 🟡 保留 | 已 Accept change 中可继续使用，但新 change 必须用 V8 11 phase 编号 |
+| V7 文档归档（archive/done/*） | ✅ 保留 | 旧 change 工件完整保留，含 V7 阶段引用，不重写 |
+| V7 主驾驶舱 L3「框架」字段 | 🛑 已升级 | [docs/specs/.state-card.md](../specs/.state-card.md) 顶部「框架: fullstack4traev8 V8」 |
+| V7 config.yaml L2 | 🛑 已升级 | [docs/specs/config.yaml](../specs/config.yaml) L2「遵循 fullstack4traev8 V8 规范」 |
+| 2027-01-12 后 | 🔴 V7 完全废弃 | V7 skill 删除 + V7 阶段引用清零 |
+
+### 9.3 阶段对照（V7 → V8）
+
+| V7 phase | V8 phase | 差异说明 |
+|----------|----------|----------|
+| Phase 0: Cockpit | Phase 0: Cockpit | 完全对齐 |
+| Phase 1: Intake | Phase 1: Intake | 完全对齐 |
+| Phase 2: Proposal | Phase 2: Proposal | 完全对齐 |
+| Phase 3: Spec | Phase 3: Spec | 完全对齐 |
+| Phase 3.5: Prototype | Phase 3.5: Prototype | V8 新增强制触发（涉及 UI 必须） |
+| Phase 4: Contract | Phase 4: Contract | 完全对齐（V8 加 Delta-Check 硬门禁） |
+| Phase 5: Plan | Phase 5: Plan | 完全对齐（V8 加方案对比 + Delta-Check） |
+| — | **Phase 5.5: DOC SYNC #1** | 🆕 V8 新增（Plan 后立即知识回流） |
+| — | **Phase 5.6: Closure-Define** | 🆕 V8 新增（不可跳过，提取 P0 闭环） |
+| Phase 6: Code | Phase 6: Implement | 名称变更（Code → Implement）+ V8 加入 CLOSURE GATE / DOC SYNC GATE / CONTRACT GATE 三重前置 |
+| Phase 7: Review | Phase 7: Review | 完全对齐（V8 加 DOC SYNC 验证） |
+| — | **Phase 7.5: DOC SYNC #2** | 🆕 V8 新增（Review APPROVE 后二次知识回流） |
+| Phase 8: Commit | Phase 8: Accept | 名称变更（Commit → Accept，更准确反映交付状态） |
+
+**业务阶段（与 V7/V8 治理无关）**：阶段 0a/b/c + 阶段 1/1a/1b/1c + 阶段 2/3/4/5 = 10 个业务阶段保持不变。V8 治理的是流水线 phase（11 个），不涉及业务阶段（[docs/scaffold-roadmap.md](../scaffold-roadmap.md)）。
+
+### 9.4 双层状态卡（V8 §0 状态卡方法论）
+
+- **项目级状态卡**：[docs/specs/.state-card.md](../specs/.state-card.md) — 维护活跃 change 清单 + 健康度
+- **per-change 状态卡**：`docs/specs/changes/{NN}-{name}/.state-card.md` — 单个 change 的阶段推进
+- **更新时机**：intake 初始化 / 阶段切换 / 工件完成 / 健康度变化 / 阻塞发生 / 用户询问
+- **格式**：基本信息 + 工件进度（✅⏳❌🚫） + 健康度（🟢🟡🔴） + 下一步 + 阻塞
+
+### 9.5 索引规范（与 doc-map-manager 技能强绑定）
+
+> **铁律**: 文档索引必须通过 `doc-map-manager` 技能更新，禁止直接操作 `.docmap/` 或 `.docindex.json`
+
+- **构建索引**：`python build-index.py --docs-dir ./docs --no-zvec --no-chroma`（V8 默认跳过向量同步加速）
+- **查询索引**：`python query-index.py --grab "关键词"`（P0 首选）/ `--lookup "关键词"`（精确匹配）/ `--file`（浏览文件结构）
+- **变更检测**：`python build-index.py --git-diff`（与 HEAD 对比）
+- **增量构建**：`python build-index.py --incremental --no-zvec --no-chroma`
+- **完整流水线参考**：[doc-map-manager 技能 SKILL.md](file:///c:/Users/septe/.trae-cn/skills/doc-map-manager/SKILL.md)
+
+### 9.6 GOVERNANCE 责任边界
+
+| 主体 | 职责 |
+|------|------|
+| **主上下文** | 维护项目级状态卡 + 治理活跃 change 清单 + 阶段切换决策 + 委派 subagent |
+| **intake agent** | Phase 1 Intake 阶段执行者（subagent_type=search 轻量） |
+| **proposal/spec/contract/planner/implementer/reviewer/doc-updater agents** | 各 phase 执行者（subagent_type=general_purpose_task 完整工具集） |
+| **doc-updater** | DOC SYNC #1（Phase 5.5）+ DOC SYNC #2（Phase 7.5）双触发点，合并执行场景（一次同步多个 change） |
+
+### 9.7 禁止行为（V8 §5 强化）
+
+| 禁止 | 替代 | 后果 |
+|------|------|------|
+| 跳过 Contract 阶段直接进 Plan | 按 V8 §1 门禁链顺序执行 | 退回 Intake 重新走 |
+| 跳过 Closure-Define 阶段直接进 Implement | 必须先提取 P0 闭环链 | 退回 Plan 重新走 |
+| 跳过 DOC SYNC（#1 或 #2） | DOC SYNC #1 在 Plan 后立即执行，#2 在 Review APPROVE 后执行 | 阻塞 Commit |
+| 主上下文直接 Edit/Write 源码 | 委派 implementer subagent | 结构性失败（误用 = 重新委派） |
+| 直接操作 `.docmap/` 或 `.docindex.json` | 通过 `doc-map-manager` 技能 | 重置索引 |
+| coding agent 使用 `subagent_type=search` | 必须是 `general_purpose_task` | 结构性失败（无 Write 工具） |
+| agent 声称完成但无 Completion Report | 必须含 V9 YAML + 5 步机械验证 | 退回重做 |
+| 接受"非阻塞 P1"分类的 FAIL | FAIL = FAIL，立即修复 | 不通过门禁 |
+
+### 9.8 验证清单（V8 阶段切换时必查）
+
+```
+[ ] Phase 5.5 DOC SYNC #1：状态卡更新 + CODEMAPS/ARCHITECTURE 回流 + 索引增量同步
+[ ] Phase 5.6 Closure-Define：closure-checklist.md P0 闭环步骤非空
+[ ] Phase 6 Implement 前：CLOSURE GATE / DOC SYNC GATE / CONTRACT GATE 三重前置全 PASS
+[ ] Phase 7 Review 后：7 维度 ≥ 4.0 + 单维度 ≥ 3.0 + 安全 ≥ 4.0
+[ ] Phase 7.5 DOC SYNC #2：Reviewer 待办落实 + 二次知识回流 + 索引同步
+[ ] Phase 8 Accept 前：detect_changes() 结果符合预期 + docs/reports/ 路径检查
+```

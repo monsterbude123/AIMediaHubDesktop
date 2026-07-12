@@ -6,6 +6,48 @@
 
 ---
 
+## V8 阶段对照（2026-07-12 治理）
+
+> **依据**: [ADR-028](adr.md#adr-028)「fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED）」
+> **状态**: 本项目遵循 fullstack4TraeV8 规范，V7 已 DEPRECATED（保留 6 个月兼容期 2026-07-12 ~ 2027-01-12）
+
+| V8 阶段 | 对应本项目 change | 状态 |
+|---------|-----------------|------|
+| Phase 0: Cockpit | [docs/specs/.state-card.md](specs/.state-card.md) | 🟢 维护中 |
+| Phase 1: Intake | 20-docs-v8-governance | 🟢 2026-07-12 |
+| Phase 2: Proposal | 02 / 03 / 10 / 15 | ✅ 已 Accept |
+| Phase 3: Spec | 15 / 16 | ✅ 已 Spec |
+| Phase 3.5: Prototype | 10 / 02 | ✅ 已原型 |
+| Phase 4: Contract | 15 / 16 | ✅ 已 Contract |
+| Phase 5: Plan | 15 | 🟢 已 Plan |
+| Phase 5.5+7.5: DOC SYNC | 12 + 18 + 15 + 20 | 🟢 进行中（合并执行） |
+| Phase 5.6: Closure-Define | 15 | ✅ 已 closure-checklist |
+| Phase 6: Implement | 09（等待） + 15（临界） | 🟡 准备就绪 |
+| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 | ✅ 已 APPROVE |
+| Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 | ✅ 已 Accept |
+
+**V7 → V8 阶段编号映射**：
+
+| V7 phase | V8 phase | 差异说明 |
+|----------|----------|----------|
+| Phase 0: Cockpit | Phase 0: Cockpit | 完全对齐 |
+| Phase 1: Intake | Phase 1: Intake | 完全对齐 |
+| Phase 2: Proposal | Phase 2: Proposal | 完全对齐 |
+| Phase 3: Spec | Phase 3: Spec | 完全对齐 |
+| Phase 3.5: Prototype | Phase 3.5: Prototype | V8 新增强制触发（涉及 UI 必须） |
+| Phase 4: Contract | Phase 4: Contract | 完全对齐（V8 加 Delta-Check 硬门禁） |
+| Phase 5: Plan | Phase 5: Plan | 完全对齐（V8 加方案对比 + Delta-Check） |
+| — | **Phase 5.5: DOC SYNC #1** | 🆕 V8 新增（Plan 后立即知识回流） |
+| — | **Phase 5.6: Closure-Define** | 🆕 V8 新增（不可跳过，提取 P0 闭环） |
+| Phase 6: Code | Phase 6: Implement | 名称变更（Code → Implement）+ V8 加入 CLOSURE GATE / DOC SYNC GATE / CONTRACT GATE 三重前置 |
+| Phase 7: Review | Phase 7: Review | 完全对齐（V8 加 DOC SYNC 验证） |
+| — | **Phase 7.5: DOC SYNC #2** | 🆕 V8 新增（Review APPROVE 后二次知识回流） |
+| Phase 8: Commit | Phase 8: Accept | 名称变更（Commit → Accept，更准确反映交付状态） |
+
+**业务阶段（不变）**：阶段 0a/b/c + 阶段 1/1a/1b/1c + 阶段 2/3/4/5 = 10 个业务阶段，与 V7 完全一致。
+
+---
+
 ## 0. 设计哲学：借鉴 Lobechat / Hermes 的插件模式
 
 ```

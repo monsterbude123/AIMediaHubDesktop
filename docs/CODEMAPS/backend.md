@@ -1,6 +1,6 @@
 # Backend Codemap — AIGC Media Hub v3
 
-> **生成时间**: 2026-07-10（DOC SYNC #2 更新）  
+> **生成时间**: 2026-07-12（DOC SYNC #1 增量更新：15 消费方进展段追加）  
 > **数据源**: docs/specs/changes/ + src-tauri/src/ (镜像)  
 > **维护规则**: 每次新 change 进入 Plan 阶段 → 同步追加该 change 的模块索引
 
@@ -11,7 +11,7 @@
 | 维度 | 数量 |
 |------|------|
 | 活跃模块（已 Implement） | 9 (+2: 12-logs + 18-diagnostic) |
-| 活跃模块（Plan 完成） | 2 (09, 16*) |
+| 活跃模块（Plan 完成） | 3 (+1: 15-bottom-panel-problems, 2026-07-12) |
 | 已归档模块 | 3 (00, 01, 07) |
 | 数据库表 | 13 |
 | REST 端点 | 43+ (+4: 12-logs + 18-diagnostic) |
@@ -114,6 +114,7 @@
 
 **契约来源**: `docs/archive/done/18-diagnostic-issues-api/contracts/` (4 端点规范)  
 **消费方契约零回流**: 15-bottom-panel-problems 100% 字面引用 `/api/diagnostic/issues*` — 18 实施后 9/9 字段 + 11 错误场景字面一致  
+**15 消费方进展** (2026-07-12, DOC SYNC #1 启动): Plan 完成 (design.md D1-D8 方案 A × 8 + tasks.md 7 阶段 45 任务) — 待 5.6 Closure-Define → 6.0 Implement  
 **emit 调用方接入点** (V2 集成): 02-asset-management / 05-task-queue / 09-model-management / 12-bottom-panel-logs LogsLayer
 
 ---

@@ -34,9 +34,11 @@ describe('BottomPanelContent', () => {
     expect(screen.getByText(/输出面板预留/)).toBeInTheDocument();
   });
 
-  it('activeTab="problems" 时渲染 ProblemsPlaceholder', () => {
+  it('activeTab="problems" 时渲染 BottomPanelProblemsView（而非 ProblemsPlaceholder）', () => {
     render(<BottomPanelContent activeTab="problems" />);
-    expect(screen.getByText(/未检测到问题/)).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-panel-problems-view')).toBeInTheDocument();
+    // ProblemsPlaceholder 文本不再存在
+    expect(screen.queryByText(/未检测到问题/)).not.toBeInTheDocument();
   });
 
   it('activeTab="queue" 时渲染 QueuePlaceholder', () => {

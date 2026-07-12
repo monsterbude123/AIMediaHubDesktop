@@ -24,6 +24,19 @@ vi.mock('@shared/demo/initDemoLayout', () => ({
   initDemoLayout: vi.fn(),
 }));
 
+// 修复 (2026-07-12): 15-bottom-panel-problems 在 StatusBar 引入 useProblemsData (React Query hook)，
+// 渲染 DesktopShell 时必须包 QueryClientProvider。为不影响原契约断言，最小成本方案是 mock 该 hook。
+// - data 形状: { issues, total, unresolved }
+// - 默认 unresolved = 0（与"无问题"状态对齐）
+vi.mock('@/hooks/useProblemsData', () => ({
+  useProblemsData: () => ({
+    data: { issues: [], total: 0, unresolved: 0 },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 import TabPane from '@/components/layout/TabPane';
 import SplitRoot from '@/components/layout/SplitRoot';
 import DesktopShell from '@/components/layout/DesktopShell';

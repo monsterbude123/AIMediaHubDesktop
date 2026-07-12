@@ -1,10 +1,12 @@
 // src/components/layout/BottomPanelContent.tsx
 // BottomPanel 内容区域 — 根据活跃 Tab 渲染对应组件
 // 12-bottom-panel-logs: logs Tab 接入真实 LogsView（替换原 LogsPlaceholder）
-// 13/14/15/16 各自替换对应占位
+// 15-bottom-panel-problems: problems Tab 接入 BottomPanelProblemsView（替换原 ProblemsPlaceholder）
+// 13/14/16 各自替换对应占位
 
 import type { BottomPanelTab } from '@shared/types/workbench';
 import { LogsView } from '@/components/bottom-panel/logs';
+import BottomPanelProblemsView from '@/components/bottom-panel/BottomPanelProblemsView';
 
 interface BottomPanelContentProps {
   activeTab: BottomPanelTab;
@@ -16,7 +18,7 @@ export default function BottomPanelContent({ activeTab }: BottomPanelContentProp
       {activeTab === 'logs' && <LogsView />}
       {activeTab === 'terminal' && <TerminalPlaceholder />}
       {activeTab === 'output' && <OutputPlaceholder />}
-      {activeTab === 'problems' && <ProblemsPlaceholder />}
+      {activeTab === 'problems' && <BottomPanelProblemsView />}
       {activeTab === 'queue' && <QueuePlaceholder />}
     </div>
   );
@@ -34,14 +36,6 @@ function OutputPlaceholder() {
   return (
     <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
       <p>输出面板预留</p>
-    </div>
-  );
-}
-
-function ProblemsPlaceholder() {
-  return (
-    <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
-      <p>⚠ 未检测到问题 — 诊断问题列表预留</p>
     </div>
   );
 }

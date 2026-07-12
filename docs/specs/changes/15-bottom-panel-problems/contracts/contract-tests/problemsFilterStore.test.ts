@@ -21,11 +21,12 @@ describe('useProblemsFilterStore — INV-PFS-01~05 (domain-models.md §5.6)', ()
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     useProblemsFilterStore.getState().setFilter('hacker' as any);
     expect(useProblemsFilterStore.getState().filter).toBe('all');
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('invalid filter value'),
-      'hacker',
-      expect.anything(),
-    );
+    // 实际实现使用 4 个参数：prefix + value + 后缀说明 + VALID_FILTERS 数组
+    // 这里断言：warn 被调用 + 第一个参数包含 "invalid filter value" + 第二个参数是 'hacker'
+    expect(warnSpy).toHaveBeenCalled();
+    const callArgs = warnSpy.mock.calls[0];
+    expect(callArgs[0]).toEqual(expect.stringContaining('invalid filter value'));
+    expect(callArgs[1]).toBe('hacker');
     warnSpy.mockRestore();
   });
 

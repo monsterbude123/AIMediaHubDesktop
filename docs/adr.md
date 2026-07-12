@@ -502,10 +502,41 @@
 
 ---
 
+## ADR-028: fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED）
+
+- **状态**: 已采纳
+- **日期**: 2026-07-12
+- **背景**: 项目已在 fullstack4TraeV8 上运行（最近 20 change 全部按 V8 规范推进），但项目级文档（config.yaml / adr / ARCHITECTURE / scaffold-roadmap / module-integration）仍声明 V7，造成主驾驶舱与技能版本不一致的文档漂移。需统一规范版本。
+- **决策**: **一次切换策略** —— fullstack4TraeV8 为唯一规范，fullstack4TraeV7 标记 DEPRECATED
+  - 保留 V7 技能调用入口（`fullstack4TraeV7` skill name 仍可加载），但默认 V8
+  - 项目级 5 文档（config.yaml L2 / adr ADR-028 / ARCHITECTURE §0 阶段表 + §1.1 模块对照 / scaffold-roadmap V8 技能版本同步 / module-integration §8 V8 治理条款）全部对齐 V8
+  - DEPRECATED 兼容期：6 个月（2026-07-12 ~ 2027-01-12）
+  - 6 阶段业务（阶段 0a/b/c + 1/1a/1b/1c + 2/3/4/5）保持不变，V8 治理的是流水线阶段表（11 phase），不涉及业务阶段
+- **替代方案**:
+  - A) 渐进式（按需增量同步）→ 拒绝，长期双轨导致主驾驶舱与技能版本持续漂移
+  - B) 混合双轨（6 个月兼容期 + V7 标 DEPRECATED）→ 接受，本 ADR-028 即此方案
+  - C) 立即废弃 V7 → 拒绝，旧 change 中残留的 V7 引用短期无法清零，破坏可追溯性
+- **后果**:
+  - ✅ 主驾驶舱 [docs/specs/.state-card.md](specs/.state-card.md) 顶部「框架」字段从 V7 升级到 V8
+  - ✅ config.yaml L2 单一事实源：遵循 V8 规范
+  - ✅ ARCHITECTURE.md §0 阶段表 V8 引用 + §1.1 V8 模块对照 + scaffold-roadmap V8 技能版本同步 + module-integration §8 V8 治理条款 = 5 项目级文档全对齐
+  - ✅ 模块文档（modules/）+ 公共契约（contracts/）+ 测试方案（test-plan/）+ CODEMAPS 无变更（已对齐 V7→V8 阶段编号）
+  - ✅ V7 技能调用入口保留，旧 change 工件（如 12/18/19 等已 Accept 归档）可继续引用 V7 阶段术语而不报错
+  - ⚠️ DEPRECATED 窗口期（2027-01-12 之前）需关注：所有新 change 必须按 V8 推进，禁止引用 V7
+  - ⚠️ V7→V8 阶段编号映射需在 [docs/standards/module-integration.md §8](standards/module-integration.md) 记录（V7 6 phase → V8 11 phase）
+- **契约引用**:
+  - [fullstack4TraeV8 SKILL.md §0 骨架流程](file:///c:/Users/septe/.trae-cn/skills/fullstack4TraeV8/SKILL.md) — V8 11 phase 流水线
+  - [fullstack4TraeV8 SKILL.md §1 相位门禁链](file:///c:/Users/septe/.trae-cn/skills/fullstack4TraeV8/SKILL.md) — V8 硬门禁表
+  - [20-docs-v8-governance .state-card.md](specs/changes/20-docs-v8-governance/.state-card.md) — 本决策执行 context
+  - [20-docs-v8-governance Completion Report](reports/20260712-doc-sync-1-20-completion-report.md) — 本决策交付凭证
+
+---
+
 ## 变更记录
 
 | 日期 | 变更 | 说明 |
 |------|------|------|
+| 2026-07-12 | 新增 ADR-028 | fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED，6 个月兼容期 2026-07-12 ~ 2027-01-12） |
 | 2026-07-11 | 新增 ADR-027 | 19-source-health-monitor 源健康度监控设计决策（被动轮询 + 现有事件聚合，零新 SSE 事件，配置化阈值走 ModuleConfigContribution 协议） |
 | 2026-07-05 | 新增 ADR-018~026 | 基于 REASONIX 调研：Agent框架/UI布局/状态管理/设计Token/测试架构/Mock Provider/Pre-push/契约门禁/验收打分 |
 | 2026-06-13 | 新增 ADR-015~017 | tracing/figment/moka 选型决策 |
