@@ -1,6 +1,7 @@
 // src/components/layout/StatusBar.tsx
 // 状态栏 — 显示连接状态、模块计数、面板开关
 // 15-bottom-panel-problems: 增量新增「🔴 N 个问题」按钮联动 BottomPanel
+// 16-bottom-panel-queue: 「📋 N 任务」按钮联动 BottomPanel Queue Tab (替换原静态 0 任务)
 // 扩展自原有 StatusBar
 
 import { useCallback } from 'react';
@@ -10,6 +11,7 @@ import { usePanelStore } from '@shared/stores/panelStore';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
 import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
 import { useProblemsData } from '@/hooks/useProblemsData';
+import { useQueueStore } from '@stores/queueStore';
 
 export default function StatusBar() {
   const bottomPanelOpen = useLayoutStore((s) => s.bottomPanelOpen);
@@ -19,6 +21,8 @@ export default function StatusBar() {
   const moduleCount = useModuleRegistryStore((s) => s.modules.size);
   const { data } = useProblemsData();
   const unresolvedCount = data?.unresolved ?? 0;
+  // 16-bottom-panel-queue: 任务计数 (实时反映 useQueueStore.tasks.size)
+  const taskCount = useQueueStore((s) => s.tasks.size);
 
   const handleToggleBottomPanel = useCallback(() => {
     toggleBottomPanel();
@@ -28,14 +32,16 @@ export default function StatusBar() {
     openModule('assets');
   }, [openModule]);
 
-  const handleOpenTasks = useCallback(() => {
-    openModule('tasks');
-    // 如果底部面板关闭则打开 + 切换到队列
-    const store = useLayoutStore.getState();
-    if (!store.bottomPanelOpen) {
-      store.toggleBottomPanel();
+  // 16-bottom-panel-queue: 「📋 N 任务」按钮 → 展开 + 切到 queue Tab
+  // spec §S5: 联动调用顺序 toggleBottomPanel() 先 → setActiveBottomPanelTab() 后
+  const handleOpenQueue = useCallback(() => {
+    const layoutStore = useLayoutStore.getState();
+    const panelStore = usePanelStore.getState();
+    if (!layoutStore.bottomPanelOpen) {
+      layoutStore.toggleBottomPanel();
     }
-  }, [openModule]);
+    panelStore.setActiveBottomPanelTab('queue');
+  }, []);
 
   // 15-bottom-panel-problems: 联动 → 展开 + 切到 problems Tab
   // spec §S3：再次点击 → 折叠（activeTab 保持 problems）
@@ -75,14 +81,16 @@ export default function StatusBar() {
           <span>{moduleCount} 模块</span>
         </button>
 
-        {/* 任务计数 */}
+        {/* 任务计数 (16-bottom-panel-queue) */}
         <button
-          onClick={handleOpenTasks}
+          onClick={handleOpenQueue}
+          data-testid="statusbar-queue-button"
           className="flex items-center gap-1 hover:text-foreground transition-colors"
           title="打开任务队列"
+          aria-label={`${taskCount} 个任务`}
         >
           <ListTodo className="w-3 h-3" />
-          <span>0 任务</span>
+          <span>📋 {taskCount} 任务</span>
         </button>
 
         {/* 15: 问题计数（spec I3） */}

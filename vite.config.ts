@@ -23,6 +23,8 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
       "@shared": path.resolve(__dirname, "./src/shared"),
+      "@api-client": path.resolve(__dirname, "./src/api-client"),
+      "@stores": path.resolve(__dirname, "./src/stores"),
     },
   },
 

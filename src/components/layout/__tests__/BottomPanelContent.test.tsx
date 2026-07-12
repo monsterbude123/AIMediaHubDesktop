@@ -41,11 +41,11 @@ describe('BottomPanelContent', () => {
     expect(screen.queryByText(/未检测到问题/)).not.toBeInTheDocument();
   });
 
-  it('activeTab="queue" 时渲染 QueuePlaceholder', () => {
+  it('activeTab="queue" 时渲染 BottomPanelQueueView（而非 QueuePlaceholder）', () => {
     render(<BottomPanelContent activeTab="queue" />);
-    expect(screen.getByText('任务')).toBeInTheDocument();
-    expect(screen.getByText('状态')).toBeInTheDocument();
-    expect(screen.getByText('进度')).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-panel-queue-view')).toBeInTheDocument();
+    // QueuePlaceholder 文本不再存在
+    expect(screen.queryByText('任务队列表格预留')).not.toBeInTheDocument();
   });
 
   it('切换 Tab 时正确更新渲染', () => {
@@ -54,6 +54,6 @@ describe('BottomPanelContent', () => {
 
     rerender(<BottomPanelContent activeTab="queue" />);
     expect(screen.queryByTestId('logs-view-mock')).not.toBeInTheDocument();
-    expect(screen.getByText('任务')).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-panel-queue-view')).toBeInTheDocument();
   });
 });
