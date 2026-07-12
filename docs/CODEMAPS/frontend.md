@@ -1,6 +1,6 @@
 # Frontend Codemap — AIGC Media Hub v3
 
-> **生成时间**: 2026-07-12（DOC SYNC #2 增量更新：15-bottom-panel-problems Review APPROVE 4.34/5.0 → 从 §2 Plan 段迁移至 §1.8 已实现段 + Store/Hook/Component/Type/Util/MSW 索引全部追加）  
+> **生成时间**: 2026-07-12（DOC SYNC #1 增量更新：16-bottom-panel-queue Plan 完成 + DOC SYNC #1 + Closure-Define → §1.9 已实现段（Plan 完成状态） + Store/Hook/Component/Type/Validator/API 索引全部追加）  
 > **数据源**: docs/specs/changes/ + src/ (镜像)  
 > **维护规则**: 每次新 change 进入 Plan 阶段 → 同步追加该 change 的模块索引
 
@@ -10,13 +10,13 @@
 
 | 维度 | 数量 |
 |------|------|
-| 活跃模块（已 Implement） | 8 (+1: 15-bottom-panel-problems, 2026-07-12 Review APPROVE 4.34/5.0) |
-| 活跃模块（Plan 完成） | 2 (-1: 15 移至已实现) |
-| 组件数 | 76+ (+9: 15 ProblemsView + 7 子组件 + 1 StatusBar 增量) |
-| Store (Zustand 5) | 9 (+1: problemsFilterStore 实施完成) |
-| Hook | 15 (+1: useProblemsData 实施完成) |
-| 类型文件 | 8 (+1: diagnostic-events.ts 镜像) |
-| 测试文件 | 30+ (+5: 15 problems 集成 + store + hook + validation + MSW) |
+| 活跃模块（已 Implement） | 8 (15-bottom-panel-problems 2026-07-12 Review APPROVE 4.34/5.0) |
+| 活跃模块（Plan 完成，含 16 阶段） | 3 (+1: 16-bottom-panel-queue, 2026-07-12 DOC SYNC #1 + Closure-Define 完成, 等 05 Accept) |
+| 组件数 | 76+ (+9: 16 容器 + 8 子组件 [QueueList/Row/Toolbar/Filter/BatchConfirm + 3 状态组件], 计划中) |
+| Store (Zustand 5) | 9 (+2: 16 queueStore + queueSortStore, 计划中) |
+| Hook | 15 (+3: 16 useQueueSse + useQueueData + useQueueActions, 计划中) |
+| 类型文件 | 8 (+1: 16 task.ts 镜像, 计划中) |
+| 测试文件 | 30+ (+5: 16 store/hook/validator/contract test, 计划中) |
 
 ---
 
@@ -153,7 +153,7 @@
 | `src/components/bottom-panel/__tests__/states/ProblemsSkeleton.test.tsx` | Skeleton test — 3 tests | — |
 | `e2e/e2e-15-problems-view.spec.ts` | E2E test — 3 tests (E1 启动 + E2 联动 + E5 持久化) + 3 视觉证据 | — |
 
-**契约来源**: `docs/archive/done/15-bottom-panel-problems/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules) + 4 contract-test 文件 (api-contracts.test.ts + problemsFilterStore.test.ts + validation.test.ts + README.md)，2026-07-09 Accept  
+**契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules) + 4 contract-test 文件 (api-contracts.test.ts + problemsFilterStore.test.ts + validation.test.ts + README.md)，2026-07-09 Accept  
 **复用模式**: 12 已有 react-query 集成模式 + 10-app-shell 的 panelStore 强类型 `setActiveBottomPanelTab` + 18 已有 `diagnosticsApiClient` (复用 baseUrl = /api) + 12 既有 `useLogStream` 30s 轮询 + 02 已有 Problems 视觉规范 (复用 10 原型图 5)  
 **关键不变量**: 
 - **INV-15-PFS-01~05**: 持久化 key=`amh-problems-filter` + 非法值降级 + setFilter enum 校验
@@ -172,6 +172,64 @@
 
 **模块文档**: `docs/modules/15-bottom-panel-problems.md` (DOC SYNC #2 新建)
 
+### 1.9 16-bottom-panel-queue (v3.0.0-alpha, 2026-07-12 DOC SYNC #1 + Closure-Define 完成, 等 05-task-queue Accept)
+
+> **消费方契约已锁**: 100% 字面消费 05-task-queue 的 `/api/tasks/*` 端点（5 必需 + 3 可选）+ 8 SSE 事件（camelCase + snake_case 兼容）  
+> **Plan 完成**: design.md D1-D7 决策 + tasks.md 7 阶段 24 任务（20 [NOW] + 4 [BLOCKED-05]）+ 批次划分（批次 A 立即可写 + 批次 B 硬阻塞等 05 Accept）  
+> **DOC SYNC #1 + Closure-Define 完成**: 29 文件清单（8 组件 + 3 状态组件 + 2 store + 3 hook + 1 api-client + 6 validators + 1 types + 5 测试文件） + 5 P0 + 3 P1 闭环清单（2026-07-12）
+
+| 路径 | 职责 | 入口 |
+|------|------|------|
+| `src/components/bottom-panel/queue/BottomPanelQueueView.tsx` | 容器 — 4 状态分发 (loading/error/empty/ready) + useQueueData + useQueueSse(active) + 视图状态派生 (deriveQueueViewState) | `BottomPanelQueueView` |
+| `src/components/bottom-panel/queue/QueueList.tsx` | 列表 — useMemo 倒序 (I2 稳定 key=`task.id`) + 5 emoji 渲染 (🔄/⏳/✅/❌/⏸) + 批量选择 checkbox | `QueueList` |
+| `src/components/bottom-panel/queue/QueueRow.tsx` | 单行 — 进度条 + 6 操作按钮 (按状态动态显示 cancel/retry/pause/resume) + Tooltip 截断 | `QueueRow` |
+| `src/components/bottom-panel/queue/QueueToolbar.tsx` | 工具栏 — 排序下拉 + 4 批量按钮 (暂停/恢复/取消/清除已完成) + 「已选 N 项」+ serializeToMarkdown | `QueueToolbar` |
+| `src/components/bottom-panel/queue/QueueFilter.tsx` | 过滤下拉 — 状态过滤 (all/pending/running/paused/completed/failed) + role="radio" + aria-checked (P1 可选) | `QueueFilter` |
+| `src/components/bottom-panel/queue/BatchConfirmDialog.tsx` | 4 种批量操作确认对话框 — shadcn/ui AlertDialog + 风险等级提示 | `BatchConfirmDialog` |
+| `src/components/bottom-panel/queue/EmptyQueueState.tsx` | 空态 — ✨「队列为空」+ 副文案 | `EmptyQueueState` |
+| `src/components/bottom-panel/queue/QueueSkeleton.tsx` | 加载 — 3 行灰色骨架 (pulse 动画) | `QueueSkeleton` |
+| `src/components/bottom-panel/queue/QueueErrorState.tsx` | 错误 — 🔴「加载队列失败」+ 重试按钮 | `QueueErrorState` |
+| `src/stores/queueStore.ts` | Zustand 5 — `tasks: Map<id, Task>` + 11 actions (upsertTask/batchUpdate/optimisticUpdate/rollbackUpdate/setSseConnected/clearCompleted/reset) + 不持久化（任务数据权威源是后端） | `useQueueStore` |
+| `src/stores/queueSortStore.ts` | Zustand 5 + persist, key=`amh-queue-filter`, version=1 + 非法值降级（parseQueueSort fallback 默认）+ 4 排序策略 | `useQueueSortStore` |
+| `src/hooks/useQueueSse.ts` | React Hook — EventSource 订阅生命周期 + cleanup 关闭 + onerror 自动重连 + INV-005 切 Tab 关闭 + 兼容 camelCase + snake_case 事件名 | `useQueueSse` |
+| `src/hooks/useQueueData.ts` | React Hook — 数据挂载 + 初始 fetch + SSE 增量更新 + INV-003 < 16ms 增量更新 | `useQueueData` |
+| `src/hooks/useQueueActions.ts` | React Hook — 乐观更新 (cancel/retry/pause/batchPause) + rollback + snapshot 模式 + 失败回退 | `useQueueActions` |
+| `src/api-client/queue.ts` | 5 必需 + 3 可选端点（fetchTasks/cancelTask/retryTask/pauseTask/batchPause/deleteCompleted/getTask）+ URLSearchParams 多值序列化 + validateFetchParams 客户端预校验 | `queueApi` |
+| `src/shared/validators/task.ts` | isValidTaskStatus + isValidTaskPriority + Task 字段类型守卫 | — |
+| `src/shared/validators/taskStateMachine.ts` | canTransition 状态机校验（pending→running→paused/completed/failed 合法转换 + 反向非法）| — |
+| `src/shared/validators/queueView.ts` | deriveQueueViewState (loading/error/empty/ready) + 4 状态判定阈值 | — |
+| `src/shared/validators/queueSort.ts` | sortTasks 4 策略 (newest/oldest/priority/status) + 稳定排序 | — |
+| `src/shared/validators/queueBatch.ts` | countBatchable + validateBatchTargets + 4 批量操作前置校验 | — |
+| `src/shared/validators/queueInvariants.ts` | verifyQueueInvariants (DEV 模式) + 7 invariants 运行时检查 | — |
+| `src/shared/types/task.ts` | Task / TaskStatus 联合类型 (7 状态: pending/running/paused/completed/failed/cancelled/cancelling) + TaskPriority 4 级别 + 占位声明（05 实施后 import 替换） | — |
+| `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<QueuePlaceholder />` → `<BottomPanelQueueView />` | — |
+| `src/components/layout/StatusBar.tsx` | 增量 — 「📋 N 任务」按钮 + handleOpenQueue 联动 (toggleBottomPanel + setActiveBottomPanelTab('queue') 同 15 S3 模式) | `StatusBar` |
+| `src/stores/__tests__/queueStore.test.ts` | Store test — 11 actions + Map 行为 + optimistic rollback (批次 A [NOW]) | — |
+| `src/stores/__tests__/queueSortStore.test.ts` | Store test — persist + migrate + 非法值降级 (批次 A [NOW]) | — |
+| `src/hooks/__tests__/useQueueSse.test.ts` | Hook test — EventSource lifecycle + 自动重连 + cleanup (批次 A [NOW]) | — |
+| `src/shared/validators/__tests__/taskStateMachine.test.ts` | Validator test — 状态机转换 + 非法转换拒绝 (批次 A [NOW]) | — |
+| `src/api-client/__tests__/fetchTasks.contract.test.ts` | Contract test — 8 契约断言 (URL/params/response shape) (批次 A [NOW] 骨架) | — |
+
+**契约来源**: `docs/specs/changes/16-bottom-panel-queue/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules)，2026-07-09 Accept  
+**复用模式**: 12 既有 sse-bridge (10s 断线检测 + 自动重连) + 15 已有 Zustand persist 模式 (amh-problems-filter → amh-queue-filter) + 15 已有 StatusBar 联动 (S3 模式) + 10 已有 BottomPanel 容器 + panelStore 强类型 + 11 协调规范 (5 Tab 共享 UI 规范)  
+**关键不变量**: 
+- **INV-001**: 排序持久化 (queueSortStore key=`amh-queue-filter` + 非法值降级)
+- **INV-002**: 稳定 key=`task.id` (无 index 兜底) (QueueList L24-30 useMemo)
+- **INV-003**: SSE 增量更新 < 16ms (60 FPS, useQueueData 增量更新路径)
+- **INV-004**: 乐观更新一致性 (snapshot 模式 + rollback on failure)
+- **INV-005**: 切 Tab 关闭 SSE (useQueueSse active=false 时 cleanup EventSource)
+- **INV-006**: 状态机合法性 (canTransition 拒绝非法转换)
+- **INV-007**: 视图状态派生唯一性 (deriveQueueViewState 单一来源，4 状态互斥)
+
+**关键数据**: 7 维度设计 D1-D7 决策（批次 A/B 划分 + 5 P0 + 3 P1 闭环） + 29 文件清单 + 24 任务（20 [NOW] + 4 [BLOCKED-05]）  
+**已知 Closure-Define 闭环**: 
+- **5 P0 必闭环**: 核心渲染 / SSE 实时 / 取消乐观更新 / StatusBar 联动 / 空数据严格判定
+- **3 P1 可选**: 重试流程 / 批量操作 / 排序持久化
+
+**模块文档**: `docs/modules/16-bottom-panel-queue.md` (DOC SYNC #1 新建 2026-07-12)  
+**closure-checklist**: `docs/specs/changes/16-bottom-panel-queue/closure-checklist.md` (Closure-Define 新建 2026-07-12)  
+**🛑 硬阻塞铁律**: 05-task-queue Accept 前，**批次 B 4 任务不可启**（state-card L69-81 + closure-checklist §3.4 [BLOCKED-05] 任务清单）
+
 ---
 
 ## 2. 计划中模块（📐 Plan 完成，待 Implement）
@@ -183,17 +241,9 @@
 | `src/pages/ModelsPage.tsx` | B 级 Workbench 模块入口 (icon=Boxes, order=60), 懒加载 | — |
 | `src/components/models/` | 12 UI 组件 (ModelCard/ModelDetail/FilterBar/ScannerDialog/TagPicker/DependencyList/RecommendPanel/ArchiveDialog/DiskUsagePanel/DownloadDialog/JSONViewer/OrphanList) | — |
 
-### 2.2 16-bottom-panel-queue (v3.0.0-alpha, Contract 完成, 等 05 Accept)
-
-| 路径 | 职责 | 入口 |
-|------|------|------|
-| `src/components/bottom-panel/QueueView.tsx` | 任务队列列表 + 实时进度 + 取消 + 筛选 | `QueueView` |
-| `src/components/bottom-panel/queue/queueFilterStore.ts` | Zustand 5 — 过滤参数 (status/pool/source) | — |
-| `src/components/bottom-panel/queue/__tests__/fetchTasks.contract.test.ts` | 8 契约 test | — |
-
 ---
 
-## 3. Zustand Stores 索引（8 个）
+## 3. Zustand Stores 索引（10 个）
 
 | Store | 路径 | 状态 | Change |
 |-------|------|------|--------|
@@ -205,10 +255,12 @@
 | `useModuleRegistryStore` | `src/shared/stores/moduleRegistryStore.ts` | 模块注册表 (Map-based) | 10 |
 | `useLogFilterStore` | `src/shared/stores/logFilterStore.ts` | 日志过滤参数 (level/source/text) | **12** ⭐ |
 | `useProblemsFilterStore` | `src/components/bottom-panel/problems/problemsFilterStore.ts` | 问题过滤参数 (level/source/resolved) | **15** ⭐ |
+| `useQueueStore` | `src/stores/queueStore.ts` | 任务队列业务态 (`tasks: Map<id, Task>` + 11 actions, 不持久化) | **16** ⭐ |
+| `useQueueSortStore` | `src/stores/queueSortStore.ts` | 任务队列排序偏好 (persist key=`amh-queue-filter` + 4 排序策略) | **16** ⭐ |
 
 ---
 
-## 4. React Hooks 索引（13 个）
+## 4. React Hooks 索引（16 个）
 
 | Hook | 路径 | 用途 | Change |
 |------|------|------|--------|
@@ -221,6 +273,10 @@
 | `useDragTab` | `useDragTab.ts` | Tab 拖拽 | 10 |
 | `useWorkbenchShortcuts` | `useWorkbenchShortcuts.ts` | 快捷键 | 10 |
 | `useLogStream` | `useLogStream.ts` | SSE 日志流 + 重连 | **12** ⭐ |
+| `useProblemsData` | `useProblemsData.ts` | React Query + 30s 轮询 + 11 INV-VR-* 校验 | **15** ⭐ |
+| `useQueueSse` | `useQueueSse.ts` | SSE 任务队列事件 + 自动重连 + 切 Tab 关闭 (INV-005) | **16** ⭐ |
+| `useQueueData` | `useQueueData.ts` | 数据挂载 + 初始 fetch + SSE 增量更新 (INV-003 < 16ms) | **16** ⭐ |
+| `useQueueActions` | `useQueueActions.ts` | 乐观更新 (cancel/retry/pause/batchPause) + snapshot rollback (INV-004) | **16** ⭐ |
 
 ---
 
