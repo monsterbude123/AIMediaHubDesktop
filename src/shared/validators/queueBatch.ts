@@ -11,6 +11,7 @@ export interface BatchCounts {
   failed: number;
   completed: number;
   cancelled: number;
+  cancelling: number;
 }
 
 /**
@@ -25,6 +26,7 @@ export function countBatchable(tasks: Iterable<Task>): BatchCounts {
     failed: 0,
     completed: 0,
     cancelled: 0,
+    cancelling: 0,
   };
   for (const t of tasks) {
     counts[t.status]++;

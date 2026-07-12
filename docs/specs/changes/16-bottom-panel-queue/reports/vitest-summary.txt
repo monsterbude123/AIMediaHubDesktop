@@ -1,0 +1,31 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.6 [39m[90mD:/workspace/ai-dev/AIGCMediaDesktop[39m
+
+ [31m❯[39m src/shared/validators/__tests__/queueBatch.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 19[2mms[22m[39m
+[31m   [31m×[31m countBatchable[2m > [22m空列表: 全部 0[39m[32m 14[2mms[22m[39m
+[31m     → expected { running: +0, pending: +0, …(5) } to deeply equal { running: +0, pending: +0, …(4) }[39m
+[31m   [31m×[31m countBatchable[2m > [22m混合状态: 按状态正确分组[39m[32m 2[2mms[22m[39m
+[31m     → expected { running: 2, pending: 1, …(5) } to deeply equal { running: 2, pending: 1, …(4) }[39m
+   [32m✓[39m countBatchable[2m > [22m同状态: 全部计入对应字段[32m 1[2mms[22m[39m
+   [32m✓[39m countBatchable[2m > [22m支持 Iterable 输入 (Map.values())[32m 0[2mms[22m[39m
+[90mstdout[2m | src/__tests__/main.test.ts[2m > [22m[2mmain.tsx — C16-fix Tauri 运行时探测 side effect[2m > [22m[2mV-MAIN-01: __TAURI_INTERNALS__.invoke 存在 → globalThis.isTauri 被设置（关键修复路径）
+[22m[39m[DBG-tauriDetect] module-loaded {
+  hasINTERNALS: [33mtrue[39m,
+  hasIPC: [33mfalse[39m,
+  hasTAURI: [33mfalse[39m,
+  globalThisIsTauri: [33mtrue[39m
+}
+
+[90mstdout[2m | src/__tests__/main.test.ts[2m > [22m[2mmain.tsx — C16-fix Tauri 运行时探测 side effect[2m > [22m[2mV-MAIN-01: __TAURI_INTERNALS__.invoke 存在 → globalThis.isTauri 被设置（关键修复路径）
+[22m[39m[DBG-main] before-createRoot { hasRoot: [33mfalse[39m }
+[DBG-main] after-createRoot
+
+[90mstdout[2m | src/__tests__/main.test.ts[2m > [22m[2mmain.tsx — C16-fix Tauri 运行时探测 side effect[2m > [22m[2mV-MAIN-02: __TAURI_IPC__ 存在 → globalThis.isTauri 被设置（兜底层 1）
+[22m[39m[DBG-tauriDetect] module-loaded {
+  hasINTERNALS: [33mfalse[39m,
+  hasIPC: [33mtrue[39m,
+  hasTAURI: [33mfalse[39m,
+  globalThisIsTauri: [33mtrue[39m
+}
+
+[90mstdout[2m | src/__tests__/main.test.ts[2m > [22m[2mmain.tsx — C16-fix Tauri 运行时探测 side effect[2m > [22m[2mV-MAIN-02: __TAURI_IPC__ 存在 → globalThis.isTauri 被设置（兜底层 1）

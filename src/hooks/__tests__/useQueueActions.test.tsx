@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useQueueActions } from '../useQueueActions';
 import { useQueueStore } from '@stores/queueStore';
-import { queueApi, batchPauseWithFallback } from '@api-client/queue';
+import { queueApi } from '@api-client/queue';
 import type { Task } from '@shared/types/task';
 
 // ── 工具: 生成测试用 Task ──

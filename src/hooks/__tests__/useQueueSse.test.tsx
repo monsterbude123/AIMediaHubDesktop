@@ -3,7 +3,7 @@
 // Authority: docs/specs/changes/16-bottom-panel-queue/contracts/events.md §1.2
 // M2-T4 [TDD] [CONTRACT_TEST] — 8+ 用例覆盖 8 事件 + 生命周期
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import {
   useQueueSse,

@@ -3,7 +3,7 @@
 // Authority: docs/specs/changes/16-bottom-panel-queue/contracts/domain-models.md §2.4
 // M2-T2 [TDD] — 7+ 用例覆盖 11 actions + 7 invariants
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useQueueStore, TASKS_MAX, selectTasksCount } from '../queueStore';
 import { setUseMockApi } from '@api-client/queue';
 import type { Task } from '@shared/types/task';

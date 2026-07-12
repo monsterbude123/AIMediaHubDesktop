@@ -28,6 +28,7 @@ describe('countBatchable', () => {
       failed: 0,
       completed: 0,
       cancelled: 0,
+      cancelling: 0,
     });
   });
 
@@ -48,6 +49,7 @@ describe('countBatchable', () => {
       completed: 1,
       paused: 1,
       cancelled: 1,
+      cancelling: 0,
     });
   });
 

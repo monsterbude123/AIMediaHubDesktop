@@ -3,7 +3,7 @@
 // Authority: spec §S1 + §S3 + §S4 + prototypes/queue-view.md §3
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import QueueRow from '../QueueRow';
 import type { Task } from '@shared/types/task';
 

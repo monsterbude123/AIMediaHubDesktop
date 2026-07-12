@@ -5,7 +5,7 @@
 // 11 invariants: domain-models.md §2.5 (I1-I7)
 
 import { create } from 'zustand';
-import type { Task, TaskStatus } from '@shared/types/task';
+import type { Task } from '@shared/types/task';
 import { isValidTaskStatus, clampProgress, isValidProgress } from '@shared/validators/task';
 import { canTransition } from '@shared/validators/taskStateMachine';
 import { verifyQueueInvariants } from '@shared/validators/queueInvariants';

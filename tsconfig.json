@@ -24,7 +24,9 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@api-client/*": ["./src/api-client/*"],
+      "@stores/*": ["./src/stores/*"]
     }
   },
   "include": ["src"],

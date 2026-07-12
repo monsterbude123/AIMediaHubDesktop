@@ -8,7 +8,6 @@ import BottomPanelQueueView from '../BottomPanelQueueView';
 import { useQueueStore } from '@stores/queueStore';
 import { useQueueSortStore } from '@stores/queueSortStore';
 import { usePanelStore } from '@shared/stores/panelStore';
-import { queueApi } from '@api-client/queue';
 import type { Task } from '@shared/types/task';
 
 // Mock useQueueSse + useQueueData to isolate component from network/SSE

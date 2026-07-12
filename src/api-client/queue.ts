@@ -5,9 +5,8 @@
 // 路径: src/api-client/queue.ts (与 logsApi/diagnosticsApi 同级)
 
 import type { Task, TaskStatus } from '@shared/types/task';
-import { isValidTaskStatus, isValidProgress } from '@shared/validators/task';
+import { isValidTaskStatus } from '@shared/validators/task';
 import { ApiRequestError } from '@shared/types/common';
-import { apiClient } from '@shared/api-client';
 
 // ============================================================================
 // 类型定义
@@ -70,7 +69,6 @@ const DEFAULT_LIMIT = 200;
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 200;
 const BATCH_MAX = 100;
-const PROGRESS_FETCH_TIMEOUT_MS = 30_000;
 
 // ============================================================================
 // 参数校验 (validation-rules §6)
@@ -97,11 +95,6 @@ export function validateFetchParams(params?: FetchTasksParams): FetchTasksParams
 // ============================================================================
 // 错误辅助函数
 // ============================================================================
-
-function buildErrorResponse(status: number, fallback: string): Error {
-  // 复用 apiClient.request 的错误处理语义: 抛出 Error 含后端 message
-  return new Error(fallback || `HTTP ${status}`);
-}
 
 async function safeReadErrorMessage(res: Response): Promise<string> {
   try {
@@ -174,12 +167,8 @@ function generateMockTasks(count: number, statuses: TaskStatus[]): Task[] {
 
 async function realFetchTasks(params?: FetchTasksParams): Promise<FetchTasksResponse> {
   const validated = validateFetchParams(params);
-  const query: Record<string, string | number | undefined> = {
-    limit: validated.limit,
-  };
   if (validated.status && validated.status.length > 0) {
-    // 多值参数需要使用 URLSearchParams.append 序列化, 但 apiClient.get 用对象
-    // 这里改用 fetch 直传 query string (与 logsApi.getLogs 同模式)
+    // 多值参数需要使用 URLSearchParams.append 序列化
   }
   const base = QUEUE_API_BASE.replace(/\/$/, '');
   const search = new URLSearchParams();
