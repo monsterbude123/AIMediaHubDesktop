@@ -64,7 +64,7 @@
 | 本地增量原型（5 状态 + 乐观更新 + 空/加载/错误）| [prototypes/queue-view.md](prototypes/queue-view.md) 图 A-E | 实施时严格按图实现 |
 | 5 Tab 共享 UI 规范 | [11-bottom-panel-shared state-card](docs/specs/changes/11-bottom-panel-shared/.state-card.md) §1-2 | emoji 规范 + 空状态文案 + Zustand persist key 命名 |
 | 12 归档 SSE 模式 | [archive/done/12-bottom-panel-logs/contracts/events.md](docs/archive/done/12-bottom-panel-logs/contracts/events.md) | EventSource 生命周期参考 |
-| 15 协调模式 | [docs/specs/changes/15-bottom-panel-problems/](docs/specs/changes/15-bottom-panel-problems/) | Zustand persist + 状态联动参考 |
+| 15 协调模式 | [docs/archive/done/15-bottom-panel-problems/](docs/archive/done/15-bottom-panel-problems/) | Zustand persist + 状态联动参考 |
 | Task / TaskStatus / TaskPriority 类型 | 03-task-queue.md §3-4 + spec §6.1 | 占位声明，05 实施后 `import` 替换 |
 
 ---
@@ -532,7 +532,7 @@ src/shared/validators/
 | 6 | `docs/adr.md` | ❌ **无影响** | 复用现有 ADR（5 Store + SSE + CustomEvent）|
 | 7 | `docs/specs/changes/10-app-shell/contracts/api-contracts.md` | ❌ **无影响** | panelStore 只读消费 |
 | 8 | `docs/specs/changes/11-bottom-panel-shared/.state-card.md` | ⚠️ **轻微协调** | 11 协调 change 需落定 5 Tab UI 规范（已 Intake 阶段）|
-| 9 | `docs/specs/changes/15-bottom-panel-problems/` | ⚠️ **参考复用** | StatusBar 联动模式 + Zustand persist 模式 |
+| 9 | `docs/archive/done/15-bottom-panel-problems/` | ⚠️ **参考复用** | StatusBar 联动模式 + Zustand persist 模式 |
 | 10 | `docs/archive/done/12-bottom-panel-logs/` | ⚠️ **参考复用** | SSE + 列表 + 过滤 + Zustand persist 模式 |
 | 11 | `docs/specs/changes/16-bottom-panel-queue/proposal.md` | ❌ **已存在** | 不修改 |
 | 12 | `docs/specs/changes/16-bottom-panel-queue/specs/queue-view/spec.md` | ❌ **已存在** | 不修改 |

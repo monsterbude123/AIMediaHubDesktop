@@ -251,7 +251,7 @@
 
 | # | Task | 标记 | 估时 | 依赖 | 契约引用 |
 |---|------|:----:|------|------|----------|
-| 7.4.1 | 修改 `docs/specs/changes/15-bottom-panel-problems/.state-card.md` L49 — `⏳` → `✅` + 推进到 design → implement | 🟢 GREEN | 3min | 7.3.5 | [design.md §0.1](./design.md) |
+| 7.4.1 | 修改 `docs/archive/done/15-bottom-panel-problems/.state-card.md` L49 — `⏳` → `✅` + 推进到 design → implement | 🟢 GREEN | 3min | 7.3.5 | [design.md §0.1](./design.md) |
 | 7.4.2 | 重建 `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` — `python build-index.py --docs-dir docs/` | 🟢 GREEN | 2min | 7.4.1 | [design.md §5 #10](./design.md) |
 | 7.4.3 | `bash scripts/dev-service.sh health` — 验证应用运行 | 🟢 GREEN | 5min | 7.4.2 | AGENTS.md §3 |
 
@@ -424,7 +424,7 @@
 | 19 | `src/__tests__/bottom-panel/*.test.tsx` (6 文件) | **新增** | C1-C7 | 4-6 |
 | 20 | `src/__tests__/bottom-panel/states/*.test.tsx` (3 文件) | **新增** | C1, C5 | 6.1.4 |
 | 21 | `e2e/15-bottom-panel-problems/e2e-E{1,2,3,4}-*.spec.ts` (4 文件) | **新增** | C1-C7 | 7.3 |
-| 22 | `docs/specs/changes/15-bottom-panel-problems/.state-card.md` | **修改** | — | 7.4.1 |
+| 22 | `docs/archive/done/15-bottom-panel-problems/.state-card.md` | **修改** | — | 7.4.1 |
 | 23 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | **自动重建** | — | 7.4.2 |
 
 **总计**: 18 个新增源码文件 + 5 个新增测试目录文件 + 5 个修改 + 1 个自动重建 + 1 个状态卡修正

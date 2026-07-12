@@ -908,7 +908,7 @@ e2e/
 | 6 | `docs/ARCHITECTURE.md` | **无变更**（15 是 BottomPanel 5 Tab 之一，不新增模块）| N/A | — |
 | 7 | `docs/modules/` | **无变更**（不新增模块文档，15 是 10 BottomPanel 增量）| N/A | — |
 | 8 | `docs/adr.md` | **无变更**（D1-D8 属 change 级别，非架构级）| N/A | — |
-| 9 | `docs/specs/changes/15-bottom-panel-problems/.state-card.md` L49 | 漂移修正：`⏳` → `✅` | DOC SYNC #1 修正 | 🔴 必须 |
+| 9 | `docs/archive/done/15-bottom-panel-problems/.state-card.md` L49 | 漂移修正：`⏳` → `✅` | DOC SYNC #1 修正 | 🔴 必须 |
 | 10 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | 自动重建（build-index.py）| DOC SYNC #1 自动 | 🔴 必须 |
 | 11 | `e2e/15-bottom-panel-problems/` | 新建 4 个 E2E 文件 | 实施时建 | 🟡 阶段 7 |
 
@@ -972,7 +972,7 @@ e2e/
 | `src/__tests__/bottom-panel/*.test.tsx` | TSX | **新增** | G2 集成测试 6 文件 |
 | `src/__tests__/bottom-panel/states/*.test.tsx` | TSX | **新增** | G3 状态组件测试 3 文件 |
 | `e2e/15-bottom-panel-problems/e2e-E{1,2,3,4}-*.spec.ts` | TS | **新增** | G4 E2E 4 文件 |
-| `docs/specs/changes/15-bottom-panel-problems/.state-card.md` | MD | **修改** | 状态推进：spec → design → implement |
+| `docs/archive/done/15-bottom-panel-problems/.state-card.md` | MD | **修改** | 状态推进：spec → design → implement |
 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | MD/SQLite | **自动重建** | build-index.py |
 
 **总计**: 18 个新文件 + 3 个修改文件 + 1 个自动重建

@@ -35,7 +35,7 @@
 
 ## 2. 4 端点契约（与 15 消费方字面一致）
 
-> **消费方契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` §1.1.1/1.2.1/1.3.1/1.4.1
+> **消费方契约来源**: `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` §1.1.1/1.2.1/1.3.1/1.4.1
 > **D1 决策**: 路由前缀 `/api/diagnostic/*`（不带 v1，user-approved；与既有 `/api/v1/*` 命名约定有偏差但被 D1 显式接受）
 
 ### 2.1 C1 — GET /api/diagnostic/issues（列出问题）
@@ -308,7 +308,7 @@ CREATE INDEX idx_diag_created  ON diagnostic_issues(created_at DESC);
 
 ### 12.3 消费方契约（15 锁契约）
 
-- `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` §1.1-1.4
+- `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` §1.1-1.4
 
 ### 12.4 实施代码
 

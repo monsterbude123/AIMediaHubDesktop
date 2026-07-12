@@ -153,7 +153,7 @@
 | `src/components/bottom-panel/__tests__/states/ProblemsSkeleton.test.tsx` | Skeleton test — 3 tests | — |
 | `e2e/e2e-15-problems-view.spec.ts` | E2E test — 3 tests (E1 启动 + E2 联动 + E5 持久化) + 3 视觉证据 | — |
 
-**契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules) + 4 contract-test 文件 (api-contracts.test.ts + problemsFilterStore.test.ts + validation.test.ts + README.md)，2026-07-09 Accept  
+**契约来源**: `docs/archive/done/15-bottom-panel-problems/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules) + 4 contract-test 文件 (api-contracts.test.ts + problemsFilterStore.test.ts + validation.test.ts + README.md)，2026-07-09 Accept  
 **复用模式**: 12 已有 react-query 集成模式 + 10-app-shell 的 panelStore 强类型 `setActiveBottomPanelTab` + 18 已有 `diagnosticsApiClient` (复用 baseUrl = /api) + 12 既有 `useLogStream` 30s 轮询 + 02 已有 Problems 视觉规范 (复用 10 原型图 5)  
 **关键不变量**: 
 - **INV-15-PFS-01~05**: 持久化 key=`amh-problems-filter` + 非法值降级 + setFilter enum 校验

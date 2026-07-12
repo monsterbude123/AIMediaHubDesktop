@@ -218,13 +218,13 @@
 | **db/migrations/015** | `src-tauri/src/db/migrations/015_diagnostic_issues.sql` | 1 张表 `diagnostic_issues`（9 列 + CHECK 约束）+ 2 索引 (`idx_diag_resolved` / `idx_diag_created`) | 🟢 已实现 |
 | **前端 types/diagnostic** | `src/shared/types/diagnostic.ts` | DiagnosticIssue / DiagnosticLevel / DiagnosticSource / ListIssuesParams（消费 15 契约） | 🟢 已实现 |
 | **前端 diagnosticApi** | `src/shared/api-client.ts` | 4 方法：list / deleteOne / clearResolved / exportZip | 🟢 已实现 |
-| **15 消费方契约** | `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` | 字面引用 `/api/diagnostics/*` 4 端点（19 M1 迁移后）— 18 实施后**消费方零回流** | 🟢 已验证（15 校准就绪） |
+| **15 消费方契约** | `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` | 字面引用 `/api/diagnostics/*` 4 端点（19 M1 迁移后）— 18 实施后**消费方零回流** | 🟢 已验证（15 校准就绪） |
 
 > **变更范围**: 5 个后端文件 + 2 个前端文件 + 1 张新表（`diagnostic_issues`）+ 1 个新依赖（`zip = "2"` deflate）。**Review 4.43/5.0 APPROVE**：4 端点 + 9 字段 + 11 错误场景 100% 字面契约对齐 + 13 单元 + 18 contract test = 31/31 通过 + 9 RED→GREEN bug 修复 + emit 公共 API 签名锁定。详见 [acceptance-scorecard](../archive/done/18-diagnostic-issues-api/acceptance-scorecard.md) + [modules/08-diagnostic.md](modules/08-diagnostic.md)（本次 DOC SYNC #2 新建）。
 
 #### 15-bottom-panel-problems 新增模块（✅ Implement 完成，Review 4.34/5.0 APPROVED）
 
-> **DOC SYNC #2 完成**（2026-07-12，doc-updater 委派）。详见 [15-bottom-panel-problems](../specs/changes/15-bottom-panel-problems/) + [acceptance-scorecard](../specs/changes/15-bottom-panel-problems/acceptance-scorecard.md) + [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md)（本次新建）。
+> **DOC SYNC #2 完成**（2026-07-12，doc-updater 委派）。详见 [15-bottom-panel-problems](../archive/done/15-bottom-panel-problems/) + [acceptance-scorecard](../archive/done/15-bottom-panel-problems/acceptance-scorecard.md) + [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md)（本次新建）。
 
 | 模块 | 目录 | 职责 | 状态 |
 |------|------|------|:------:|

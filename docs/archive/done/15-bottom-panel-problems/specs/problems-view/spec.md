@@ -265,7 +265,7 @@ useProblemsFilterStore.setFilter 内部:
 6. ✅ BottomPanel TabBar 高亮 "问题" Tab
 7. ✅ 列表显示 3 条问题（倒序：最新在前）
 8. ✅ 列表首列 emoji：1 个 🔴 + 1 个 ⚠️ + 1 个 ℹ️
-9. 截图存档 → docs/specs/changes/15-bottom-panel-problems/e2e-screenshots/E1-default-view.png
+9. 截图存档 → docs/archive/done/15-bottom-panel-problems/e2e-screenshots/E1-default-view.png
 ```
 
 ### E2: StatusBar 联动完整路径（折叠→展开+切 Tab→再次点击折叠）
@@ -537,7 +537,7 @@ src/hooks/
 | # | 必做 |
 |---|------|
 | CR-1 | 确认 §0.3 标注的 4 个 API 端点已实现并就位（关键路径）|
-| CR-2 | 在 `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` 落地 §7 的类型定义 |
+| CR-2 | 在 `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` 落地 §7 的类型定义 |
 | CR-3 | 与后端实现者对齐 `DiagnosticIssue` 字段（如 `resolved` 是否在 GET 响应中，或需要单独 endpoint）|
 | CR-4 | 与后端实现者对齐导出 ZIP 的内部结构（meta.json + incidents.json？）|
 | CR-5 | 编写 contract test 骨架（5 用例起步：get/delete/export/filter 持久化/store 校验）|

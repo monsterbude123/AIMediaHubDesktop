@@ -7,7 +7,7 @@
 > **提供方**: 18-diagnostic-issues-api（Rust/Axum/SQLite + 4 端点 + emit 公共 API）
 > **父变更**: 10-app-shell ✅ Accept（BottomPanel 容器）· 18-diagnostic-issues-api ✅ Accept（4 端点已实现）
 > **协调 change**: 11-bottom-panel-shared（UI 规范）· 07-diagnostic-feedback ✅ 归档（FeedbackIncident 数据模型参考）
-> **关联**: [spec.md](../specs/changes/15-bottom-panel-problems/specs/problems-view/spec.md) · [design.md](../specs/changes/15-bottom-panel-problems/design.md) · [acceptance-scorecard](../specs/changes/15-bottom-panel-problems/reports/acceptance-scorecard.md) · [modules/08-diagnostic.md](08-diagnostic.md)（提供方契约）
+> **关联**: [spec.md](../archive/done/15-bottom-panel-problems/specs/problems-view/spec.md) · [design.md](../archive/done/15-bottom-panel-problems/design.md) · [acceptance-scorecard](../archive/done/15-bottom-panel-problems/reports/acceptance-scorecard.md) · [modules/08-diagnostic.md](08-diagnostic.md)（提供方契约）
 
 ---
 
@@ -46,7 +46,7 @@ BottomPanel 容器（10-app-shell）已 Accept，「问题」Tab 当前为 `Prob
 
 ## 2. 4 端点契约（消费 18 提供方契约）
 
-> **消费方契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` §1.1.1/1.2.1/1.3.1/1.4.1
+> **消费方契约来源**: `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` §1.1.1/1.2.1/1.3.1/1.4.1
 > **提供方契约来源**: [modules/08-diagnostic.md](08-diagnostic.md) §2 + `docs/specs/changes/18-diagnostic-issues-api/contracts/`
 > **消费方零回流**: 100% 字面引用 `/api/diagnostics/*`（18 Accept 4.43/5.0 后 15 实施零修改契约）
 
@@ -89,7 +89,7 @@ BottomPanel 容器（10-app-shell）已 Accept，「问题」Tab 当前为 `Prob
 
 ## 3. 数据模型（TypeScript 镜像）
 
-> **权威来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/domain-models.md` §2-3
+> **权威来源**: `docs/archive/done/15-bottom-panel-problems/contracts/domain-models.md` §2-3
 > **TS 镜像位置**: `src/types/diagnostic.ts` + `src/types/diagnostic-events.ts`
 
 ```typescript
@@ -222,7 +222,7 @@ error    → useProblemsData.isError === true
 
 ## 6. 错误处理（5 错误码 + 4 fallback）
 
-> **契约来源**: `docs/specs/changes/15-bottom-panel-problems/contracts/api-contracts.md` §3.3
+> **契约来源**: `docs/archive/done/15-bottom-panel-problems/contracts/api-contracts.md` §3.3
 
 | 错误码 | 触发场景 | UI 行为 |
 |--------|---------|---------|
@@ -347,4 +347,4 @@ error    → useProblemsData.isError === true
 - **契约对齐**: 100% 字面引用 `/api/diagnostics/*`（消费方零回流）
 - **DRIFT 修复**: 3 处（commit 7267306）
 
-详见 [acceptance-scorecard](../specs/changes/15-bottom-panel-problems/reports/acceptance-scorecard.md) + [implementer-completion-report.md](../specs/changes/15-bottom-panel-problems/reports/implementer-completion-report.md) + [reviewer-completion-report.md](../specs/changes/15-bottom-panel-problems/reports/reviewer-completion-report.md)。
+详见 [acceptance-scorecard](../archive/done/15-bottom-panel-problems/reports/acceptance-scorecard.md) + [implementer-completion-report.md](../archive/done/15-bottom-panel-problems/reports/implementer-completion-report.md) + [reviewer-completion-report.md](../archive/done/15-bottom-panel-problems/reports/reviewer-completion-report.md)。

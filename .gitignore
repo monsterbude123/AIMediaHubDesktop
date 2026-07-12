@@ -48,6 +48,12 @@ build_*.log
 release/
 out/
 
+# ---- E2E Test Artifacts (Playwright) ----
+# 临时测试报告 + trace/截屏/视频，不入仓
+playwright-report/
+test-results/
+playwright/.cache/
+
 # ---- Environment & Secrets ----
 .env
 .env.*
