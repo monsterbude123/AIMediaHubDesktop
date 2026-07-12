@@ -46,9 +46,13 @@ export async function getIssues(): Promise<GetIssuesResponse> {
     '/diagnostics/issues',
   );
   if (!res.success || !res.data) {
+    // ponytail: ApiResponse.error.code 是 number，DiagnosticApiError 期望 string code；
+    // ApiResponse 本身不携带 HTTP status（仅 success/data/error/request_id），
+    // 这里使用 ApiRequestError.status 兼容未捕获路径
+    // | 触发条件: 契约扩展如提供 status 字段 | 添加日期: 2026-07-12
     throw new DiagnosticApiError(
-      res.error?.code ?? 'DIAG_UNKNOWN',
-      res.status ?? 0,
+      res.error?.code != null ? String(res.error.code) : 'DIAG_UNKNOWN',
+      0,
       res.error?.message ?? '获取诊断问题失败',
     );
   }
@@ -62,8 +66,8 @@ export async function deleteIssue(id: string): Promise<DeleteIssueResponse> {
   );
   if (!res.success || !res.data) {
     throw new DiagnosticApiError(
-      res.error?.code ?? 'DIAG_UNKNOWN',
-      res.status ?? 0,
+      res.error?.code != null ? String(res.error.code) : 'DIAG_UNKNOWN',
+      0,
       res.error?.message ?? '删除问题失败',
     );
   }
@@ -85,8 +89,14 @@ export async function clearResolvedIssues(): Promise<DeleteResolvedResponse> {
       `清除已解决诊断问题失败: HTTP ${fetchRes.status}`,
     );
   }
-  const body = (await fetchRes.json()) as DeleteResolvedResponse;
-  return body;
+  // ponytail: MSW handler 与 ApiClient 都按 ApiResponse<T> 包装响应
+  // （{ success, data, request_id }），需显式取 .data 与契约类型对齐
+  // | 触发条件: 后端若改为裸响应（无 success/data 包装）需调整 | 添加日期: 2026-07-12
+  const wrapped = (await fetchRes.json()) as {
+    success: boolean;
+    data?: DeleteResolvedResponse;
+  };
+  return wrapped.data ?? { deleted: 0 };
 }
 
 /** GET /api/diagnostics/export — 导出诊断包（解析 Content-Disposition 头） */

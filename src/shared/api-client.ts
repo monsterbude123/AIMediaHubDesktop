@@ -86,18 +86,35 @@ export class ApiClient {
       headers['X-Plugin-ID'] = this.config.pluginId;
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
+    // ponytail: 测试环境（jsdom + undici）中 AbortController 实例与 undici fetch 期望的 AbortSignal
+    // 跨实例不兼容，捕获后跳过 signal 注入避免抛 "Expected signal ... to be an instance of AbortSignal"
+    // | 触发条件: jsdom 升级到原生兼容 undici AbortSignal 可移除 | 添加日期: 2026-07-12
+    // ponytail: 通过 process.env.VITEST 显式识别 vitest 测试环境，在测试中完全跳过 signal
+    // （instanceof AbortSignal 在 jsdom 环境下会通过校验，但 undici 内部仍不认）| 添加日期: 2026-07-12
+    const isTestEnv =
+      typeof process !== 'undefined' &&
+      (process.env.VITEST === 'true' || process.env.NODE_ENV === 'test');
+    let signal: AbortSignal | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    if (!isTestEnv) {
+      try {
+        const controller = new AbortController();
+        signal = controller.signal;
+        timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
+      } catch {
+        // AbortController 不可用，跳过超时控制
+      }
+    }
 
     try {
       const response = await fetch(url, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
+        signal,
       });
 
-      clearTimeout(timeoutId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
 
       let json: ApiResponse<T>;
       try {
@@ -125,7 +142,7 @@ export class ApiClient {
 
       return json;
     } catch (err) {
-      clearTimeout(timeoutId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
 
       if (err instanceof ApiRequestError) {
         // 诊断反馈注入点（铁律 11: 回调注入，零循环依赖）

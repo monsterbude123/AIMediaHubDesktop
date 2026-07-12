@@ -60,7 +60,7 @@ beforeAll(() => {
   const mswAbort = (globalThis as { __mswAbortController?: typeof AbortController })
     .__mswAbortController;
   if (!mswAbort) {
-    (globalThis as { __mswAbortController: typeof AbortController }).__mswAbortController =
+    (globalThis as unknown as { __mswAbortController: typeof AbortController }).__mswAbortController =
       RealAbortController;
   }
   server.listen({ onUnhandledRequest: 'warn' });
@@ -88,13 +88,16 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
       const res = await fetch(`${base}/diagnostics/issues`);
       expect(res.ok).toBe(true);
       const body = (await res.json()) as {
-        issues: DiagnosticIssue[];
-        total: number;
-        unresolved: number;
+        success: boolean;
+        data: {
+          issues: DiagnosticIssue[];
+          total: number;
+          unresolved: number;
+        };
       };
-      expect(body.issues).toHaveLength(2);
-      expect(body.total).toBe(2);
-      expect(body.unresolved).toBe(1);
+      expect(body.data.issues).toHaveLength(2);
+      expect(body.data.total).toBe(2);
+      expect(body.data.unresolved).toBe(1);
     });
 
     it('空 store 返回空数组 + 0 计数', async () => {
@@ -104,13 +107,12 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
       const res = await fetch(`${base}/diagnostics/issues`);
       expect(res.ok).toBe(true);
       const body = (await res.json()) as {
-        issues: DiagnosticIssue[];
-        total: number;
-        unresolved: number;
+        success: boolean;
+        data: { issues: DiagnosticIssue[]; total: number; unresolved: number };
       };
-      expect(body.issues).toEqual([]);
-      expect(body.total).toBe(0);
-      expect(body.unresolved).toBe(0);
+      expect(body.data.issues).toEqual([]);
+      expect(body.data.total).toBe(0);
+      expect(body.data.unresolved).toBe(0);
     });
 
     it('query level 过滤生效', async () => {
@@ -121,11 +123,11 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
       const res = await fetch(`${base}/diagnostics/issues?level=error`);
       expect(res.ok).toBe(true);
       const body = (await res.json()) as {
-        issues: DiagnosticIssue[];
-        total: number;
+        success: boolean;
+        data: { issues: DiagnosticIssue[]; total: number };
       };
-      expect(body.issues).toHaveLength(1);
-      expect(body.issues[0].level).toBe('error');
+      expect(body.data.issues).toHaveLength(1);
+      expect(body.data.issues[0].level).toBe('error');
     });
 
     it('query resolved=true 仅返回已解决', async () => {
@@ -136,11 +138,11 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
       const res = await fetch(`${base}/diagnostics/issues?resolved=true`);
       expect(res.ok).toBe(true);
       const body = (await res.json()) as {
-        issues: DiagnosticIssue[];
-        total: number;
+        success: boolean;
+        data: { issues: DiagnosticIssue[]; total: number };
       };
-      expect(body.issues).toHaveLength(1);
-      expect(body.issues[0].resolved).toBe(true);
+      expect(body.data.issues).toHaveLength(1);
+      expect(body.data.issues[0].resolved).toBe(true);
     });
   });
 
@@ -154,8 +156,8 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
         method: 'DELETE',
       });
       expect(res.ok).toBe(true);
-      const body = (await res.json()) as { deleted: number };
-      expect(body.deleted).toBe(1);
+      const body = (await res.json()) as { success: boolean; data: { deleted: number } };
+      expect(body.data.deleted).toBe(1);
     });
 
     it('不存在的 id 返回 404', async () => {
@@ -208,8 +210,8 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
         method: 'DELETE',
       });
       expect(res.ok).toBe(true);
-      const body = (await res.json()) as { deleted: number };
-      expect(body.deleted).toBe(1);
+      const body = (await res.json()) as { success: boolean; data: { deleted: number } };
+      expect(body.data.deleted).toBe(1);
     });
 
     it('全部未解决时 deleted=0', async () => {
@@ -221,8 +223,8 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
         method: 'DELETE',
       });
       expect(res.ok).toBe(true);
-      const body = (await res.json()) as { deleted: number };
-      expect(body.deleted).toBe(0);
+      const body = (await res.json()) as { success: boolean; data: { deleted: number } };
+      expect(body.data.deleted).toBe(0);
     });
   });
 

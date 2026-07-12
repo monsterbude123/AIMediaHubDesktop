@@ -10,7 +10,7 @@
 //   验证响应字段、错误码、Content-Disposition 解析等契约正确性
 // - 18 服务端契约由 18 contract test 验证，本文件不重复
 
-import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { setupServer } from 'msw/node';
 import {
   diagnosticHandlers,
@@ -60,10 +60,12 @@ describe('GET /api/diagnostics/issues (api-contracts.md §1.1)', () => {
 
     const res = await fetch(`${baseUrl()}/diagnostics/issues`);
     expect(res.ok).toBe(true);
-    const body = (await res.json()) as GetIssuesResponse;
-    expect(body.issues).toHaveLength(2);
-    expect(body.total).toBe(2);
-    expect(body.unresolved).toBe(1);
+    // ponytail: MSW handler 返回 ApiResponse<T> 包装（{ success, data, request_id }），
+    // 与 ApiClient.request 一致；契约测试按真实响应结构断言 | 添加日期: 2026-07-12
+    const body = (await res.json()) as { success: boolean; data: GetIssuesResponse };
+    expect(body.data.issues).toHaveLength(2);
+    expect(body.data.total).toBe(2);
+    expect(body.data.unresolved).toBe(1);
   });
 
   it('2. error 500: rejects with status 500 (DIAG_DB_ERROR mapped)', async () => {
@@ -103,8 +105,9 @@ describe('DELETE /api/diagnostics/issues?resolved=true (api-contracts.md §1.3)'
       method: 'DELETE',
     });
     expect(res.ok).toBe(true);
-    const body = (await res.json()) as { deleted: number };
-    expect(body.deleted).toBe(1);
+    // ponytail: MSW handler 包装 ApiResponse<{ deleted }>，data 字段是 deleted 数 | 添加日期: 2026-07-12
+    const body = (await res.json()) as { success: boolean; data: { deleted: number } };
+    expect(body.data.deleted).toBe(1);
   });
 
   it('4. error 400 (missing resolved=true): rejects with DIAG_INVALID_PARAM', async () => {
@@ -168,8 +171,9 @@ describe('DELETE /api/diagnostics/issues/{id} (api-contracts.md §1.2, reserved)
 
     const res = await fetch(`${baseUrl()}/diagnostics/issues/i-1`, { method: 'DELETE' });
     expect(res.ok).toBe(true);
-    const body = (await res.json()) as { deleted: number };
-    expect(body.deleted).toBe(1);
+    // ponytail: MSW handler 包装 ApiResponse<{ deleted: 1 }>，data.deleted 是删除数 | 添加日期: 2026-07-12
+    const body = (await res.json()) as { success: boolean; data: { deleted: number } };
+    expect(body.data.deleted).toBe(1);
   });
 
   it('8. error 404: rejects with DIAG_NOT_FOUND (idempotent no-op in UI)', async () => {

@@ -33,7 +33,12 @@ export const diagnosticHandlers = [
       total: mockIssues.length,
       unresolved: mockIssues.filter((i) => !i.resolved).length,
     };
-    return HttpResponse.json(body);
+    // ponytail: api-client 期望 ApiResponse<T> 包装（success/data 必填）| 添加日期: 2026-07-12
+    return HttpResponse.json({
+      success: true,
+      data: body,
+      request_id: 'mock-test-request-id',
+    });
   }),
 
   http.delete('/api/diagnostics/issues', ({ request }) => {
@@ -41,14 +46,22 @@ export const diagnosticHandlers = [
     const resolved = url.searchParams.get('resolved');
     if (resolved !== 'true') {
       return HttpResponse.json(
-        { error: { code: 'DIAG_INVALID_PARAM', message: 'resolved must be "true"' } },
+        {
+          success: false,
+          error: { code: 'DIAG_INVALID_PARAM', message: 'resolved must be "true"' },
+          request_id: 'mock-test-request-id',
+        },
         { status: 400 },
       );
     }
     const before = mockIssues.length;
     mockIssues = mockIssues.filter((i) => !i.resolved);
     const body: DeleteResolvedResponse = { deleted: before - mockIssues.length };
-    return HttpResponse.json(body);
+    return HttpResponse.json({
+      success: true,
+      data: body,
+      request_id: 'mock-test-request-id',
+    });
   }),
 
   http.delete('/api/diagnostics/issues/:id', ({ params }) => {
@@ -56,19 +69,31 @@ export const diagnosticHandlers = [
     const idx = mockIssues.findIndex((i) => i.id === id);
     if (idx === -1) {
       return HttpResponse.json(
-        { error: { code: 'DIAG_NOT_FOUND', message: `Issue ${id} not found` } },
+        {
+          success: false,
+          error: { code: 'DIAG_NOT_FOUND', message: `Issue ${id} not found` },
+          request_id: 'mock-test-request-id',
+        },
         { status: 404 },
       );
     }
     mockIssues.splice(idx, 1);
     const body: DeleteIssueResponse = { deleted: 1 };
-    return HttpResponse.json(body);
+    return HttpResponse.json({
+      success: true,
+      data: body,
+      request_id: 'mock-test-request-id',
+    });
   }),
 
   http.get('/api/diagnostics/export', () => {
     if (mockIssues.length === 0) {
       return HttpResponse.json(
-        { error: { code: 'DIAG_NOT_FOUND', message: 'No issues to export' } },
+        {
+          success: false,
+          error: { code: 'DIAG_NOT_FOUND', message: 'No issues to export' },
+          request_id: 'mock-test-request-id',
+        },
         { status: 404 },
       );
     }

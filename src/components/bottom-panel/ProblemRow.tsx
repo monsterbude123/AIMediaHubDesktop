@@ -69,8 +69,14 @@ export default function ProblemRow({ issue, selected, onToggle }: ProblemRowProp
         {fullDescription ? (
           <TooltipProvider>
             <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="block truncate cursor-help">{displayDescription}</span>
+              <TooltipTrigger
+                render={(props) => (
+                  <span {...props} className="block truncate cursor-help">
+                    {displayDescription}
+                  </span>
+                )}
+              >
+                <span className="sr-only">{displayDescription}</span>
               </TooltipTrigger>
               <TooltipContent className="max-w-md break-all">
                 <p>{fullDescription}</p>
