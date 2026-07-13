@@ -53,7 +53,7 @@
 
 ## 2. 数据模型
 
-> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../schema.sql)。本节只描述设计意图。
+> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../contracts/schema.sql)。本节只描述设计意图。
 
 ### 2.1 ai_service_configs — OpenAI 兼容端点
 

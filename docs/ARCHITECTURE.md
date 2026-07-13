@@ -19,11 +19,13 @@
 | Phase 3.5: Prototype | 10 / 02 | ✅ 原型 |
 | Phase 4: Contract | 15 / 16 | ✅ Contract |
 | Phase 5: Plan | 15 | 🟢 Plan |
-| Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 | 🟢 合并执行中 |
-| Phase 5.6: Closure-Define | 15 | ✅ closure-checklist |
+| Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 + 21 | 🟢 合并执行中 |
+| Phase 5.6: Closure-Define | 15 + 21 | ✅ closure-checklist |
 | Phase 6: Implement | 09（等待）+ 15（临界） | 🟡 准备就绪 |
-| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 | ✅ APPROVE |
-| Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 | ✅ Accept |
+| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ APPROVE |
+| Phase 7.5: DOC SYNC #2 | **21** | ✅ 5 持久化文档 + 1 模块 §实施状态 + 索引重建 |
+| Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ Accept |
+| Phase 9: Archive | 02 / 03 / 10 / 12 / 15 / 18 / 19 / **21** | 📦 已归档 11 个 |
 
 ---
 
@@ -336,7 +338,7 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 | AI 调用 | 通过任务队列提交任务 | 直接持有 Provider API Key |
 | 标签 | CRUD 自己维度的标签 | 修改其他插件标签维度定义 |
 
-详细 manifest schema 参见 [manifest-schema.json](../contracts/manifest-schema.json)。
+详细 manifest schema 参见 [manifest-schema.json](contracts/manifest-schema.json)。
 
 ---
 
@@ -382,6 +384,7 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 | 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
 | 15 | 问题面板 | [15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 18 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
 | 16 | 任务队列面板 | [16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) (新建 2026-07-12) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 05-task-queue 端点，零后端/零 schema）| ✅ 已实现 (批次 A, **Review APPROVE 4.27/5.0**, commit 93b7268, 2026-07-12, 20/20 [NOW] 任务 + 76 测试新增 + L1 编译门 0 errors + tsconfig.json paths 同步 F1 修复 + 4 [BLOCKED-05] 任务等 05 Accept) |
+| 21 | 队列平台（多模块基座）| [21-queue-platform](modules/21-queue-platform.md) | BottomPanel Queue Tab 多模块升级 — `GenericTask<TaskKind,TaskPayload>` 联合类型（4 Kind 判别）+ 32 SSE 事件命名空间（task.* / model.* / asset.* / diagnostic.* + EVENT_ALIAS 桥接）+ `useTaskPlatformStore` 17 actions（11 沿用 + 6 跨 module）+ `TaskPlatformView` 3 视图模式（grouped/switcher/mixed）+ 持久化 v1→v2 迁移 + 09/18/02 接入示例；项目级标准见 [standards/queue-integration.md](standards/queue-integration.md) 5 段必含 | ✅ **Accept 4.04/5.00 CONDITIONAL PASS**（2026-07-13，22 [NOW] 任务 100% + 178/178 单元测试 + 0 硬门禁触发 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 archive，**6 已知遗留 V1 阶段补**）|
 
 ### 4.4 模块间依赖关系
 

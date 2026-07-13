@@ -178,7 +178,7 @@ impl ComfyUIClient {
 | 调度 | Scheduler 扫描 `aigc_tasks` | 同 |
 | 协议 | REST (OpenAI 兼容) | WebSocket |
 | 客户端 | `OpenAICompatibleClient` | `ComfyUIClient` |
-| 配置来源 | `ai_service_configs` 表 | 本地服务地址 (settings.json) |
+| 配置来源 | `ai_service_configs` 表 | 本地服务地址 `settings.json` |
 | 输出入库 | `aigc_outputs` → `assets` | 同 |
 
 统一在队列层，分流在执行层。

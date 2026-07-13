@@ -11,23 +11,6 @@
 
 ---
 
-## 0. 设计动机
-
-BottomPanel 容器（10-app-shell）已 Accept，「问题」Tab 当前为 `ProblemsPlaceholder`（仅一行静态文本）。本 change 将其替换为 `BottomPanelProblemsView`，渲染来自后端的诊断问题列表，**对接 18-diagnostic-issues-api 已就位的 4 端点**。同时与 StatusBar 的「🔴 N 个问题」联动：一键展开 + 切到此 Tab。
-
-**填补价值**:
-- 5 Tab 中**复用度最高**的纯前端实现（P1）— 80% 复用既有模式
-- 零后端变更、零 schema 变更、零新依赖（D9-D10 决策锁定）
-- 18 提供方契约已 Accept，**消费方零回流**（100% 字面引用 `/api/diagnostics/*`）
-
-**关键复用**（doc-map-manager 查询确认）:
-- 10-app-shell 的 BottomPanel 容器 + `panelStore.setActiveBottomPanelTab` 强类型 API
-- 10-app-shell 的 `layoutStore.toggleBottomPanel` / `setBottomPanelHeight`（StatusBar 联动）
-- 18-diagnostic-issues-api 的 4 端点（`/api/diagnostics/*`） + `diagnosticsApiClient`（baseUrl = `/api`）
-- 12-bottom-panel-logs 的 React Query 30s 轮询模式 + Zustand 5 persist 模式
-- 02-asset-management 的 Problems 视觉规范（复用 10 原型图 5）
-- 07-diagnostic-feedback 的 `FeedbackIncident` 数据模型参考（07 sonner toast 已集成）
-
 ## §0 摘要
 
 - **功能**: BottomPanel 5-Tab 之 Problems Tab（容器 + 列表 + 过滤 + 工具栏 + 3 状态 + StatusBar 联动）
@@ -248,75 +231,6 @@ error    → useProblemsData.isError === true
 
 ---
 
-## 7. 已知 Finding（Reviewer 报告）
-
-### 7.1 P1 不阻断 Finding
-
-| ID | 描述 | 修复方案 | 计划 |
-|:--:|------|---------|------|
-| **F1** | StatusBar 二次点击折叠 spec 漂移（`handleOpenProblems` 仅在折叠时 toggle，再次点击应展开）| 1 行修复：增加 `!bottomPanelOpen` 判断 | 下轮 PR |
-| **F2** | `src/api/diagnostic.ts` 覆盖率 0%（集成测试 mock useProblemsData 跳过 4 函数）| 8 unit test 补（getIssues/deleteIssue/clearResolvedIssues/exportDiagnosticBundle + handleDiagnosticError）| 下轮 PR |
-
-### 7.2 P3 推迟 Finding
-
-| ID | 描述 | 计划 |
-|:--:|------|------|
-| **F3** | 1000 条列表滚动帧率 + 100KB ZIP 下载未压测 | V2 性能加固（参考 12-logs INV-LOGS-01 虚拟滚动 10K ≥ 55 FPS 模式）|
-
----
-
-## 8. 测试策略
-
-### 8.1 TDD 完成度
-
-| 阶段 | 文件数 | 测试数 | 状态 |
-|------|:----:|:----:|:----:|
-| Contract Test | 3 (.ts) + 1 README | 4 文件 (3 .ts + 1 README) | ✅ 2026-07-09 Accept |
-| Store Test | 1 (`problemsFilterStore.test.ts`) | 12 tests | ✅ 持久化 + migrate + setFilter 校验 |
-| Hook Test | 1 (`useProblemsData.test.ts`) | sanitize + filter 集成 | ✅ |
-| Validation Test | 1 (`diagnostic-validation.test.ts`) | 6 函数 + 边界 | ✅ |
-| MSW Handler Test | 1 (`diagnostic.test.ts`) | 15 tests (4 端点 happy + error) | ✅ |
-| Container Test | 1 (`BottomPanelProblemsView.test.tsx`) | 9 tests (4 状态分支) | ✅ |
-| Table Test | 1 (`ProblemsTable.test.tsx`) | 11 tests (排序/选中/全选) | ✅ |
-| Row Test | 1 (`ProblemRow.test.tsx`) | 14 tests (emoji/截断/checkbox) | ✅ |
-| Filter Test | 1 (`ProblemsFilter.test.tsx`) | 11 tests (4 选项/aria) | ✅ |
-| Toolbar Test | 1 (`ProblemsToolbar.test.tsx`) | 22 tests (复制/导出/清除) | ✅ |
-| State Tests | 3 (ErrorState/EmptyState/Skeleton) | 9 tests (3 × 3) | ✅ |
-| **E2E Test** | `e2e-15-problems-view.spec.ts` | 3 tests (E1 启动 + E2 联动 + E5 持久化) + 3 视觉证据 | ✅ |
-| **合计** | **15 文件** | **192/192 tests pass + 0 typecheck** | ✅ |
-
-### 8.2 关键不变量（INV-15-*）
-
-| 编号 | 描述 | 验证 |
-|------|------|------|
-| **INV-15-PFS-01** | 持久化 key=`amh-problems-filter` | store test |
-| **INV-15-PFS-02** | 非法值降级到 `all` | store test |
-| **INV-15-PFS-03** | setFilter enum 校验 | store test |
-| **INV-15-PFS-04** | migrate 版本兼容 | store test |
-| **INV-15-PFS-05** | reset 回默认值 | store test |
-| **INV-15-VR-*** (11) | sanitizeFilters 客户端校验 | hook test + validation test |
-| **INV-15-01** | 列表倒序（ProblemsTable L24-30 useMemo）| table test |
-| **INV-15-02** | 稳定 key=issue.id（无 index 兜底）| table test |
-| **INV-15-03** | StatusBar 计数同步（30s refetchInterval）| E2E E2 |
-| **INV-15-D7-1** | Skeleton 5 行 shimmer | state test |
-| **INV-15-D7-2** | EmptyState「✅ 未检测到问题」 | state test |
-| **INV-15-D7-3** | ErrorState「⚠️ 加载失败」 + 重试 | state test |
-
-### 8.3 已修复 DRIFT（commit 7267306）
-
-| ID | 漂移 | 修复 |
-|:--:|------|------|
-| D1 | `clearResolvedIssues` type/runtime 漂移（`res.data` 可能是 undefined）| `wrapped.data ?? { deleted: 0 }` 兜底 |
-| D2 | `ProblemRow` Tooltip `asChild` → render prop | 改用 shadcn Tooltip render prop 模式 |
-| D3 | `api-contracts.test.ts` response 结构断言 `body.issues` → `body.data.issues` | 按 ApiResponse 包装调整 |
-
-### 8.4 覆盖率
-
-- **bottom-panel 目录**: 90.26% (reviewer 报告)
-- **`src/api/diagnostic.ts`**: 0% (F2 P1 已知，下轮补 8 unit test)
-
----
-
 ## 9. 复用关系
 
 | 复用项 | 来源 | 复用方式 |
@@ -332,28 +246,3 @@ error    → useProblemsData.isError === true
 | Problems 视觉规范（emoji + 列结构）| 10-app-shell 原型图 5 | ASCII 线框一致 |
 
 ---
-
-## 10. 安全（SEC-1~4 全过，5.0/5.0）
-
-| 编号 | 描述 | 实现 |
-|------|------|------|
-| **SEC-1** | 持久化 key 命名空间隔离 | `amh-problems-filter` 前缀 + version |
-| **SEC-2** | 客户端校验（防注入）| 11 INV-VR-* sanitize（level/source/resolved/from/to/limit）|
-| **SEC-3** | 错误信息脱敏 | `handleDiagnosticError` 透传不泄漏 stack |
-| **SEC-4** | 复制/导出数据最小化 | 选中项复制（不复制未选中） + 导出走 18 端 ZIP（不绕开） |
-
----
-
-## 11. 关键数据
-
-- **总测试数**: 192/192 scoped tests pass
-- **TypeScript**: 0 errors
-- **覆盖率**: bottom-panel 90.26%（api/diagnostic.ts 0% 是 F2 P1 已知）
-- **Review 评分**: 7 维度 4.34/5.0 APPROVE
-- **文件变更**: 12 个新文件 + 2 个修改文件（BottomPanelContent 1 行 + StatusBar 增量）
-- **依赖变更**: 0（零新依赖）
-- **后端变更**: 0（零后端 / 零 schema）
-- **契约对齐**: 100% 字面引用 `/api/diagnostics/*`（消费方零回流）
-- **DRIFT 修复**: 3 处（commit 7267306）
-
-详见 [acceptance-scorecard](../archive/done/15-bottom-panel-problems/reports/acceptance-scorecard.md) + [implementer-completion-report.md](../archive/done/15-bottom-panel-problems/reports/implementer-completion-report.md) + [reviewer-completion-report.md](../archive/done/15-bottom-panel-problems/reports/reviewer-completion-report.md)。

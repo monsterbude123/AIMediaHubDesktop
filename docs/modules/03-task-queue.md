@@ -86,7 +86,7 @@
 
 ## 4. 数据模型
 
-> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../schema.sql)。本节展示任务队列相关的表。
+> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../contracts/schema.sql)。本节展示任务队列相关的表。
 
 ### 4.1 aigc_tasks 表
 
@@ -284,45 +284,6 @@ data: {"task_id":"...","error":"Provider timeout after 3 retries"}
 
 ---
 
-## 9. 任务重试策略
-
-```rust
-struct RetryConfig {
-    max_retries: u32,             // 最大重试次数 (默认 3)
-    initial_backoff_ms: u64,      // 初始退避 (1000ms)
-    backoff_multiplier: f64,      // 退避倍数 (2.0 → 1s, 2s, 4s)
-    max_backoff_ms: u64,          // 最大退避 (60s)
-    retryable_codes: Vec<ErrorCode>,
-}
-
-可重试错误:
-  201001 — Provider 连接失败（网络瞬时）
-  201007 — 网络超时
-  900001 — 数据库连接失败（瞬时）
-  
-不可重试错误:
-  201002 — API Key 无效（重试无意义）
-  201005 — Provider 不支持该 capability
-  Critical 级别 — 任何系统级故障
-```
-
----
-
-## 10. 队列防饥饿
-
-调度算法补充 aging 机制：
-
-```
-TaskScheduler::run() 循环 (每秒一次):
-  ...现有逻辑...
-  额外步骤:
-    → 查询 status='pending' 且 created_at < NOW() - 5min 的任务
-    → 这些任务 priority += 10 (aging boost)
-    → 防止低优先级池中的任务永远等待
-```
-
----
-
 ## 11. 错误处理
 
 | 错误码 | 场景 |
@@ -334,24 +295,3 @@ TaskScheduler::run() 循环 (每秒一次):
 | 301005 | 任务提交失败（参数校验不通过） |
 
 ---
-
-## 12. Phase 范围
-
-| 功能 | Phase 1 | 说明 |
-|------|---------|------|
-| 任务提交/查询/取消 | ✅ | |
-| 池化调度 | ✅ | |
-| SSE 进度推送 | ✅ | |
-| 启动恢复 | ✅ | |
-| 产出自动入库 | ✅ | |
-| Webhook 回调 | Phase 3 | 预留：插件需要自建后端时才需要 |
-| 任务优先级 | Phase 2 | 当前先到先服务 |
-| 任务依赖（链式） | Phase 4 | |
-
----
-
-## 变更记录
-
-| 日期 | 变更 |
-|------|------|
-| 2026-06-13 | 初始版本 |

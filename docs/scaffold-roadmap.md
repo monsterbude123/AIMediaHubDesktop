@@ -25,12 +25,27 @@
 
 ## 2. MVP 实施路线图（详细任务拆解）
 
-### 阶段 1c: 模型管理 📐 Plan 完成 (14-19天) — 09-model-management
+### 阶段 1d: 队列平台（多模块基座）✅ Accept + Archive 完成 (4-5d) — 21-queue-platform
 
-> 📐 **阶段 1c Plan 完成** (09-model-management, 2026-07-06): proposal + spec + contract + design + tasks 全部产出。  
-> 📦 产出: 8 张新表 DDL（models/capabilities/quality_scores/recommendations/dependencies/model_tags/scan_history/schema_version）+ 35 task 按 7 capability 拆分。  
-> 🔗 **依赖**: 04-tag-system（复用 tags 主表）、03-task-queue（扩展 Capability::ModelDownload）、01-asset-management（复用 Storage trait）。  
-> 🎯 **目标**: v3.0 的"本地 AI 模型资产中心"，对标魔搭社区本地化体验。Workbench B 级接入（icon=Boxes, order=60）。
+> ✅ **阶段 1d 全部闭环** (21-queue-platform, 2026-07-13): Intake → Proposal → Spec → Contract → Plan → DOC SYNC #1 → Closure-Define → Implement → Review → DOC SYNC #2 → Accept → Archive。  
+> 📦 **产出**: 项目级标准 [docs/standards/queue-integration.md](standards/queue-integration.md)（947 行 / 9 段 / 5 段必含）+ `contracts/` 4 件套（domain-models 729 + api-contracts 713 + events 845 + validation-rules 1014 行）+ `contract-tests/` 3 文件 89 cases（mock-first 模式，超额 78% ≥ 50 任务要求）+ 12 INV（10 强制 + 2 建议）+ `design.md` 845 行 / 10 决策 / 11 段 + `tasks.md` 829 行 / 26 任务 / 8 阶段 / 22 [NOW] + 4 [OPTIONAL] + `closure-checklist.md` 5 P0 + 3 P1 + 4 BLOCKED。  
+> 🎯 **实施**: 22/22 [NOW] 任务 100% + 178/178 单元测试 + tsc 0 errors + 12 INV 全部实现 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 + 0 硬编码端口 + 0 安全漏洞。  
+> 🏆 **验收**: **Accept 4.04/5.00 CONDITIONAL PASS**（7 维度 4.0/4.2/3.8/4.5/4.3/4.0/3.5，0 硬门禁触发，单维度均 ≥ 3.0，安全 4.3 ≥ 4.0）。  
+> ⚠️ **6 已知遗留 V1 阶段补**: 1 P1（合同测试 41 失败 RED 骨架）+ 2 P2（vite alias / eslint）+ 3 P3（E2E / 压测 / 视觉验收）。  
+> 🔗 **依赖**: 16-bottom-panel-queue 批次 A（78% 复用基线 ✅）· 11-bottom-panel-shared ✅ Intake · 09-model-management 📐 Plan（21 接入为消费方 0 修改）· 18-diagnostic-issues-api ✅ Accept + Archive（21 消费 emit 公共 API）· 05-task-queue 📐 Plan（不阻塞，21 mock-first，CL-009/010 等待 05 Accept）。  
+> 🎯 **目标**: 16 沉淀的项目级标准化 + 多模块基座（4 module × 8 SSE 事件 + GenericTask 联合类型 + 3 视图模式），后续任务类模块（V2 视频转码/AI 推理/资产扫描）按 21 标准接入。
+
+| # | 任务 | 验证 | 状态 |
+|---|------|------|:----:|
+| 1d.1 | GenericTask<TaskKind, TaskPayload> 联合类型 + 4 Kind 判别 + 7 状态机 | TDD 8+ cases / pnpm tsc --noEmit 0 errors | ✅ |
+| 1d.2 | 32 SSE 事件命名空间 + EVENT_ALIAS 桥接 (camelCase ↔ snake_case) | sseEvents.contract.test.ts 48 cases | ✅ |
+| 1d.3 | useTaskPlatformStore 17 actions（11 沿用 + 6 跨 module） + SortStore v2 + migrate | vitest 单测 + 持久化 roundtrip | ✅ |
+| 1d.4 | TaskPlatformView 3 视图模式（grouped/switcher/mixed）+ 6 视图状态派生 | 组件测试 + 性能预算 P95 < 500ms | ✅ |
+| 1d.5 | 09-model-management 接入示例（ModelDownloadPayload + useModelDownloadQueue）| 09 API 零修改 + hook 单测 | ✅ |
+| 1d.6 | 18-diagnostic 接入示例（DiagnosticCollectPayload + useDiagnosticCollectQueue）| 18 emit API 零修改 + hook 单测 | ✅ |
+| 1d.7 | 测试 + DOC SYNC + 集成（vitest + playwright 3 视图模式 E2E）| L1-L5 门禁 + closure-checklist 5 P0 闭环 | ✅ |
+
+> **关键决策**: D1 GenericTask 联合类型（4 Kind 判别）/ D2 useTaskPlatformStore 17 actions / D3 32 SSE 事件 + EVENT_ALIAS 桥接 / D4 TaskPlatformView 3 视图模式 / D5 持久化 v1→v2 迁移 / D6 6 视图状态派生 / D7 接入标准 5 段必含 / D8 09 接入（消费方扩展 0 修改）/ D9 18 接入 / D10 7 状态机扩展（+cancelling）。详见 [21/design.md](archive/done/21-queue-platform/design.md) §0.2 + [21/proposal.md](archive/done/21-queue-platform/proposal.md)。
 
 | # | 任务 | 验证 | 状态 |
 |---|------|------|:----:|

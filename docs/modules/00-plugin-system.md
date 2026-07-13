@@ -128,7 +128,7 @@ CREATE TABLE plugin_registry (
 | `tag_dimensions[].preset_values` | 否 | 预置标签值，自动写入 tags 表 |
 | `ui_contributions` | 否 | 插件注册的 UI 贡献点 |
 
-> 完整 JSON Schema 定义见 [manifest-schema.json](../manifest-schema.json)。PluginRegistry 加载时使用此 Schema 校验。
+> 完整 JSON Schema 定义见 [manifest-schema.json](../contracts/manifest-schema.json)。PluginRegistry 加载时使用此 Schema 校验。
 
 ### 3.4 权限清单
 
@@ -246,61 +246,6 @@ Phase 1 的插件隔离是基于**约定**的，不是沙箱级别的：
 
 > **明确声明**: Phase 1 的隔离基于开发者约定，非运行时沙箱。用户应只安装可信来源的插件。Phase 3 将引入 iframe 隔离。
 
-### 6.3 插件 Error Boundary（Phase 1）
-
-每个插件路由必须包裹 Error Boundary，防止一个插件的崩溃影响整个应用：
-
-```tsx
-// PluginOutlet.tsx
-function PluginErrorBoundary({ pluginId, children, onReset }: {
-  pluginId: string; children: React.ReactNode; onReset: () => void;
-}) {
-  return (
-    <ErrorBoundary
-      fallback={({ error }) => (
-        <div class="plugin-error-boundary">
-          <h3>插件 "{pluginId}" 发生错误</h3>
-          <p>{error.message}</p>
-          <button onClick={onReset}>重新加载插件</button>
-        </div>
-      )}
-      onReset={onReset}
-    >
-      {children}
-    </ErrorBoundary>
-  );
-}
-
-// App.tsx 使用:
-<Route path="/plugins/:pluginId/*" element={
-  <PluginErrorBoundary
-    pluginId={pluginId}
-    onReset={() => {/* 重新 lazy import 插件组件 */}}
-  >
-    <Suspense fallback={<PluginLoading />}>
-      <PluginComponent />
-    </Suspense>
-  </PluginErrorBoundary>
-} />
-```
-
-### 6.4 插件 API 速率限制（Phase 1）
-
-所有 `/api/v1/` 路由必须添加基于 `X-Plugin-ID` 的简易速率限制：
-
-```rust
-// Axum Router 层
-Router::new()
-    .layer(PluginRateLimitLayer::new(
-        max_requests_per_second: 30,  // 每个插件每秒最多 30 次 API 调用
-        burst_size: 10,                // 突发容许
-    ));
-```
-
-实现: Tower Layer，从 Header 读取 `X-Plugin-ID`，内存中维护 per-plugin token bucket。空 Header（平台 UI 调用）不限制。
-
----
-
 ## 7. 插件卸载与数据清理
 
 | 操作 | 标签维度 (scope=app:{id}) | 任务记录 (source=plugin:{id}) | 数据目录 | 配置 |
@@ -330,37 +275,3 @@ Router::new()
 | 501006 | 重复启用/禁用 | 409 |
 
 ---
-
-## 9. 代码实现路径（01-scaffold-foundation 交付）
-
-| 层次 | 文件 | 职责 |
-|------|------|------|
-| **DB** | `src-tauri/src/db/migrations/010_plugin_registry.sql` | plugin_registry 表 DDL |
-| **Service** | `src-tauri/src/services/plugin_registry.rs` | 扫描/启用/禁用/重扫 + ScanResult + broadcast channel |
-| **API** | `src-tauri/src/api/plugins.rs` | 6 REST 端点（list/get/toggle/rescan/dimensions） |
-| **API** | `src-tauri/src/api/events.rs` | SSE `/api/v1/events/plugin` + 30s heartbeat |
-| **Models** | `src-tauri/src/models/common.rs` | ApiResponse\<T\> + HealthCheckResponse |
-| **Store** | `src/shared/stores/pluginStore.ts` | Zustand 5 — 插件列表 + 菜单项 + 启用/禁用 actions |
-| **Hook** | `src/shared/hooks/usePlugin.ts` | React Hook — 封装插件 API 调用 |
-| **Component** | `src/components/plugins/PluginManager.tsx` | 插件管理面板（列表 + 启用/禁用开关） |
-| **Component** | `src/components/plugins/PluginOutlet.tsx` | 动态路由出口 + Error Boundary |
-| **Page** | `src/pages/PluginsPage.tsx` | 插件管理页面（集成 PluginManager） |
-| **Page** | `src/pages/PluginPage.tsx` | 插件动态路由页面（集成 PluginOutlet） |
-
-> 完整启动流程（9 步）见 `src-tauri/src/lib.rs`，路由注册见 `src-tauri/src/api/mod.rs`。
-
-## 10. Phase 范围
-
-| 功能 | Phase 1 | 说明 |
-|------|---------|------|
-| 目录扫描 + manifest 解析 | ✅ | |
-| 启用/禁用管理 | ✅ | |
-| 标签维度自动创建 | ✅ | |
-| 侧边栏菜单注册 | ✅ | |
-| React Router 动态路由 | ✅ | |
-| 权限校验 | ✅ | |
-| 插件配置读写 | ✅ | |
-| 插件版本更新检测 | Phase 2 | |
-| iframe 隔离加载 | Phase 3 | 预留策略，当前只用 lazy import |
-| 插件间事件总线 | Phase 3 | |
-| 插件市场 | Phase 4 | |

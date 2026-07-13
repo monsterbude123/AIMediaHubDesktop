@@ -60,7 +60,7 @@
 
 ## 4. 数据模型
 
-> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../schema.sql)。本节描述设计意图。
+> **Database Schema**: 完整 DDL（含 FK 约束、索引）在 [schema.sql](../contracts/schema.sql)。本节描述设计意图。
 
 ### 4.1 tag_categories — 标签维度
 

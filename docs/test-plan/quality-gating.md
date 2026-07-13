@@ -95,7 +95,7 @@ wildcard_enum_match_arm = "deny"
 
 > 适用范围：`src/components/settings/SettingItem.tsx` 的 5 控件分支。
 > 工件路径：`src/components/settings/__tests__/SettingItem.test.tsx`（7 个测试）。
-> 契约来源：`docs/archive/done/10-app-shell/contracts/domain-models.md §9.2`。
+> 契约来源：`docs/modules/10-app-shell.md` §6.6（4 Store 隔离 + 严格 action 边界）+ Zustand 5 文档 § useShallow。
 
 | # | 控件 | 验证点 | 校验失败处理 | 路径 |
 |---|------|--------|-------------|------|
@@ -164,7 +164,7 @@ wildcard_enum_match_arm = "deny"
 
 ### L3-LOGS BottomPanel 日志 Tab（增量 — 2026-07-10）
 
-> **来源**: docs/archive/done/12-bottom-panel-logs/contracts/ + 12-prototypes/（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
+> **来源**: `docs/modules/12-bottom-panel-logs.md` + `docs/prototypes/components/log-viewer.md`（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
 > **实施状态**: 🟢 已实现 + LogsView 崩溃修复 Round 1+2+3（2026-07-10），Review 4.45/5.0 APPROVE
 > **验收路径**: src-tauri/src/api/logs.rs + src/components/bottom-panel/LogsView.tsx（源码保留原位）
 
@@ -182,7 +182,7 @@ wildcard_enum_match_arm = "deny"
 
 ### L3-DIAG BottomPanel 问题 Tab 后端（增量 — 2026-07-10）
 
-> **来源**: docs/archive/done/18-diagnostic-issues-api/contracts/ + 15 消费方契约  
+> **来源**: `docs/modules/18-diagnostic-issues-api.md`（2026-07-10 Archive 迁移）+ 15 消费方契约  
 > **实施状态**: 📐 Plan + Closure-Define 完成（待 Implement）  
 > **验收路径**: src-tauri/src/api/diagnostic.rs + src/services/diagnostic.rs
 
