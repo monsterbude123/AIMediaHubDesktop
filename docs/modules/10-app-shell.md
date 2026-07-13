@@ -5,6 +5,15 @@
 > **被依赖**: `02-asset-management`、`04-ai-services`、`05-task-queue`、`06-tag-system`（所有后续业务模块）  
 > **实施状态**: 🟢 已完成（增量归档 2026-07-07）— 10-app-shell Implement 完成（258/258 测试通过，含原始 215 + 增量 38 + 5 跨 tab storage 边界，TSC 0 errors）。23 个组件 + 5 Store + 4 hooks + 3 类型文件 + 2 utils + 14 测试文件。  
 
+## §0 摘要
+
+- **功能**: Workbench App Shell 框架（ActivityBar / Sidebar / TabBar / 分屏 / 响应式 / AppConfig 中心）
+- **职责**: 统一所有模块的 UI 容器；ModuleConfigContribution 协议入口
+- **状态**: 🟢 Accept 完成（4.70/5, 23 组件 + 5 Store + 4 hooks + 3 types + 2 utils, 215/216 tests pass, 0 TSC errors, 含 C11-C15 5 批增量）
+- **DoD**: 215/216 tests pass + 0 TSC errors + 4 评审门禁 + 14/14 P0 闭环 + SystemSettingsPage
+
+> **何时读**: 接入 Workbench 模块 / 实现分屏布局 / 接入系统设置
+> **不读**: 写业务逻辑（业务模块通过 ModuleDef 注册，本模块不感知）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界

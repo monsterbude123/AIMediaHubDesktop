@@ -7,6 +7,15 @@
 > **DOC SYNC #1 (2026-07-06)**: 初始模块文档 — Plan 阶段知识回流至持久文档层  
 > **Workbench 接入**: icon=Boxes, order=60, B→A 级（Phase 1 = B 级，Phase 3 = A 级）
 
+## §0 摘要
+
+- **功能**: 模型管理（跨盘符索引 / BLAKE3+SHA256 / 7 维度评分 / 依赖图 / 推荐 / 冷热分层 / 下载）
+- **职责**: AIGC 模型全生命周期管理
+- **状态**: 📐 Plan 完成（35 task / 7 capability / ~14-19 天）；等待 Implement 委派
+- **DoD**: 8 张新表 + ModelsPage（B 级）+ 12 UI 组件 + 10 service
+
+> **何时读**: 实施 09 / 接入模型下载 / 实现依赖图 / 实现推荐
+> **不读**: 写资产管理 / 任务队列（这些模块消费本模块的模型元数据）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界
@@ -194,95 +203,8 @@ version (INTEGER PK), description, applied_at
 
 ## 5. 目录结构
 
-### 5.1 Rust 后端 (`src-tauri/src/`)
-
-```
-src-tauri/src/
-├── models/model_management/           # 域模型（8 struct + enums）
-│   ├── mod.rs
-│   ├── model.rs                       # Model struct (sqlx::FromRow)
-│   ├── capability.rs                  # Capability struct
-│   ├── quality_score.rs               # QualityScore struct
-│   ├── recommendation.rs              # Recommendation struct
-│   ├── dependency.rs                  # Dependency struct
-│   ├── model_tag.rs                   # ModelTag struct
-│   ├── scan_history.rs                # ScanHistory struct
-│   ├── schema_version.rs              # SchemaVersion struct
-│   └── enums.rs                       # VALID_CAPABILITIES/DIMENSIONS/MODEL_TYPES/SCAN_EXTENSIONS
-│
-├── services/model_management/         # 业务服务层（10 个 service）
-│   ├── mod.rs                         # re-export ModelService
-│   ├── model_service.rs               # 门面：聚合 7 子 service
-│   ├── scanner_service.rs             # c2: 扫描引擎 + BLAKE3/SHA256
-│   ├── metadata_service.rs            # c3/c4: CRUD 操作
-│   ├── recommend_service.rs           # c5: 智能推荐 4 步 JOIN
-│   ├── dependency_service.rs          # c4: 依赖图 CRUD + 反向查询
-│   ├── archive_service.rs             # c6: 冷热库归档/恢复/批量
-│   ├── download_service.rs            # c7: 下载提交（委托 03-task-queue）
-│   ├── orphan_service.rs              # c2/c6: 孤立记录检测+清理
-│   ├── disk_usage_service.rs          # c6: 磁盘使用统计
-│   └── hash_service.rs                # BLAKE3/SHA256 计算 + 降级策略
-│
-├── api/models/                        # Axum HTTP 路由（13 handler 文件）
-│   ├── mod.rs
-│   ├── scan.rs                        # POST /scan + GET /scan/stream + POST /scan/stop
-│   ├── list.rs                        # GET /models + GET /models/:id + PATCH + DELETE
-│   ├── capabilities.rs                # GET/POST/DELETE /models/:id/capabilities
-│   ├── quality_scores.rs              # GET/POST/DELETE /models/:id/quality-scores
-│   ├── recommendations.rs             # GET/POST/DELETE /models/:id/recommendations
-│   ├── dependencies.rs                # GET/POST/DELETE /models/:id/dependencies + reverse
-│   ├── tags.rs                        # GET/POST/DELETE /models/:id/tags + batch-tag
-│   ├── recommend.rs                   # GET /models/recommend + cache
-│   ├── archive.rs                     # POST archive/restore + GET disk-usage + SSE
-│   ├── download.rs                    # POST /models/civitai/download + by-hash
-│   ├── orphans.rs                     # GET orphans + POST cleanup
-│   └── stats.rs                       # GET /models/stats + duplicates + scan-history
-│
-├── db/migrations/
-│   └── 20260706_09_model_management.sql  # 8 张表 DDL + 索引 + CHECK 约束
-│
-└── tests/
-    └── model_contract_test.rs         # 42 契约测试骨架
-```
-
-### 5.2 React 前端 (`src/`)
-
-```
-src/
-├── pages/
-│   └── ModelsPage.tsx                     # B 级模块入口（懒加载）
-│
-├── components/models/                     # 12 个 UI 组件
-│   ├── ModelCard.tsx                      # 模型卡片（网格/列表双模式）
-│   ├── ModelDetail.tsx                    # 详情侧边栏（5 Tab）
-│   ├── FilterBar.tsx                      # 多维筛选条
-│   ├── ScannerDialog.tsx                  # 扫描进度对话框
-│   ├── TagPicker.tsx                      # 标签选择器
-│   ├── DependencyList.tsx                 # 依赖列表/编辑
-│   ├── RecommendPanel.tsx                 # 智能推荐面板
-│   ├── ArchiveDialog.tsx                  # 归档对话框
-│   ├── DiskUsagePanel.tsx                 # 磁盘使用面板
-│   ├── DownloadDialog.tsx                 # 下载对话框
-│   ├── JSONViewer.tsx                     # JSON 元数据查看器
-│   ├── OrphanList.tsx                     # 孤立记录列表
-│   └── __tests__/                         # 组件测试
-│
-├── hooks/models/                          # 7 个数据 hooks
-│   ├── useModelsList.ts
-│   ├── useModelDetail.ts
-│   ├── useModelMutations.ts
-│   ├── useModelScan.ts
-│   ├── useRecommend.ts
-│   ├── useArchive.ts
-│   └── useDownload.ts
-│
-├── stores/
-│   └── modelStore.ts                      # Zustand store
-│
-└── shared/
-    ├── module-registry.tsx                # [修改] 添加 models 条目
-    └── events.ts                          # [修改] 添加 MODEL_EVENTS 常量
-```
+> **Rust 后端核心**（`src-tauri/src/`）: `models/model_management/`（8 struct + enums）、`services/model_management/`（ModelService 门面 + 7 子 service）、`api/models/`（13 handler 文件）、`db/migrations/20260706_09_model_management.sql`（8 表 DDL + CHECK）、`tests/model_contract_test.rs`（42 契约测试）。
+> **React 前端核心**（`src/`）: `pages/ModelsPage.tsx`（懒加载）、`components/models/`（12 UI 组件）、`hooks/models/`（7 数据 hooks）、`stores/modelStore.ts`、`shared/module-registry.tsx`（注册 models 条目）+ `shared/events.ts`（MODEL_EVENTS）。
 
 ---
 
@@ -356,11 +278,3 @@ src/
 | Prototypes | [prototypes/](../specs/changes/09-model-management/prototypes/) |
 | Specs (BDD) | [specs/](../specs/changes/09-model-management/specs/) |
 | Completion Report | [completion-report.md](../specs/changes/09-model-management/completion-report.md) |
-
----
-
-## 变更记录
-
-| 日期 | 变更 |
-|------|------|
-| 2026-07-06 | DOC SYNC #1 — Plan 阶段知识回流：初始模块文档，7 capability × 35 task，8 张表 DDL 概要，18 REST 端点 + SSE，Workbench B 级接入 |

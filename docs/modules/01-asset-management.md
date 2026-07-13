@@ -8,6 +8,15 @@
 > **10-app-shell 嵌入**: `AssetsPage` → `AssetsModuleView`（Workbench Tab）；`AssetSidebar` → Sidebar 抽屉 `sidebarTabs`；`Gallery` → `ModuleViewRenderer`；`Lightbox` → 模块内部全屏遮罩
 > **2026-07-10 修缮**: §12 新增"原型与嵌入标准"；§3.1/§3.2/§6.2/§10.1 清理 03 痕迹（已迁出至 03 patch 文档）；§6.2 API 端点来源改用通用描述
 
+## §0 摘要
+
+- **功能**: 资产存储挂载 + 扫描 + 元数据提取 + 缩略图 + CRUD + SSE scan_stream
+- **职责**: 平台基础数据层；只读索引；不执行 AI 生成；不打标签
+- **状态**: 🟢 已完成（02-asset-management, Review 4.36/5, 241 tests pass, DOC SYNC #2 + Phase 9 Archive 2026-07-11）
+- **DoD**: Storage trait + 5 提取器 + 6 REST 端点 + WebP 400px 缩略图
+
+> **何时读**: 改资产扫描/索引/元数据/缩略图 / 接入新文件类型 / Workbench 嵌入资产模块
+> **不读**: 写 AI 服务 / 任务队列 / 标签系统功能（这些模块消费本模块的资产数据）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界
@@ -208,17 +217,7 @@ pub struct ExtractedMeta {
 | `TextMetadataExtractor` | `text.rs` | Text | encoding, line_count | 无外部依赖 |
 | `ModelMetadataExtractor` | `model3d.rs` | Model3d (GLB/FBX/...) | format, poly_count（文件头解析） | Phase 1 仅基础格式检测 |
 
-### 5.3 PNG AIGC 元数据提取逻辑
-
-```
-打开 PNG 文件 → 读取 tEXt/iTXt chunk
-  → 查找 "parameters" key → SD WebUI 格式
-  → 查找 "workflow" key   → ComfyUI 格式
-  → 如果都不存在 → 不是 AIGC 生成图，跳过
-  → 如果存在 → 解析参数：
-      parameters: "prompt\nNegative prompt: neg\nSteps: 20, Sampler: Euler..."
-      workflow: "{...完整 ComfyUI JSON...}"
-```
+### 5.3 PNG AIGC 元数据提取
 
 ---
 
@@ -293,20 +292,6 @@ POST /api/v1/storage-mounts/:id/scan
 
 ### 7.2 缩略图生成与清理
 
-**生成**:
-```
-Image: image-rs 打开 → resize(最大边 400px) → 保存 WebP (质量 80%)
-Video: ffmpeg -i input.mp4 -ss 00:00:01 -vframes 1 → pipe → image-rs resize → WebP
-Audio: Phase 1 不生成缩略图（Phase 2：生成波形图）
-3D Model: Phase 1 不生成缩略图（展示文件格式图标）
-Text: 不生成缩略图
-```
-
-**清理策略**:
-- 删除资产记录时同步删除对应缩略图文件（best-effort，失败仅 warning）
-- 每周定期任务：扫描 thumbnails 目录，删除无对应 asset 记录的孤儿文件
-- hash 碰撞：基于文件内容 SHA256 → 碰撞概率可忽略；写入前检查文件是否已存在（同一 hash 的不同资产共享缩略图）
-
 ---
 
 ## 8. 错误处理
@@ -338,74 +323,6 @@ Text: 不生成缩略图
 ---
 
 ## 10. 前端组件与状态管理
-
-### 10.1 组件树（`src/components/assets/` — 16 个文件）
-
-| 组件 | 文件 | 职责 |
-|------|------|------|
-| `AssetGrid` | `AssetGrid.tsx` | 资产网格主视图（Gallery 模式） |
-| `AssetList` | `AssetList.tsx` | 资产列表视图（表格模式） |
-| `AssetCard` | `AssetCard.tsx` | 资产卡片（缩略图+文件名+元信息） |
-| `AssetLightbox` | `AssetLightbox.tsx` | 灯箱预览（大图/视频 + 导航） |
-| `AssetToolbar` | `AssetToolbar.tsx` | 视图切换工具栏（Grid/List + 排序） |
-| `BatchToolbar` | `BatchToolbar.tsx` | 批量操作工具栏 |
-| `BatchDeleteDialog` | `BatchDeleteDialog.tsx` | 批量删除确认对话框 |
-| `SearchBar` | `SearchBar.tsx` | 搜索栏（关键词搜索） |
-| `FilterBar` | `FilterBar.tsx` | 筛选栏（file_type + favorite） |
-| `SortSelector` | `SortSelector.tsx` | 排序选择器 |
-| `FavoriteButton` | `FavoriteButton.tsx` | 收藏按钮 |
-| `MediaRenderer` | `MediaRenderer.tsx` | 媒体渲染器（图片/视频/音频/3D） |
-| `MetadataSidebar` | `MetadataSidebar.tsx` | 元数据侧边栏（属性+标签+AI元数据） |
-| `LoadingSkeleton` | `LoadingSkeleton.tsx` | 加载骨架屏 |
-| `EmptyState` | `EmptyState.tsx` | 空状态提示 |
-| `ErrorState` | `ErrorState.tsx` | 错误状态提示 |
-| `MountCard` | `MountCard.tsx` | 挂载点卡片 |
-| `MountList` | `MountList.tsx` | 挂载点列表 |
-
-### 10.2 共享模块
-
-| 模块 | 文件 | 职责 |
-|------|------|------|
-| `assetStore` | `src/shared/stores/assetStore.ts` | Zustand store — 资产列表/选中/筛选状态 |
-| `useAssets` | `src/shared/hooks/useAssets.ts` | React Hook — 资产列表查询+筛选 |
-| `useAssetDetail` | `src/shared/hooks/useAssetDetail.ts` | React Hook — 资产详情获取 |
-| `useScanProgress` | `src/shared/hooks/useScanProgress.ts` | React Hook — SSE 扫描进度订阅 |
-| `Asset` types | `src/shared/types/asset.ts` | 前端 DTO 类型（与后端对齐） |
-| `sse-bridge` | `src/shared/sse-bridge.ts` | SSE EventSource 桥接（扫描进度/事件流） |
-
----
-
-## v4.1 增量 UI/UX 修复（2026-07-10）
-
-> **状态**: ✅ 已实施 + Review PASS 4.36/5.0
-> **范围**: 前端 UI 组件层（5 个组件修改 + 1 hook 新增 + 2 helper 清理）
-> **契约影响**: 零后端契约变更
-
-### 修复内容
-1. **主区域大卡片移除**（D1）: AssetsPage 顶部 MountList 移除 + module-registry 切换到 AssetsModuleView
-2. **Sidebar 资源 Tab 优化**（D2+D6）: 56px 紧凑行高 + ⭐ 默认挂载点 + 6 种状态 + 删除按钮隐藏
-3. **AssetCard 1:1 比例 + hover overlay + AIGC 徽标**（D3）: aspect-square + 4 操作按钮 + 右上 AIGC 徽标
-4. **AssetGrid 5/4/3/2/1 响应式**（D4）: sm/md/xl/2xl 断点对齐 standards/module-integration.md §7
-5. **URL 同步 8 param**（D5）: useUrlSearchParams hook（debounce 300ms + popstate）
-6. **ModuleToolbar 紧凑**（D1+D5）: TypeDropdown / SelectionModeButton / ScanButton
-
-### 涉及组件
-- src/modules/assets/SidebarExplorer.tsx（M）
-- src/modules/assets/AssetsModuleView.tsx（M）
-- src/components/assets/AssetCard.tsx（M）
-- src/components/assets/AssetGrid.tsx（M）
-- src/shared/hooks/useUrlSearchParams.ts（A）
-- src/shared/stores/assetStore.ts（M，加 mountId）
-
-### 测试覆盖
-- 单元测试 50/50 PASS（增量）
-- 全量测试 516/516 PASS
-- TDD 显式 RED→GREEN（6 文件）
-
-### 引用
-- 详细决策: docs/archive/done/02-asset-management/design.md
-- 任务清单: docs/archive/done/02-asset-management/tasks.md
-- 验收卡: docs/archive/done/02-asset-management/acceptance-scorecard-2026-07-10-v4-implementation.md
 
 ---
 
@@ -492,14 +409,3 @@ Text: 不生成缩略图
 模块原型 `assets-module-view.md` §10 已删除重复断点表（v3.1 2026-07-10），改为引用框架 §7。
 
 ---
-
-## 变更记录
-
-| 日期 | 变更 |
-|------|------|
-| 2026-07-10 | **v3.0.0-alpha.19** — [doc-updater ADDITIVE 修缮]: §12 新增"原型与嵌入标准"；§12.4 删除 spec 路径直接引用列，改为 doc-map-manager 索引说明；§12.5 改为指向 module-integration.md §7；§3.1/§3.2/§6.2/§10.1 清理 03 痕迹（is_default 字段、`DEFAULT_ASSETS_DIR`、`init_default_mount`、MountCard/MountList 03 标注、DELETE 403 注解）—— 03 行为唯一记录于 03-default-asset-mount patch 文档 |
-| 2026-07-06 | v3.0.0-alpha.17 — DOC SYNC #2 (03-default-asset-mount 实现完成)：§3.1 is_default 字段从 [ADDITIVE 03] 标注更新为已实现状态。§3.2 Rust 领域模型确认 is_default 已存在于实际代码。§6.2 DELETE 403 保护已实现。§10.1 MountCard/MountList is_default UI 已实现。整体实施状态确认双 change 全部完成（02 4.71/5.0 A级 + 03 4.43/5.0 B级） |
-| 2026-07-06 | v3.0.0-alpha.11 — DOC SYNC #1 (03-default-asset-mount)：§3.1 storage_mounts 模型追加 `is_default: bool` 字段 + 不可删除约束。§6.2 DELETE 端点标注 403 场景。§3.2 Rust 领域模型 StorageMountRow/StorageMountDetail 追加 is_default。§10.1 组件表追加 MountCard/MountList 并标注 [ADDITIVE 03] is_default 改造 |
-| 2026-07-06 | 初始版本 |
-| 2026-07-06 | v3.0.0-alpha.9 — DOC SYNC #1 审计：标记 15+ 差异与 02-asset-management contracts，待 DOC SYNC #2 同步 |
-| 2026-07-06 | v3.0.0-alpha.10 — DOC SYNC #2：全量同步。更新实施状态为 🟢 已完成（241 tests, 0 failures）。API 端点表重写为与 contracts 1:1 对齐（6 assets + 5 storage-mounts + 2 扫描操作 = 11 endpoints）。Rust 领域模型更新为实际代码结构（AssetRow/AssetSummary/AssetDetail/AigcMetaSummary/StorageMountRow/StorageMountDetail/ScanEvent）。新增 §10 前端组件与状态管理（16 组件 + 6 共享模块）。Storage trait 定义同步为实际代码（Vec<FileEntry> 替代 Stream，FileMetadata 含 created + is_readable）。移除不存在的端点 `GET /api/v1/assets/:id/content` 和 `GET /api/v1/assets/:id/thumbnail`。事件表更新为 5 种 ScanEvent 变体 + SSE event 名称。 |

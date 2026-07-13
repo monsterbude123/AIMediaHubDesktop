@@ -6,6 +6,15 @@
 > **实施状态**: 🟢 已实现 — 01-scaffold-foundation 完成（Review 4.580/5 CONDITIONAL PASS）。PluginRegistry（扫描/启用/禁用/重扫）+ 6 REST 端点 + SSE 事件流 + plugin_registry 表 migration + 前端 PluginManager + PluginOutlet + pluginStore。  
 > **10-app-shell 关系**: `moduleRegistryStore`（Workbench 模块注册）与 `pluginStore`（插件管理）职责不同：前者管理业务模块向 Workbench 容器的注册（ModuleDef），后者管理插件的启用/禁用生命周期。两者独立运行，无直接依赖。
 
+## §0 摘要
+
+- **功能**: 插件生命周期管理（扫描/启用/禁用/重扫）+ manifest 解析 + 6 REST 端点 + SSE 事件流 + plugin_registry 表
+- **职责**: 平台扩展机制；不执行插件业务逻辑；不管理插件通信
+- **状态**: 🟢 已实现（01-scaffold-foundation, Review 4.580/5 CONDITIONAL PASS）
+- **DoD**: manifest 校验 + 持久化 + 标签维度注册 + UI 贡献点 + 隔离数据目录
+
+> **何时读**: 写插件 / 理解 SDK 边界 / 排查插件注册问题
+> **不读**: 写资产管理 / 任务队列 / 共享模块功能（这些模块引用本模块但不修改本模块）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界
@@ -355,12 +364,3 @@ Router::new()
 | iframe 隔离加载 | Phase 3 | 预留策略，当前只用 lazy import |
 | 插件间事件总线 | Phase 3 | |
 | 插件市场 | Phase 4 | |
-
----
-
-## 变更记录
-
-| 日期 | 变更 |
-|------|------|
-| 2026-07-06 | DOC SYNC #2：实施状态更新为 🟢 已实现；新增 §9 代码实现路径表（DB/Service/API/Store/Hook/Component 11 个文件） |
-| 2026-06-13 | 初始版本 |

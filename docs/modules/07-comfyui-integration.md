@@ -6,6 +6,15 @@
 > **设计原则**: ComfyUI 任务进入同一个 `aigc_tasks` 队列（capability = `comfyui-workflow`），由 Scheduler 路由到 `ComfyUIClient` 执行。与 AIGC 基础功能（06）共用队列和产出表，分流点仅在执行层的 handler。  
 > **实施状态**: 🔴 未开始 — 依赖 03 模块（任务队列），将在 06-mvp-integration 阶段实施。01-scaffold-foundation 已创建关联表 migration。
 
+## §0 摘要
+
+- **功能**: ComfyUI 工作流集成（SD/FLUX/Wan/LTX）+ HTTP API 客户端 + 工作流模板
+- **职责**: AIGC 视频/图像生成；调用 ComfyUI HTTP API
+- **状态**: 🟡 计划中（ComfyUI 接入）
+- **DoD**: ComfyUI HTTP API 客户端 + 工作流模板库 + 进度回调
+
+> **何时读**: 接入 ComfyUI / 写工作流模板 / 实现视频生成
+> **不读**: 写资产管理 / 标签（ComfyUI 是 AIGC 能力，与资产管理平级）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界

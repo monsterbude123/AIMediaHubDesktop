@@ -28,6 +28,15 @@ BottomPanel 容器（10-app-shell）已 Accept，「问题」Tab 当前为 `Prob
 - 02-asset-management 的 Problems 视觉规范（复用 10 原型图 5）
 - 07-diagnostic-feedback 的 `FeedbackIncident` 数据模型参考（07 sonner toast 已集成）
 
+## §0 摘要
+
+- **功能**: BottomPanel 5-Tab 之 Problems Tab（容器 + 列表 + 过滤 + 工具栏 + 3 状态 + StatusBar 联动）
+- **职责**: 消费 18 诊断 API（/api/diagnostics/* 4 端点）；显示诊断问题
+- **状态**: 🟢 Accept 完成（4.34/5, 192/192 tests + 0 typecheck, commit 7267306, DOC SYNC #2 完成）
+- **DoD**: 100% 字面消费 18 端点 + 3 finding P1 不阻断
+
+> **何时读**: 实现 Problems Tab / 写诊断问题展示 / 接入 StatusBar 联动
+> **不读**: 写资产管理 / 任务队列 / 标签（这些模块与诊断独立）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 能力矩阵（6 Capabilities + 1 联动）

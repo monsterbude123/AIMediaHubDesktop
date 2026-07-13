@@ -30,6 +30,15 @@ BottomPanel 容器（10-app-shell）已 Accept，5 Tab 中「队列」Tab 当前
 
 **🛑 时序硬门禁**: 05-task-queue Accept 前，**批次 B 4 任务不可启**（联调/SSE 真实连接/E2E/性能 P95<500ms）。
 
+## §0 摘要
+
+- **功能**: BottomPanel 5-Tab 之 Queue Tab（容器 + 4 子组件 + 5 状态 emoji + 4 批量按钮 + 乐观更新 + SSE 进度）
+- **职责**: 消费 05 任务队列 API（/api/tasks/* 8 端点）；SSE 进度推送 + 批次操作
+- **状态**: 📦 Phase 9 Archive（4.27/5, 批次 A 20/20 任务完成 + 批次 B [BLOCKED-05] 4 任务保留, commit 2f297d5 + 93b7268, fix-task F1 tsconfig 路径同步修复触发的 37 个下游错误归零）
+- **DoD**: 8 端点消费 + 8 SSE 事件 + 17 actions + 7 invariants + 5 修复路径全完成
+
+> **何时读**: 实现 Queue Tab / 接入任务队列 / 写 SSE 进度 / 写乐观更新
+> **不读**: 写资产管理 / 标签 / 诊断（这些模块与任务队列独立）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 能力矩阵（8 Capabilities + 1 联动）

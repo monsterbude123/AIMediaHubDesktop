@@ -6,6 +6,15 @@
 > **实施状态**: 🟡 表结构已创建 — 01-scaffold-foundation 已创建 `tag_categories`/`tags`/`asset_tags` 表 migration，完整标签系统将在 06-tag-system 阶段实施。00-base-prepare 已交付 TagsPage 占位页面。  
 > **10-app-shell 预留**: Sidebar Filter Tab 将使用标签筛选；TagsPage 将注册为 Workbench 模块。
 
+## §0 摘要
+
+- **功能**: 多维标签树（维度/分类/值）+ scope 隔离 + 自动规则 + 标签 CRUD
+- **职责**: 标签分类体系；独立于资产管理
+- **状态**: 🟡 待规划（06-tag-system 计划中，阶段 4）
+- **DoD**: 维度树 + scope 隔离 + 自动规则引擎 + 资产-标签关联
+
+> **何时读**: 实现标签系统 / 接入多维筛选 / 实现自动标签
+> **不读**: 写资产管理 / 任务队列（这些模块只引用 tag id）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界

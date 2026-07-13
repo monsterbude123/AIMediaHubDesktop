@@ -6,6 +6,15 @@
 > **设计焦点**: 通过 `ai_service_configs` + `OpenAICompatibleClient` 统一管道，覆盖 Chat / Image / TTS / ASR / Vision / Embedding 全部 REST 原子能力  
 > **实施状态**: 🔴 未开始 — 依赖 02/03 模块（AI 服务 + 任务队列），将在 06-mvp-integration 阶段实施。01-scaffold-foundation 已创建关联表 migration（aigc_tasks 等）。
 
+## §0 摘要
+
+- **功能**: AIGC 能力集成框架（剧本创作台/视频编辑/无限画布/虚拟人 4 应用样例）
+- **职责**: 插件形态的 AIGC 应用；通过 SDK（src/shared）使用平台能力
+- **状态**: 🟡 计划中（阶段 1+ 业务阶段）
+- **DoD**: SDK 完整 + 4 应用样例（DramaBench/VideoEdit/Canvas/Avatar）
+
+> **何时读**: 设计 AIGC 应用 / 接入 SDK / 写应用原型
+> **不读**: 写资产管理 / 任务队列（这些是平台核心，插件消费它们）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 覆盖范围

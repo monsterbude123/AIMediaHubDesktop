@@ -6,6 +6,15 @@
 > **实施状态**: 🟡 表结构已创建 — 01-scaffold-foundation 已创建 `aigc_tasks`/`pool_configs` 表 migration，完整任务队列将在 05-task-queue 阶段实施。00-base-prepare 已交付 TasksPage 占位页面。  
 > **10-app-shell 预留**: BottomPanel 队列 Tab 将消费任务数据；TasksPage 将注册为 Workbench 模块。
 
+## §0 摘要
+
+- **功能**: AIGC 任务调度（状态机/池调度/SSE 进度/启动恢复/暂停取消）
+- **职责**: 任务调度执行引擎；不处理 AI 认证；不管理资产标签
+- **状态**: 🟡 表结构已创建（01-scaffold-foundation，aigc_tasks/pool_configs）；05-task-queue 待实施
+- **DoD**: 状态机 + 池调度 + SSE 推送 + 启动恢复 + 5 task kind (task/model/asset/diagnostic)
+
+> **何时读**: 实现任务队列 / 消费 05 API / 实现 SSE 进度推送
+> **不读**: 写资产管理 / AI 服务 / 标签（这些模块只引用任务概念）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界
@@ -110,54 +119,21 @@ CREATE INDEX idx_tasks_pool ON aigc_tasks(pool_key);
 
 ### 4.1.1 Capability 枚举（编译时校验）
 
-数据库 TEXT 字段在应用层通过 enum 做编译时映射：
-
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Capability {
-    TextChat,
-    ImageGeneration,
-    TextToSpeech,
-    SpeechToText,
-    TextEmbedding,
-    VisionAnalysis,
+    TextChat, ImageGeneration, TextToSpeech,
+    SpeechToText, TextEmbedding, VisionAnalysis,
 }
 
-impl Capability {
-    /// DB 字符串 → enum
-    pub fn from_str(s: &str) -> Result<Self, AppError> {
-        match s {
-            "text-chat" => Ok(Self::TextChat),
-            "image-generation" => Ok(Self::ImageGeneration),
-            "text-to-speech" => Ok(Self::TextToSpeech),
-            "speech-to-text" => Ok(Self::SpeechToText),
-            "text-embedding" => Ok(Self::TextEmbedding),
-            "vision-analysis" => Ok(Self::VisionAnalysis),
-            _ => Err(AppError::invalid_argument(format!("Unknown capability: {s}"))),
-        }
-    }
-
-    /// enum → DB 字符串
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::TextChat => "text-chat",
-            Self::ImageGeneration => "image-generation",
-            Self::TextToSpeech => "text-to-speech",
-            Self::SpeechToText => "speech-to-text",
-            Self::TextEmbedding => "text-embedding",
-            Self::VisionAnalysis => "vision-analysis",
-        }
-    }
-
-    /// capability → OpenAI 端点路径映射
-    pub fn endpoint_path(&self) -> &'static str {
-        match self {
-            Self::TextChat | Self::VisionAnalysis => "/chat/completions",
-            Self::ImageGeneration => "/images/generations",
-            Self::TextToSpeech => "/audio/speech",
-            Self::SpeechToText => "/audio/transcriptions",
-            Self::TextEmbedding => "/embeddings",
-        }
+/// capability → OpenAI 端点路径映射（endpoint_path）
+pub fn endpoint_path(&self) -> &'static str {
+    match self {
+        Self::TextChat | Self::VisionAnalysis => "/chat/completions",
+        Self::ImageGeneration => "/images/generations",
+        Self::TextToSpeech => "/audio/speech",
+        Self::SpeechToText => "/audio/transcriptions",
+        Self::TextEmbedding => "/embeddings",
     }
 }
 ```

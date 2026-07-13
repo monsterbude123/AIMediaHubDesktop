@@ -7,6 +7,15 @@
 > **12-bottom-panel-logs 增量 (2026-07-10 DOC SYNC #1)**: §5.2 Logs 端点规范 + §5.3 tracing Layer 模式（plan 阶段，待 Implement）  
 > **10-app-shell 已交付**: workbenchStore（~625 行）、panelStore、moduleRegistryStore（3 个新增 Store）+ `src/shared/types/workbench.ts` + `src/shared/types/workbench-events.ts` + `src/shared/utils/dropZone.ts` + `src/shared/hooks/useResponsive.ts` + `src/shared/hooks/useDragTab.ts` + `src/shared/hooks/useWorkbenchShortcuts.ts`
 
+## §0 摘要
+
+- **功能**: 平台共享 API 客户端 + React Hooks + UI 组件 + 类型定义 + Zustand stores
+- **职责**: 插件唯一入口（仅 src/shared 暴露给插件）；封装后端通信；可复用 UI
+- **状态**: 🟢 部分已实现（12-logs + 18-diagnostic 端点扩展, Review 4.43/5）
+- **DoD**: src/shared/{api-client,hooks,components,types,stores}/* 完整 + 5 端点命名空间
+
+> **何时读**: 写前端 API 调用 / 写共享组件 / 接入 SSE 事件 / 写 Zustand store
+> **不读**: 写后端逻辑（不应依赖 src/shared 内部实现）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 职责边界
@@ -201,7 +210,6 @@ Rust 侧实现骨架:
 
 ### 5.2 Logs 端点扩展（12-bottom-panel-logs 增量 — 2026-07-10 DOC SYNC #1）
 
-> **来源**: docs/archive/done/12-bottom-panel-logs/contracts/api-contracts.md §1（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
 > **架构决策**: ADR-002 (Axum) · ADR-007 (SSE) · ADR-015 (tracing)
 > **实施状态**: 🟢 已实现（2026-07-10，4 端点 + 22 Rust contract test + LogsView 崩溃修复 Round 1+2+3 验证），Review 4.45/5.0 APPROVE
 
@@ -254,7 +262,6 @@ const unsubscribe = bridge.subscribe<LogEntry>('log', (entry) => {
 
 ### 5.3 tracing Layer 模式（12-bottom-panel-logs 增量 — 2026-07-10 DOC SYNC #1）
 
-> **来源**: docs/archive/done/12-bottom-panel-logs/design.md §3.2（2026-07-10 Phase 9 Archive 迁移自 `docs/specs/changes/12-bottom-panel-logs/`）
 > **复用模式**: 09-model-management 的 broadcast::channel + 07-diagnostic-feedback 的 ring buffer
 
 Logs Tab 的后端核心是**自定义 tracing Layer**，拦截所有 `tracing` 事件并写入 ring buffer + broadcast 通道。零侵入：业务模块继续使用 `tracing::info!/warn!/error!` 宏，无需手动调用日志 API。

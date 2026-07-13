@@ -18,6 +18,15 @@
 - 与 15 消费方契约 **100% 字面一致**（避免 §0 校准触发条件 #1）
 - 路由前缀 `/api/diagnostic/*`（不带 v1，design §2.4 D1 决策，user-approved）
 
+## §0 摘要
+
+- **功能**: 诊断问题 API（4 端点 + 1 公共 API + SQLite 持久化 + ZIP 导出）
+- **职责**: 错误捕获 + 诊断包导出（meta + incidents + logs）；供 15/16 消费
+- **状态**: 🟢 已实现（18-diagnostic-issues-api, Review 4.43/5, 18 contract test 100% PASS, M1 迁移 /api/diagnostics/*）
+- **DoD**: 4 端点 + emit 公共 API + diagnostic_issues 表 + ZIP 导出
+
+> **何时读**: 实现 15/16 消费方 / 写诊断问题捕获 / 写诊断包导出
+> **不读**: 写资产管理 / 任务队列 / 标签（这些模块与诊断独立）| [返回 INDEX](../INDEX.md)
 ---
 
 ## 1. 能力矩阵（6 Capabilities）
