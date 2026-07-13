@@ -1,14 +1,14 @@
 # AIGC Media Hub v3 — 模块布局全景图
 
-> **版本**: v3.0.0-alpha.24  
-> **日期**: 2026-07-10  
+> **版本**: v3.0.0-alpha.27
+> **日期**: 2026-07-12
 > **核心理念**: 平台是壳（资产/AI路由/任务队列/标签体系），插件是肉（剧本创作台/视频编辑/无限画布/...），零侵入扩展
 
 ---
 
 ## V8 阶段对照（2026-07-12 治理）
 
-> **依据**: [ADR-028](adr.md#adr-028)「fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED）」
+> **依据**: [ADR-028](adr.md#adr-028)「fullstack4traev8 → V8 升级治理（一次切换策略，V7 DEPRECATED）」
 > **状态**: 本项目遵循 fullstack4TraeV8 规范，V7 已 DEPRECATED（保留 6 个月兼容期 2026-07-12 ~ 2027-01-12）
 
 | V8 阶段 | 对应本项目 change | 状态 |
@@ -243,27 +243,28 @@
 
 > **变更范围**: 12 个新文件 + 2 个修改文件（BottomPanelContent 1 行替换 + StatusBar 增量联动）+ 1 状态卡联动。**Review 4.34/5.0 APPROVE**（192/192 scoped tests + 0 typecheck + bottom-panel 90.26% 覆盖率 + 3 视觉证据存档）。**复用模式**: 12 已有 react-query 集成 + 18 已有 `diagnosticsApiClient` (复用 baseUrl = /api) + 12 既有 `useLogStream` 30s 轮询模式 + 02 已有 Problems 视觉规范 (复用 10 原型图 5) + Zustand 5 persist 模式（11 命中复用）。**契约零回流**: 100% 字面引用 `/api/diagnostics/*` 4 端点（18 Accept 4.43/5.0 后 15 实施零修改契约）。**已修复 DRIFT (commit 7267306)**: (1) clearResolvedIssues type/runtime 漂移 → wrapped.data ?? { deleted: 0 }; (2) ProblemRow Tooltip asChild → render prop; (3) api-contracts.test.ts response 结构断言 body.issues → body.data.issues。**已知 P1 finding**: F1 StatusBar 二次点击折叠 spec 漂移 (1 行修复, 下轮 PR) + F2 api/diagnostic.ts 覆盖率 0% (8 unit test 补, 下轮)。详见 [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md)（本次 DOC SYNC #2 新建）。
 
-#### 16-bottom-panel-queue 新增模块（📐 Plan 完成 + DOC SYNC #1 完成 + Closure-Define 完成，2026-07-12）
+#### 16-bottom-panel-queue 新增模块（✅ Implement 批次 A 完成 + Review 🟢 APPROVE 4.27/5.0, 2026-07-12）
 
-> **DOC SYNC #1 + Closure-Define 完成**（2026-07-12，doc-updater 委派）— V8 §0 原则一/二/三全过：5 步机械验证全 PASS + closure-checklist 5 P0 + 3 P1 闭环清单产出。**详见 [16-bottom-panel-queue](../specs/changes/16-bottom-panel-queue/) + [modules/16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md)（本次 DOC SYNC #1 新建）+ [closure-checklist.md](../specs/changes/16-bottom-panel-queue/closure-checklist.md)（本次 Closure-Define 新建）**。
+> **DOC SYNC #2 完成**（2026-07-12，doc-updater 委派）— V8 7.5 阶段知识回流：5 步机械验证全 PASS + L1 编译门 0 errors 归零 + 7 维度 4.27/5.0 APPROVE + 4 评审门禁全 PASS + tsconfig.json paths 同步（F1 修复）+ 0 严重 DRIFT。**详见 [16-bottom-panel-queue](../archive/done/16-bottom-panel-queue/) + [modules/16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md)（本次 §12 实施状态段追加）+ [acceptance-scorecard-2026-07-12-fix.md](../archive/done/16-bottom-panel-queue/acceptance-scorecard-2026-07-12-fix.md) + [reports/reviewer-fix-completion-report.md](../archive/done/16-bottom-panel-queue/reports/reviewer-fix-completion-report.md)**。
 
 | 模块 | 目录 | 职责 | 状态 |
 |------|------|------|:------:|
-| **前端 BottomPanelQueueView** | `src/components/bottom-panel/queue/BottomPanelQueueView.tsx` | 容器 — 4 状态分发 (loading/error/empty/ready) + useQueueData + useQueueSse(active) + 视图状态派生 (deriveQueueViewState) | 📐 Plan 完成 (批次 A [NOW] 立即可写) |
-| **前端 QueueList / QueueRow** | `src/components/bottom-panel/queue/QueueList.tsx` + `QueueRow.tsx` | 列表 + 单行 — 5 emoji 渲染 (🔄/⏳/✅/❌/⏸) + 6 操作按钮 (按状态动态显示) + 进度条 + I2 稳定 key=`task.id` | 📐 Plan 完成 (批次 A [NOW]) |
-| **前端 QueueToolbar / QueueFilter / BatchConfirmDialog** | `src/components/bottom-panel/queue/{QueueToolbar,QueueFilter,BatchConfirmDialog}.tsx` | 工具栏（排序下拉 + 4 批量按钮 + shadcn/ui AlertDialog）+ 状态过滤（P1 可选） + 4 种批量操作确认对话框 | 📐 Plan 完成 (批次 A [NOW]) |
-| **前端 EmptyQueueState / QueueSkeleton / QueueErrorState** | `src/components/bottom-panel/queue/{EmptyQueueState,QueueSkeleton,QueueErrorState}.tsx` | 设计 D7 三件套：✨「队列为空」+ 副文案 + 3 行灰色骨架（pulse 动画） + 🔴「加载失败」+ 重试 | 📐 Plan 完成 (批次 A [NOW]) |
-| **前端 useQueueStore (业务态)** | `src/stores/queueStore.ts` | Zustand — `tasks: Map<id, Task>` + 11 actions (upsertTask/batchUpdate/optimisticUpdate/rollbackUpdate/setSseConnected/clearCompleted/reset 等) + 不持久化（任务数据权威源是后端） | 📐 Plan 完成 (批次 A [NOW] 7 invariants) |
-| **前端 useQueueSortStore (偏好态)** | `src/stores/queueSortStore.ts` | Zustand 5 + persist, key=`amh-queue-filter`, version=1 + 非法值降级（parseQueueSort fallback 默认）| 📐 Plan 完成 (批次 A [NOW] INV-001 排序持久化) |
-| **前端 useQueueSse Hook** | `src/hooks/useQueueSse.ts` | React Hook — EventSource 订阅生命周期 + cleanup 关闭 + onerror 自动重连 + INV-005 切 Tab 关闭 + 兼容 camelCase + snake_case 事件名 | 📐 Plan 完成 (骨架 [NOW] / 真实连接 [BLOCKED-05]) |
-| **前端 queueApi 客户端** | `src/api-client/queue.ts` | 5 必需端点 + 3 可选端点 (fetchTasks/cancelTask/retryTask/pauseTask/batchPause/deleteCompleted/getTask) + URLSearchParams 多值序列化 + validateFetchParams 客户端预校验 | 📐 Plan 完成 (骨架 [NOW] / 真实调用 [BLOCKED-05]) |
-| **前端 useQueueData / useQueueActions Hook** | `src/hooks/{useQueueData,useQueueActions}.ts` | 数据挂载 + 乐观更新 (cancel/retry/pause/batchPause) + rollback + snapshot 模式 | 📐 Plan 完成 (批次 A [NOW] INV-003 < 16ms) |
-| **前端 Validators** | `src/shared/validators/{task,taskStateMachine,queueView,queueSort,queueBatch,queueInvariants}.ts` | 6 校验器：isValidTaskStatus/canTransition/deriveQueueViewState/sortTasks/countBatchable/verifyQueueInvariants (DEV 模式) | 📐 Plan 完成 (批次 A [NOW] 7 invariants) |
-| **前端 types/task** | `src/shared/types/task.ts` | Task / TaskStatus 联合类型 (7 状态: pending/running/paused/completed/failed/cancelled/cancelling) + TaskPriority 4 级别 + 占位声明（05 实施后 import 替换） | 📐 Plan 完成 (批次 A [NOW]) |
-| **前端 BottomPanelContent 集成** | `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<QueuePlaceholder />` → `<BottomPanelQueueView />` | 📐 Plan 完成 (批次 A [NOW] 1 行修改) |
-| **前端 StatusBar 联动** | `src/components/layout/StatusBar.tsx` | 增量 — 「📋 N 任务」按钮 + handleOpenQueue 联动 (toggleBottomPanel + setActiveBottomPanelTab('queue') 同 15 S3 模式) | 📐 Plan 完成 (批次 A [NOW] 5-10 行) |
+| **前端 BottomPanelQueueView** | `src/components/bottom-panel/queue/BottomPanelQueueView.tsx` | 容器 — 4 状态分发 (loading/error/empty/ready) + useQueueData + useQueueSse(active) + 视图状态派生 (deriveQueueViewState) | ✅ 已实现 (批次 A, 批次 B 4 任务 [BLOCKED-05] 等 05 Accept) |
+| **前端 QueueList / QueueRow / TaskActionButtons / ProgressBar** | `src/components/bottom-panel/queue/QueueList.tsx` + `QueueRow.tsx` + `TaskActionButtons.tsx` + `ProgressBar.tsx` | 列表 + 单行 + 6 操作按钮 + 进度条 — 7 emoji 渲染 (🔄/⏳/✅/❌/⏸/🚫/⟳) + useMemo 倒序 (INV-002 稳定 key=`task.id`) | ✅ 已实现 |
+| **前端 QueueToolbar / QueueFilter / BatchConfirmDialog** | `src/components/bottom-panel/queue/{QueueToolbar,QueueFilter,BatchConfirmDialog}.tsx` | 工具栏（排序下拉 + 4 批量按钮 + shadcn/ui AlertDialog）+ 状态过滤 + 4 种批量操作确认对话框 | ✅ 已实现 |
+| **前端 EmptyQueueState / QueueSkeleton / QueueErrorState** | `src/components/bottom-panel/queue/{EmptyQueueState,QueueSkeleton,QueueErrorState}.tsx` | 设计 D7 三件套：✨「队列为空」+ 3 行灰色骨架（pulse 动画） + 🔴「加载失败」+ 重试 | ✅ 已实现 |
+| **前端 useQueueStore (业务态)** | `src/stores/queueStore.ts` | Zustand — `tasks: Map<id, Task>` + 11 actions (upsertTask/batchUpdate/optimisticUpdate/rollbackUpdate/setSseConnected/clearCompleted/reset) + 不持久化（任务数据权威源是后端） | ✅ 已实现 (7 invariants) |
+| **前端 useQueueSortStore (偏好态)** | `src/stores/queueSortStore.ts` | Zustand 5 + persist, key=`amh-queue-filter`, version=1 + 非法值降级（parseQueueSort fallback 默认）| ✅ 已实现 (INV-001 排序持久化) |
+| **前端 useQueueSse Hook** | `src/hooks/useQueueSse.ts` | React Hook — EventSource 订阅生命周期 + cleanup 关闭 + onerror 自动重连 + INV-005 切 Tab 关闭 + 兼容 camelCase + snake_case 事件名 | ✅ 已实现 (骨架 [NOW] / 真实连接 [BLOCKED-05]) |
+| **前端 queueApi 客户端** | `src/api-client/queue.ts` | 5 必需端点 + 3 可选端点 (fetchTasks/cancelTask/retryTask/pauseTask/batchPause/deleteCompleted/getTask) + URLSearchParams 多值序列化 + validateFetchParams 客户端预校验 | ✅ 已实现 (骨架 [NOW] / 真实调用 [BLOCKED-05]) |
+| **前端 useQueueData / useQueueActions Hook** | `src/hooks/{useQueueData,useQueueActions}.ts` | 数据挂载 + 乐观更新 (cancel/retry/pause/batchPause) + rollback + snapshot 模式 (INV-003 < 16ms) | ✅ 已实现 |
+| **前端 Validators** | `src/shared/validators/{task,taskStateMachine,queueView,queueSort,queueBatch,queueInvariants}.ts` | 6 校验器：isValidTaskStatus/canTransition/deriveQueueViewState/sortTasks/countBatchable/verifyQueueInvariants (DEV 模式) | ✅ 已实现 (7 invariants) |
+| **前端 types/task** | `src/shared/types/task.ts` | Task / TaskStatus 联合类型 (7 状态: pending/running/paused/completed/failed/cancelled/cancelling) + TaskPriority 4 级别 + 占位声明（05 实施后 import 替换） | ✅ 已实现 |
+| **前端 BottomPanelContent 集成** | `src/components/layout/BottomPanelContent.tsx` | 1 行替换 — `<QueuePlaceholder />` → `<BottomPanelQueueView />` | ✅ 已实现 (1 行修改) |
+| **前端 StatusBar 联动** | `src/components/layout/StatusBar.tsx` | 「📋 N 任务」按钮 + handleOpenQueue 联动 (toggleBottomPanel + setActiveBottomPanelTab('queue') 同 15 S3 模式) | ✅ 已实现 (5-10 行) |
+| **tsconfig.json paths 同步** | `tsconfig.json` | 4 alias 全部声明 (@, @shared, @api-client, @stores) + 与 `vite.config.ts` alias 4 个完全同步 (F1 修复) | ✅ 已修复 (DRIFT 0 严重) |
 
-> **变更范围**: 29 个新文件（8 组件 + 3 状态组件 + 2 store + 1 hook SSE + 1 hook Actions + 1 hook Data + 1 api-client + 6 validators + 1 types + 5 测试文件） + 2 个修改文件（BottomPanelContent 1 行 + StatusBar 增量联动） + 1 状态卡联动。**批次划分**: **批次 A [NOW]** 20 任务 (2-3h) 立即可启（UI/状态管理/单元测试/contract test 骨架） + **批次 B [BLOCKED-05]** 4 任务 (1-2h) 需等 05-task-queue Accept（联调/SSE 真实连接/E2E/性能 P95<500ms）。**复用模式**: 12 既有 sse-bridge (12-bot Logs 模式) + 15 已有 Zustand persist (amh-problems-filter → amh-queue-filter) + 15 已有 StatusBar 联动模式 (S3) + 10 已有 BottomPanel 容器 + panelStore 强类型 + 11 协调规范 (5 Tab 共享 UI 规范)。**契约零回流**: 100% 字面消费 05 `/api/tasks/*` 端点（5 必需 + 3 可选）+ 8 SSE 事件（camelCase + snake_case 兼容）— 05 Accept 后 16 实施零回流。**🛑 硬阻塞铁律**: 05-task-queue Accept 前，**批次 B 4 任务不可启**（state-card L69-81 + closure-checklist §3.4 [BLOCKED-05] 任务清单）。**已知 Closure-Define 闭环**: 5 P0（核心渲染/SSE 实时/取消乐观更新/StatusBar 联动/空数据严格判定） + 3 P1（重试流程/批量操作/排序持久化）。详见 [modules/16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md)（本次 DOC SYNC #1 新建）+ [closure-checklist.md](../specs/changes/16-bottom-panel-queue/closure-checklist.md)（本次 Closure-Define 新建）。
+> **变更范围**: 29 个新文件（8 组件 + 3 状态组件 + 2 store + 1 hook SSE + 1 hook Actions + 1 hook Data + 1 api-client + 6 validators + 1 types + 5 测试文件 + 1 tsconfig.json 配置） + 2 个修改文件（BottomPanelContent 1 行 + StatusBar 增量联动） + 1 状态卡联动。**批次 A 完成度**: 20/20 [NOW] 任务（2-3h）+ 76 测试新增 (13 组件有 __tests__/ 配套) + queueBatch.test.ts 4/4 复活。**批次 B [BLOCKED-05]**: 4 任务 (1-2h) 硬阻塞等 05-task-queue Accept（联调/SSE 真实连接/E2E/性能 P95<500ms）。**Review 4.27/5.0 APPROVE**（fix-task commit 93b7268, 2026-07-13 04:52:11 +0800, 16 文件 / 5289+/32-）：L1 编译门 49 errors → 0 errors (F1 tsconfig 同步触发 37 个下游错误归零) + 938/987 tests passed (queueBatch 4/4 复活) + 0 严重 DRIFT + 3 轻微 finding (F1 batchCancel 终态 / F2 deleteCompleted 回滚 / F3 SSE 指示器定位) + 4 评审门禁全 PASS。**复用模式**: 12 既有 sse-bridge (10s 断线检测 + 自动重连) + 15 已有 Zustand persist (amh-problems-filter → amh-queue-filter) + 15 已有 StatusBar 联动 (S3 模式) + 10 已有 BottomPanel 容器 + panelStore 强类型 + 11 协调规范 (5 Tab 共享 UI 规范)。**契约零回流**: 100% 字面消费 05 `/api/tasks/*` 端点（5 必需 + 3 可选）+ 8 SSE 事件（camelCase + snake_case 兼容）— 05 Accept 后 16 实施零回流。**已修复 DRIFT (commit 93b7268)**: (1) tsconfig.json paths 补充 2 alias (@stores/* + @api-client/*) 触发 37 个下游错误归零; (2) 11 处 noUnusedLocals 清理; (3) queueBatch.ts L14 添加 cancelling 字段 (BatchCounts 类型扩展); (4) BottomPanelQueueView L67/69/159 selectTasks 类型修正。**已知 P1 finding (Reviewer)**: F1 useQueueActions.batchCancel 终态清理 (SSE 推送 cancelled 后未自动清理 — 留待 M7-T1 联调观察) / F2 deleteCompleted 回滚用 batchUpdate 触发 TASKS_MAX 截断检查 (文档化不修复) / F3 SSE 指示器 absolute 定位 (P1 polish 阶段调整)。详见 [modules/16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md)（本次 DOC SYNC #2 追加 §12 实施状态段）+ [acceptance-scorecard-2026-07-12-fix.md](../archive/done/16-bottom-panel-queue/acceptance-scorecard-2026-07-12-fix.md)。
 
 #### 19-source-health-monitor 新增模块（📐 Plan Approved，DOC SYNC #1 完成 2026-07-11）
 
@@ -315,10 +316,10 @@
 | **Logs** | 12-bottom-panel-logs | Implement → Review → **APPROVE 4.43/5.0** | `/api/logs/*` + SSE `/api/logs/stream` | 🟢 已实现 |
 | **Problems** | 15-bottom-panel-problems | Implement → Review → **APPROVE 4.34/5.0**（2026-07-12）| `/api/diagnostics/*` 4 端点（18 提供）| 🟢 已实现 |
 | **Output** | 14-bottom-panel-output | ⏸️ Proposal 暂缓（PoC 接入方 + SSE 决策） | 待定 | ⏸️ 暂缓 |
-| **Queue** | 16-bottom-panel-queue | Contract ✅ → 硬门禁等 05-task-queue Accept | 05 提供 | 🟢 Contract 完成 |
+| **Queue** | 16-bottom-panel-queue | **📦 Phase 9 Archive** | 05 提供 | 🟢 已实现 (批次 A, Review 4.27/5.0 APPROVE, 2026-07-12, 批次 B 4 任务 [BLOCKED-05] 等 05 Accept) |
 | **Terminal** | 13-bottom-panel-terminal | ⏸️ Proposal 暂缓（PoC + 沙箱严格度） | 待定 | ⏸️ 暂缓 |
 
-**关键路径（DOC SYNC #2 后 v3.0.0-alpha.25）**: 12 + 18 + 15 三 change 全 Review APPROVE → 18 emit 公共 API 已就位（15/02/05/09 集成消费）→ 15 ProblemsView 已消费 18 端点（**消费方零回流** + 2 P1 finding 不阻断）→ 16 等 05 Accept（消费 05 队列 API）。
+**关键路径（DOC SYNC #2 后 v3.0.0-alpha.27）**: 12 + 18 + 15 + **16 批次 A** 全 Review APPROVE → 18 emit 公共 API 已就位（15/02/05/09 集成消费）→ 15 ProblemsView 已消费 18 端点（**消费方零回流** + 2 P1 finding 不阻断）→ **16 批次 A Implement + Review 4.27/5.0（commit 93b7268, L1 编译门 49→0 errors + tsconfig.json paths 同步 F1 修复, 76 测试新增 + queueBatch 4/4 复活）→ 16 批次 B 4 任务 [BLOCKED-05] 等 05 Accept**（联调 / SSE 真实连接 / E2E / 性能 P95<500ms）。
 
 #### 03-default-asset-mount 新增模块（ADDITIVE 增量，✅ 已完成）
 
@@ -1151,7 +1152,7 @@ src/components/
 | 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
 | 10 | 源健康度监控 | [19-source-health-monitor](../archive/done/19-source-health-monitor/) (Phase 9 Archive 2026-07-11) | 10 source × 启动联通 + 实时活跃度 + UI 圆点 + 双重反馈 + 配置化阈值 + 18-diagnostic 路径复数化迁移 | ✅ 已完成（Review 4.43/5.0 APPROVE, 2026-07-11） |
 | 15 | 问题面板 | [15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) (DOC SYNC #2 新建) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 18 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
-| 16 | 任务队列面板 | [16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) (DOC SYNC #1 新建 2026-07-12) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 05-task-queue 端点，零后端/零 schema，**硬门禁等 05 Accept**）| 📐 Plan 完成 + DOC SYNC #1 完成 + Closure-Define 完成（批次 A [NOW] 20 任务 + 批次 B [BLOCKED-05] 4 任务） |
+| 16 | 任务队列面板 | [16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) (DOC SYNC #1 新建 2026-07-12 + §12 实施状态段本次追加) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 05-task-queue 端点，零后端/零 schema）| ✅ 已实现 (批次 A, **Review APPROVE 4.27/5.0**, commit 93b7268, 2026-07-12, 20/20 [NOW] 任务 + 76 测试新增 + L1 编译门 0 errors + tsconfig.json paths 同步 F1 修复 + 4 [BLOCKED-05] 任务等 05 Accept) |
 
 ### 4.4 模块间依赖关系
 
@@ -1278,6 +1279,8 @@ src/components/
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
+| 2026-07-12 | v3.0.0-alpha.28 | **Phase 9 Archive (16-bottom-panel-queue 批次 A 归档)**：§1.1 16 模块行追加 §13 Archive Details 引用 + §3 BottomPanel 5-Tab 进度表 Queue 升级为 📦 Phase 9 Archive (✅ 已实现 + Review 4.27/5.0)；§1.1 16 模块说明段路径更新 (`../specs/changes/16-bottom-panel-queue/` → `../archive/done/16-bottom-panel-queue/`)；变更记录追加 |
+| 2026-07-12 | v3.0.0-alpha.27 | DOC SYNC #2 (16-bottom-panel-queue 批次 A 实施 + Review APPROVE 4.27/5.0 后)：§1.1 16-bottom-panel-queue 模块表从 📐 Plan 升级为 ✅ 已实现（14 模块行：8 组件含 TaskActionButtons/ProgressBar + 3 状态组件 + 2 store + 3 hook + 1 api-client + 6 validators + 1 types + 2 集成点 + tsconfig.json paths 同步 F1 修复 + 76 测试新增 + queueBatch 4/4 复活 + 4 评审门禁全 PASS + L1 编译门 49→0 errors）；§3 BottomPanel 5-Tab 进度表 Queue 升级为 🟢 已实现 (批次 A) / 🚫 批次 B [BLOCKED-05] 4 任务等 05 Accept；§4.3 核心模块概览表 16 行状态更新；变更记录追加 |
 | 2026-07-12 | v3.0.0-alpha.26 | DOC SYNC #2 (15-bottom-panel-problems 实施 + Review APPROVE 后)：§1.1 新增 15-bottom-panel-problems 模块表（12 模块全 🟢 已实现 + 192/192 tests + 4.34/5.0 APPROVE + 2 P1 finding 不阻断 + 3 DRIFT 修复）；§1.1 BottomPanel 5-Tab 进度表 Problems 升级为 🟢 已实现（APPROVE 4.34/5.0）；§4.3 核心模块概览表新增 15 问题面板行（[15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) DOC SYNC #2 新建）；变更记录追加 |
 | 2026-07-11 | v3.0.0-alpha.25 | DOC SYNC #1 (19-source-health-monitor Plan 后知识回流 + 18-diagnostic 路径复数化)：§1.1 18-diagnostic URL 字符串全部更新为 `/api/diagnostics/*`（带 s）+ 新增 19-source-health-monitor 模块表（10 模块全 📐 Plan）+ §1.1 BottomPanel 5-Tab 表 15 消费 URL 同步；§4.3 核心模块概览表新增 10 源健康度监控行；§变更记录追加 |
 | 2026-07-10 | v3.0.0-alpha.24 | DOC SYNC #2 (12-bottom-panel-logs + 18-diagnostic-issues-api 实施 + Review APPROVE 后)：§1.1 12-logs + 18-diagnostic 模块表从 📐 Plan 升级为 🟢 已实现（含实施后真实文件路径 + 31/5 文件变更 + 4.43/5.0 双 APPROVE）；§3 BottomPanel 5-Tab 进度表更新（Logs 🟢 已实现，Problems 消费方契约零回流已验证）；§4.3 核心模块概览表新增 08 诊断问题 API 行（[08-diagnostic.md](modules/08-diagnostic.md) DOC SYNC #2 新建）；变更记录追加 |

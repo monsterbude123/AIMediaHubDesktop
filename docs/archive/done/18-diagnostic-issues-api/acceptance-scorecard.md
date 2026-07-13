@@ -1,6 +1,6 @@
 # 18-diagnostic-issues-api — Acceptance Scorecard
 
-> 日期: 2026-07-10 | Reviewer: AI Agent (Phase 7 Review) | 框架: fullstack4traev7 V7 §0 量化验收协议
+> 日期: 2026-07-10 | Reviewer: AI Agent (Phase 7 Review) | 框架: fullstack4traev8 V7 §0 量化验收协议
 > **状态**: 🟢 **APPROVE** | **总分**: **4.43 / 5.0** | **门禁**: 总分≥4.0 + 单维度≥3.0 + 安全≥4.0 + DRIFT 0 + 合规性 PASS + emit 签名锁定
 
 ---

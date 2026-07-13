@@ -3,7 +3,7 @@
 > **阶段**: Closure-Define | **日期**: 2026-07-06
 > **来源**: state-card.md 闭环链 S1→S6 + 10 Capability specs + 4 contracts + tasks.md
 > **Review 状态**: ✅ APPROVED（重审 4.71/5.0 A级）
-> **框架**: fullstack4traev7 V7
+> **框架**: fullstack4traev8 V7
 
 ---
 

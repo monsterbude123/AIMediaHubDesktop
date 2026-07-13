@@ -1,6 +1,6 @@
 # Prototype: BottomPanel Queue View — 队列 Tab 实现增量
 
-> **对应 Spec**: `docs/specs/changes/16-bottom-panel-queue/specs/queue-view/spec.md`
+> **对应 Spec**: `docs/archive/done/16-bottom-panel-queue/specs/queue-view/spec.md`
 > **技术栈**: React 19 + TypeScript + Tailwind CSS 4 + Zustand 4 + EventSource
 > **复用主原型**: `docs/specs/changes/10-app-shell/prototypes/bottom-panel.md` **图 4（队列 Tab — 任务队列列表）**
 > **本地增量**: 3 张状态/交互补充原型

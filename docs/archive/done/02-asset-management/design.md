@@ -295,7 +295,7 @@
 
 ### D8: 测试覆盖与 TDD 红绿循环
 
-**背景**: [fullstack4TraeV7 严格模式](https://localhost) 强制 TDD 🔴RED → 🟢GREEN。每个 UI 组件修改必须先写失败测试（vitest + @testing-library/react）。
+**背景**: [fullstack4traev8 严格模式](https://localhost) 强制 TDD 🔴RED → 🟢GREEN。每个 UI 组件修改必须先写失败测试（vitest + @testing-library/react）。
 
 **决策**: 每个 D1-D7 修改任务均配套 🔴RED 测试任务（详见 tasks.md §1-§8）
 

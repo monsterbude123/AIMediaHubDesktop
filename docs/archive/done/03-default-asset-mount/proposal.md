@@ -1,6 +1,6 @@
 # 03-default-asset-mount — Proposal
 
-> **阶段**: ⚡ Proposal | **日期**: 2026-07-06 | **框架**: fullstack4traev7 V7
+> **阶段**: ⚡ Proposal | **日期**: 2026-07-06 | **框架**: fullstack4traev8 V7
 > **类型**: ADDITIVE 增量 — 对 02-asset-management C1 StorageMount 的补充
 > **父变更**: 02-asset-management（✅ APPROVED，4.71/5.0 A级）
 

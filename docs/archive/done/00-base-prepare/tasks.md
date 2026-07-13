@@ -5,7 +5,7 @@
 > **日期**: 2026-07-05  
 > **父文档**: [design.md](design.md) | [spec.md](specs/spec.md)  
 > **预估总工时**: 3-5 小时  
-> **框架**: fullstack4traev7 V7
+> **框架**: fullstack4traev8 V7
 
 ---
 

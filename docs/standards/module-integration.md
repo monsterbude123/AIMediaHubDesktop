@@ -491,7 +491,7 @@ export interface ResponsiveConfig {
 
 ## §9 V8 治理条款（2026-07-12 起强制）
 
-> **依据**: [ADR-028「fullstack4TraeV7 → V8 升级治理（一次切换）」](../adr.md#adr-028)
+> **依据**: [ADR-028「fullstack4traev8 → V8 升级治理（一次切换）」](../adr.md#adr-028)
 > **生效日期**: 2026-07-12
 > **DEPRECATED 窗口期**: 6 个月（2026-07-12 ~ 2027-01-12），V7 技能调用入口保留但告警
 
@@ -507,7 +507,7 @@ export interface ResponsiveConfig {
 
 | 范围 | 状态 | 处理 |
 |------|:--:|------|
-| `fullstack4TraeV7` skill name | 🟡 保留 | 旧 change 工件可继续加载，但默认调用 V8 |
+| `fullstack4traev8` skill name | 🟡 保留 | 旧 change 工件可继续加载，但默认调用 V8 |
 | V7 阶段术语（Cockpit/Intake/Proposal/Spec/Contract/Plan/Code/Review/Commit = 9 phase） | 🟡 保留 | 已 Accept change 中可继续使用，但新 change 必须用 V8 11 phase 编号 |
 | V7 文档归档（archive/done/*） | ✅ 保留 | 旧 change 工件完整保留，含 V7 阶段引用，不重写 |
 | V7 主驾驶舱 L3「框架」字段 | 🛑 已升级 | [docs/specs/.state-card.md](../specs/.state-card.md) 顶部「框架: fullstack4traev8 V8」 |

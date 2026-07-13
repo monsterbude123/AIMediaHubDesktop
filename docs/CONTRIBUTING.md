@@ -1,6 +1,6 @@
 # 贡献指南 — AIGC Media Hub v3
 
-> **版本**: v3.0.0-alpha.6 | **框架**: fullstack4traev7 V7
+> **版本**: v3.0.0-alpha.6 | **框架**: fullstack4traev8 V7
 > **技术栈**: Rust + Tauri v2 + Axum + React + TypeScript (strict) + SQLx + SQLite
 
 ---

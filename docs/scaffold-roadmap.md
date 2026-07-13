@@ -438,7 +438,7 @@ scaffold-roadmap 中旧的 `src/lib/api-client.ts` 删除。
 
 | 日期 | 版本 | 变更 |
 |------|------|------|
-| 2026-07-12 | v3.0.0-alpha.24 | V8 技能版本同步（[ADR-028](adr.md#adr-028)「fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED）」）：本路线图自 V8 起由 [docs/standards/module-integration.md](standards/module-integration.md) §8 V8 治理条款统一管理。V8 阶段表 11 phase（Cockpit/Intake/Proposal/Spec/Prototype/Contract/Plan/DOC SYNC #1/Closure-Define/Implement/Review/DOC SYNC #2/Accept）覆盖全栈流水线，业务 6 阶段不变（阶段 0a/b/c + 1/1a/1b/1c + 2/3/4/5）。 |
+| 2026-07-12 | v3.0.0-alpha.24 | V8 技能版本同步（[ADR-028](adr.md#adr-028)「fullstack4traev8 → V8 升级治理（一次切换策略，V7 DEPRECATED）」）：本路线图自 V8 起由 [docs/standards/module-integration.md](standards/module-integration.md) §8 V8 治理条款统一管理。V8 阶段表 11 phase（Cockpit/Intake/Proposal/Spec/Prototype/Contract/Plan/DOC SYNC #1/Closure-Define/Implement/Review/DOC SYNC #2/Accept）覆盖全栈流水线，业务 6 阶段不变（阶段 0a/b/c + 1/1a/1b/1c + 2/3/4/5）。 |
 | 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4（10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复）：阶段 1b 新增 1b.14 C15 任务表（4 个核心术语 + 4 个 INV-LAYOUT-01~04 + 6 个 V-LAYOUT-01~06 + c15-layout-contract.test.tsx + spec/contract/closure 补写）。状态标记为 🟡 文档/Contract/闭环补写完成（实现已落到 working tree，等待 reviewer 复评 + 主上下文 commit）。版本号 alpha.22 → alpha.23 |
 | 2026-07-07 | v3.0.0-alpha.22 | DOC SYNC #3（10-app-shell 增量批次 C11/C12/C13 知识回流）：阶段 1b 标记为「🟢 增量归档完成」+ 新增 T26~T30 增量任务表（1b.8~1b.12）+ 关键决策追加 5 Store 隔离 + useAppConfigStore 与 layoutStore 职责切分。版本号 alpha.21 → alpha.22 |
 | 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1（09-model-management Plan 后知识回流）：新增阶段 1c 模型管理（7 任务组 / 35 task / ~14-19 天），状态标记为 📐 Plan 完成。8 项关键决策摘要。依赖清单无新增（复用 Storage/BLAKE3/moka/reqwest 等现有依赖） |

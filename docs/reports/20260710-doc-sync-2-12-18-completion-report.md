@@ -243,4 +243,4 @@ Review APPROVE (12 + 18)  ──┐
 
 **V9 Completion Report 状态**: ✅ **COMPLETE**  
 **V9 硬门禁**: 5 步机械验证全 PASS + 10 项 required_artifacts 全交付 + 6 项 Reviewer 待办 100% 落实 + Completion Report 自包含  
-**协议**: fullstack4traev7 V7 §0 精密运作三原则（交付物可验证 + 判定去人化 + 自证生效）
+**协议**: fullstack4traev8 V7 §0 精密运作三原则（交付物可验证 + 判定去人化 + 自证生效）

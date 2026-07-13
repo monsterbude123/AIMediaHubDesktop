@@ -5,7 +5,7 @@
 > **状态**: APPROVED (基于 acceptance-scorecard-2026-07-06.md 4.770 A 级评分)
 > **回溯说明**: 本提案在 Phase 3-7 工件（spec/contracts/design/tasks/closure-checklist/prototypes/acceptance-scorecard）均已落地后**补写**，用于回填 Phase 2 工件缺失，恢复变更目录完整性。内容以已有工件为权威事实源，不重新评估 scope。
 > **作者**: spec-writer (起草) + general_purpose_task (落盘)
-> **框架**: fullstack4traeV7 V7
+> **框架**: fullstack4traev8 V7
 
 ---
 

@@ -1,6 +1,6 @@
 # Prototypes — 16-bottom-panel-queue
 
-> **对应 Spec**: [`docs/specs/changes/16-bottom-panel-queue/specs/queue-view/spec.md`](../specs/queue-view/spec.md)
+> **对应 Spec**: [`docs/archive/done/16-bottom-panel-queue/specs/queue-view/spec.md`](../specs/queue-view/spec.md)
 > **复用主原型**: [`docs/specs/changes/10-app-shell/prototypes/bottom-panel.md`](../../10-app-shell/prototypes/bottom-panel.md) **图 4（队列 Tab — 任务队列列表）**
 
 ## 文件清单

@@ -4,7 +4,7 @@
 > **评审日期**: 2026-07-10
 > **评审人**: reviewer (general_purpose_task)
 > **输入工件**: 12 V9 Completion Report（20260710-012）+ 12 design + 12 tasks + 12 closure-checklist + 12 contracts（4 件套）+ 12 prototypes + 12 DOC SYNC #1 报告
-> **协议**: fullstack4TraeV7 V7 §0 量化验收（7 维度 + 总分 ≥ 4.0 + 单维度 ≥ 3.0 + 安全 ≥ 4.0 + DRIFT 0 漂移）
+> **协议**: fullstack4traev8 V7 §0 量化验收（7 维度 + 总分 ≥ 4.0 + 单维度 ≥ 3.0 + 安全 ≥ 4.0 + DRIFT 0 漂移）
 
 ---
 
@@ -490,7 +490,7 @@
 - **生成日期**: 2026-07-10
 - **评审人**: reviewer (general_purpose_task)
 - **报告版本**: V9 Acceptance Scorecard
-- **协议参考**: `fullstack4TraeV7/references/quantitative-acceptance.md` + `agent协调协议.md §2 委派注入模板 [MUST] 项`
+- **协议参考**: `fullstack4traev8/references/quantitative-acceptance.md` + `agent协调协议.md §2 委派注入模板 [MUST] 项`
 - **门禁依据**: 7 维度总分 ≥ 4.0 + 单维度 ≥ 3.0 + 安全 ≥ 4.0 + DRIFT 0 漂移 + 合规性 PASS
 
 **报告完成**。

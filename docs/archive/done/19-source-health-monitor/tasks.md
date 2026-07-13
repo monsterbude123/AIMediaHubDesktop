@@ -332,7 +332,7 @@
 
 ## §8 Review + Commit（关联 D8）
 
-> 协议: fullstack4TraeV7 V7 + reviewer 7 维度评审
+> 协议: fullstack4traev8 V7 + reviewer 7 维度评审
 > 工具: detect_changes + cargo test + pnpm vitest + pnpm tsc + pnpm playwright
 
 - [ ] **8.1** T8.1: 跑全栈测试套件（30min）

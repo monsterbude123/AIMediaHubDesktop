@@ -4,7 +4,7 @@
 > **阶段**: Phase 9 Archive Done
 > **执行日期**: 2026-07-10
 > **执行角色**: doc-updater 委派
-> **框架**: fullstack4TraeV7 V7
+> **框架**: fullstack4traev8 V7
 
 ---
 

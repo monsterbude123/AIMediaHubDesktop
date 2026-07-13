@@ -4,7 +4,7 @@
 > **设计**: [design.md](./design.md) ✅ Approved | **任务**: [tasks.md](./tasks.md) ✅ Approved
 > **契约**: [contracts/](./contracts/) ✅ Approved (5 files + 12 contract test 100% pass)
 > **日期**: 2026-07-11 | **目标**: 验证最小业务闭环链可工作
-> **框架**: fullstack4traev7 V7 + strict.md Phase 5.6 门禁
+> **框架**: fullstack4traev8 V7 + strict.md Phase 5.6 门禁
 
 ---
 

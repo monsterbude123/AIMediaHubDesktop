@@ -10,7 +10,7 @@ created: 2026-07-09
 
 # BottomPanel Queue View — 队列 Tab 规格
 
-> **L2-101** | **来源 Proposal**: [`docs/specs/changes/16-bottom-panel-queue/proposal.md`](../proposal.md)
+> **L2-101** | **来源 Proposal**: [`docs/archive/done/16-bottom-panel-queue/proposal.md`](../proposal.md)
 > **状态**: draft | **协调**: 11-bottom-panel-shared
 > **DELTA ONLY**: 容器与 panelStore 契约来自 `10-app-shell`；任务数据模型与 API 来自 `05-task-queue`。本 spec 只写本 change 的增量行为。
 

@@ -183,4 +183,4 @@ verification_hint: |
 - 报告路径：`docs/reports/20260710-001-doc-sync-1-12-18-completion-report.md`
 - 报告生成：2026-07-10T01:15:00+08:00
 - 报告版本：V9 Completion Report
-- 协议参考：`fullstack4TraeV7/references/completion-report-protocol.md` §三 Completion Report 结构
+- 协议参考：`fullstack4traev8/references/completion-report-protocol.md` §三 Completion Report 结构

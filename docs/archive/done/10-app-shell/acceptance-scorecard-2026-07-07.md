@@ -1,7 +1,7 @@
 # 10-app-shell — Acceptance Scorecard (2026-07-07 重新评审)
 
 > **Change**: 10-app-shell | **日期**: 2026-07-07
-> **Reviewer**: fullstack4traev7 (7 维度量化验收,基于 P0 修复后实测数据)
+> **Reviewer**: fullstack4traev8 (7 维度量化验收,基于 P0 修复后实测数据)
 > **变更规模**: 81 files, +6137/-780 lines
 > **框架**: VS Code/Trae 风格 Workbench 容器
 > **数据基准**: 2026-07-07 P0 修复后实测 (221/221 tests, TSC 0 errors)

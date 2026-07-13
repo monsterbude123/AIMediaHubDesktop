@@ -1,6 +1,6 @@
 # Frontend Codemap — AIGC Media Hub v3
 
-> **生成时间**: 2026-07-12（DOC SYNC #1 增量更新：16-bottom-panel-queue Plan 完成 + DOC SYNC #1 + Closure-Define → §1.9 已实现段（Plan 完成状态） + Store/Hook/Component/Type/Validator/API 索引全部追加）  
+> **生成时间**: 2026-07-12（DOC SYNC #2 增量更新：16-bottom-panel-queue Implement 批次 A + Review 4.27/5.0 APPROVE → §0 活跃模块 8→9 + §1.9 16 状态从"Plan 完成"升级"Implement 批次 A + Review APPROVE" + Store/Hook 索引已实现状态更新）
 > **数据源**: docs/specs/changes/ + src/ (镜像)  
 > **维护规则**: 每次新 change 进入 Plan 阶段 → 同步追加该 change 的模块索引
 
@@ -10,13 +10,13 @@
 
 | 维度 | 数量 |
 |------|------|
-| 活跃模块（已 Implement） | 8 (15-bottom-panel-problems 2026-07-12 Review APPROVE 4.34/5.0) |
-| 活跃模块（Plan 完成，含 16 阶段） | 3 (+1: 16-bottom-panel-queue, 2026-07-12 DOC SYNC #1 + Closure-Define 完成, 等 05 Accept) |
-| 组件数 | 76+ (+9: 16 容器 + 8 子组件 [QueueList/Row/Toolbar/Filter/BatchConfirm + 3 状态组件], 计划中) |
-| Store (Zustand 5) | 9 (+2: 16 queueStore + queueSortStore, 计划中) |
-| Hook | 15 (+3: 16 useQueueSse + useQueueData + useQueueActions, 计划中) |
-| 类型文件 | 8 (+1: 16 task.ts 镜像, 计划中) |
-| 测试文件 | 30+ (+5: 16 store/hook/validator/contract test, 计划中) |
+| **活跃模块（已 Implement） | 9 (+1: 16-bottom-panel-queue 2026-07-12 Review APPROVE 4.27/5.0, 批次 B 4 任务 [BLOCKED-05] 等 05 Accept) → 📦 Phase 9 Archive (16 已迁移 docs/archive/done/16-bottom-panel-queue/) |
+| 活跃模块（Plan 完成） | 2 (-1: 16 升级为已 Implement；09-model-management + 20-docs-v8-governance) |
+| 组件数 | 76+ (+9: 16 容器 + 4 子组件 [QueueList/Row/TaskActionButtons/ProgressBar] + 3 状态组件 [Empty/Skeleton/ErrorState] + 1 QueueFilter + 1 BatchConfirmDialog + 1 QueueToolbar, 已实现) |
+| Store (Zustand 5) | 9 (+2: 16 queueStore + queueSortStore, 已实现) |
+| Hook | 15 (+3: 16 useQueueSse + useQueueData + useQueueActions, 已实现) |
+| 类型文件 | 8 (+1: 16 task.ts 镜像, 已实现) |
+| 测试文件 | 30+ (+5: 16 store/hook/validator/contract test, 已实现) |
 
 ---
 
@@ -172,11 +172,14 @@
 
 **模块文档**: `docs/modules/15-bottom-panel-problems.md` (DOC SYNC #2 新建)
 
-### 1.9 16-bottom-panel-queue (v3.0.0-alpha, 2026-07-12 DOC SYNC #1 + Closure-Define 完成, 等 05-task-queue Accept)
+### 1.9 16-bottom-panel-queue (v3.0.0-alpha.27, 2026-07-12 DOC SYNC #2 完成, Implement 批次 A + Review 4.27/5.0 APPROVE)
 
 > **消费方契约已锁**: 100% 字面消费 05-task-queue 的 `/api/tasks/*` 端点（5 必需 + 3 可选）+ 8 SSE 事件（camelCase + snake_case 兼容）  
 > **Plan 完成**: design.md D1-D7 决策 + tasks.md 7 阶段 24 任务（20 [NOW] + 4 [BLOCKED-05]）+ 批次划分（批次 A 立即可写 + 批次 B 硬阻塞等 05 Accept）  
-> **DOC SYNC #1 + Closure-Define 完成**: 29 文件清单（8 组件 + 3 状态组件 + 2 store + 3 hook + 1 api-client + 6 validators + 1 types + 5 测试文件） + 5 P0 + 3 P1 闭环清单（2026-07-12）
+> **DOC SYNC #1 + Closure-Define 完成**: 29 文件清单 + 5 P0 + 3 P1 闭环清单（2026-07-12）  
+> **Implement 批次 A 完成**: commit 2f297d5 (53 files / 5834+/48-) → 20 [NOW] 任务 + 76 测试新增 + 13 组件有 __tests__/ 配套 + queueBatch 4/4 复活（2026-07-12）  
+> **Review 批次 A 重评 PASS**: commit 93b7268 fix-task 5 项修复（tsconfig.json paths 同步 F1 + 11 处 noUnusedLocals + queueBatch.ts cancelling 字段 + BottomPanelQueueView 类型修正）→ 7 维度 **4.27/5.0** (3.93→+0.34) + L1 编译门 49 errors→0 + 4 评审门禁全 PASS + 0 严重 DRIFT + 3 轻微 finding (F1 batchCancel 终态 / F2 deleteCompleted 回滚 / F3 SSE 指示器定位)  
+> **🛑 批次 B 4 任务 [BLOCKED-05]**: 硬阻塞等 05-task-queue Accept（联调 / SSE 真实连接 / E2E / 性能 P95<500ms）
 
 | 路径 | 职责 | 入口 |
 |------|------|------|
@@ -210,7 +213,7 @@
 | `src/shared/validators/__tests__/taskStateMachine.test.ts` | Validator test — 状态机转换 + 非法转换拒绝 (批次 A [NOW]) | — |
 | `src/api-client/__tests__/fetchTasks.contract.test.ts` | Contract test — 8 契约断言 (URL/params/response shape) (批次 A [NOW] 骨架) | — |
 
-**契约来源**: `docs/specs/changes/16-bottom-panel-queue/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules)，2026-07-09 Accept  
+**契约来源**: `docs/archive/done/16-bottom-panel-queue/contracts/` — 4 件套 (api-contracts + domain-models + events + validation-rules)，2026-07-09 Accept
 **复用模式**: 12 既有 sse-bridge (10s 断线检测 + 自动重连) + 15 已有 Zustand persist 模式 (amh-problems-filter → amh-queue-filter) + 15 已有 StatusBar 联动 (S3 模式) + 10 已有 BottomPanel 容器 + panelStore 强类型 + 11 协调规范 (5 Tab 共享 UI 规范)  
 **关键不变量**: 
 - **INV-001**: 排序持久化 (queueSortStore key=`amh-queue-filter` + 非法值降级)
@@ -221,14 +224,26 @@
 - **INV-006**: 状态机合法性 (canTransition 拒绝非法转换)
 - **INV-007**: 视图状态派生唯一性 (deriveQueueViewState 单一来源，4 状态互斥)
 
-**关键数据**: 7 维度设计 D1-D7 决策（批次 A/B 划分 + 5 P0 + 3 P1 闭环） + 29 文件清单 + 24 任务（20 [NOW] + 4 [BLOCKED-05]）  
-**已知 Closure-Define 闭环**: 
-- **5 P0 必闭环**: 核心渲染 / SSE 实时 / 取消乐观更新 / StatusBar 联动 / 空数据严格判定
-- **3 P1 可选**: 重试流程 / 批量操作 / 排序持久化
+**关键数据**: 7 维度 4.27/5.0 APPROVE（fix-task commit 93b7268, 16 files / 5289+/32-）+ L1 编译门 49→0 errors + 938/987 tests passed (queueBatch 4/4 复活) + 4 评审门禁全 PASS + 0 严重 DRIFT + 3 轻微 finding (F1/F2/F3)  
+**Review 已知 P1 finding (不阻断)**:
+- **F1**: `useQueueActions.batchCancel` 终态清理（SSE 推送 cancelled 后未自动清理）— 留待 M7-T1 联调观察
+- **F2**: `deleteCompleted` 回滚用 `batchUpdate` 触发 TASKS_MAX 截断检查 — 文档化，不修复
+- **F3**: `BottomPanelQueueView` SSE 指示器 `absolute` 定位（父容器未 `relative`）— P1 polish 阶段调整  
+**关键修复 (fix-task commit 93b7268, 5 项全完成)**:
+- **F1 [L1 编译门修复]**: `tsconfig.json` paths 补充 2 alias (`@stores/*` + `@api-client/*`) — 单点修复消除 26 TS2307 + 6 TS7006 + 3 TS2322 + 1 TS2345 + 1 TS18046 = 37 个下游错误（占总错误 76%）
+- **F2 [noUnusedLocals 清理]**: 11 处死代码清理（api-client/queue.ts: isValidProgress/apiClient/PROGRESS_FETCH_TIMEOUT_MS/buildErrorResponse/query + 4 测试文件 import + queueStore.ts TaskStatus + 1 test import）
+- **F3 [implicit any 自动完成]**: 6 个 TS7006 在 F1 修复后自动消失（模块未解析时 selector 参数无法推导 → F1 后类型正确解析）
+- **F4 [BatchCounts 类型扩展]**: `queueBatch.ts` L14 `cancelling: number` + L29 初始化 0（消除 TS7053 index type missing + 测试用例同步）
+- **F5 [BottomPanelQueueView selectTasks 类型修正]**: L67 `useMemo<Task[]>` + L69 `(t) => filter.has(t.status)` 类型正确推导（3 个 TS2322/TS2345/TS18046 错误在 F1 修复后自动消失）  
+**已知 Closure-Define 闭环 (批次 A 实施验证)**:
+- **5 P0 必闭环全实现**: 核心渲染 / SSE 实时 (骨架) / 取消乐观更新 / StatusBar 联动 / 空数据严格判定
+- **3 P1 可选**: 重试流程 / 批量操作 / 排序持久化（骨架已实现，真实联调待 05 Accept）
 
-**模块文档**: `docs/modules/16-bottom-panel-queue.md` (DOC SYNC #1 新建 2026-07-12)  
-**closure-checklist**: `docs/specs/changes/16-bottom-panel-queue/closure-checklist.md` (Closure-Define 新建 2026-07-12)  
-**🛑 硬阻塞铁律**: 05-task-queue Accept 前，**批次 B 4 任务不可启**（state-card L69-81 + closure-checklist §3.4 [BLOCKED-05] 任务清单）
+**模块文档**: `docs/modules/16-bottom-panel-queue.md` (DOC SYNC #1 新建 2026-07-12 + DOC SYNC #2 §12 实施状态段追加)  
+**closure-checklist**: `docs/archive/done/16-bottom-panel-queue/closure-checklist.md` (Closure-Define 新建 2026-07-12)  
+**Review 报告**: `docs/archive/done/16-bottom-panel-queue/acceptance-scorecard-2026-07-12-fix.md` (4.27/5.0 重评) + `docs/archive/done/16-bottom-panel-queue/reports/reviewer-fix-completion-report.md` (5 步机械验证全 PASS)  
+**🛑 硬阻塞铁律**: 05-task-queue Accept 前，**批次 B 4 任务不可启**（state-card L69-81 + closure-checklist §3.4 [BLOCKED-05] 任务清单）  
+**📦 Phase 9 Archive**: 2026-07-12 — 11 文件迁移到 `docs/archive/done/16-bottom-panel-queue/`（与 12/15/18/19 一致，commit 决策权保留主上下文）
 
 ---
 
@@ -255,8 +270,10 @@
 | `useModuleRegistryStore` | `src/shared/stores/moduleRegistryStore.ts` | 模块注册表 (Map-based) | 10 |
 | `useLogFilterStore` | `src/shared/stores/logFilterStore.ts` | 日志过滤参数 (level/source/text) | **12** ⭐ |
 | `useProblemsFilterStore` | `src/components/bottom-panel/problems/problemsFilterStore.ts` | 问题过滤参数 (level/source/resolved) | **15** ⭐ |
-| `useQueueStore` | `src/stores/queueStore.ts` | 任务队列业务态 (`tasks: Map<id, Task>` + 11 actions, 不持久化) | **16** ⭐ |
-| `useQueueSortStore` | `src/stores/queueSortStore.ts` | 任务队列排序偏好 (persist key=`amh-queue-filter` + 4 排序策略) | **16** ⭐ |
+| `useQueueStore` | `src/stores/queueStore.ts` | 任务队列业务态 (`tasks: Map<id, Task>` + 11 actions, 不持久化) | **16** ⭐ ✅ |
+| `useQueueSortStore` | `src/stores/queueSortStore.ts` | 任务队列排序偏好 (persist key=`amh-queue-filter` + 4 排序策略) | **16** ⭐ ✅ |
+
+> **16 状态 (2026-07-12 DOC SYNC #2)**: 2 store 已实现（批次 A），Review 4.27/5.0 APPROVE；批次 B 真实联调待 05-task-queue Accept 后启 [BLOCKED-05]。
 
 ---
 
@@ -274,9 +291,11 @@
 | `useWorkbenchShortcuts` | `useWorkbenchShortcuts.ts` | 快捷键 | 10 |
 | `useLogStream` | `useLogStream.ts` | SSE 日志流 + 重连 | **12** ⭐ |
 | `useProblemsData` | `useProblemsData.ts` | React Query + 30s 轮询 + 11 INV-VR-* 校验 | **15** ⭐ |
-| `useQueueSse` | `useQueueSse.ts` | SSE 任务队列事件 + 自动重连 + 切 Tab 关闭 (INV-005) | **16** ⭐ |
-| `useQueueData` | `useQueueData.ts` | 数据挂载 + 初始 fetch + SSE 增量更新 (INV-003 < 16ms) | **16** ⭐ |
-| `useQueueActions` | `useQueueActions.ts` | 乐观更新 (cancel/retry/pause/batchPause) + snapshot rollback (INV-004) | **16** ⭐ |
+| `useQueueSse` | `src/hooks/useQueueSse.ts` | SSE 任务队列事件 + 自动重连 + 切 Tab 关闭 (INV-005) | **16** ⭐ ✅ |
+| `useQueueData` | `src/hooks/useQueueData.ts` | 数据挂载 + 初始 fetch + SSE 增量更新 (INV-003 < 16ms) | **16** ⭐ ✅ |
+| `useQueueActions` | `src/hooks/useQueueActions.ts` | 乐观更新 (cancel/retry/pause/batchPause) + snapshot rollback (INV-004) | **16** ⭐ ✅ |
+
+> **16 状态 (2026-07-12 DOC SYNC #2)**: 3 hook 已实现（批次 A），Review 4.27/5.0 APPROVE；SSE 真实连接测试 [BLOCKED-05] 等 05-task-queue Accept 后启。
 
 ---
 
@@ -306,10 +325,12 @@
 /api/v1/tasks/:id/events      → useTaskProgress (03)
 /api/v1/models/scan/stream    → useModelScanner (09 - plan)
 /api/logs/stream               → useLogStream (12 - ✅ Implement, 4.43/5.0 APPROVE)
+/api/tasks/stream              → useQueueSse (16 - ✅ Implement 批次 A, 4.27/5.0 APPROVE, 真实连接 [BLOCKED-05] 等 05 Accept)
 ```
 
 **复用**: `src/shared/sse-bridge.ts` 统一 EventSource 管理 + 自动重连（10 秒断线检测）  
-**12 SSE 事件**: 4 事件类型 (log/clear/error/heartbeat) + Accept 头强制 + BROADCAST_LAGGED → LogErrorEvent
+**12 SSE 事件**: 4 事件类型 (log/clear/error/heartbeat) + Accept 头强制 + BROADCAST_LAGGED → LogErrorEvent  
+**16 SSE 事件**: 8 事件类型 (task:created/progress/status-changed/completed/failed/cancelled/paused/batch-update) + camelCase + snake_case 双解析
 
 ---
 
@@ -325,6 +346,7 @@
 | `modelsApi` | 13+ | 09 (plan) |
 | `logsApi` | 4 | **12** ⭐ |
 | `diagnosticApi` | 4 | **18** ⭐ |
+| `queueApi` | 8 (5 必需 + 3 可选) | **16** ⭐ ✅ |
 
 ---
 

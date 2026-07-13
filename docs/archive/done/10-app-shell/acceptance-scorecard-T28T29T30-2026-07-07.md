@@ -1,7 +1,7 @@
 # 10-app-shell — Acceptance Scorecard (T28-T30 增量批次)
 
 > **Change**: 10-app-shell | **日期**: 2026-07-07
-> **Reviewer**: fullstack4traev7 (general_purpose_task 子代理, 7 维度量化复评)
+> **Reviewer**: fullstack4traev8 (general_purpose_task 子代理, 7 维度量化复评)
 > **本轮覆盖**: T28 (系统设置页 UI) / T29 (持久化 + 跨标签页同步) / T30 (E2E 4 场景降级 vitest 集成)
 > **基线**: 2026-07-07 acceptance-scorecard-2026-07-07.md 评分 4.840/5.0 (A 级 APPROVE)
 > **本轮目标**: ≥ 4.85 (C11~C13 加分)

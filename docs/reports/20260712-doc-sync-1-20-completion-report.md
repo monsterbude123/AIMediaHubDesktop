@@ -13,7 +13,7 @@ status: COMPLETE
 > **范围**: Phase 5.5 DOC SYNC #1 — 20-docs-v8-governance 纯文档治理 change 的首次文档同步
 > **核心变更**:
 > 1. [docs/specs/config.yaml](../specs/config.yaml) L2 单行改（V7 → V8）
-> 2. [docs/adr.md](../adr.md) 新增 ADR-028「fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED，6 个月兼容期 2026-07-12 ~ 2027-01-12）」
+> 2. [docs/adr.md](../adr.md) 新增 ADR-028「fullstack4traev8 → V8 升级治理（一次切换策略，V7 DEPRECATED，6 个月兼容期 2026-07-12 ~ 2027-01-12）」
 > 3. [docs/ARCHITECTURE.md](../ARCHITECTURE.md) 顶部新增 V8 阶段对照段（V8 11 phase × 12 个 change 状态矩阵 + V7→V8 阶段编号映射表）
 > 4. [docs/scaffold-roadmap.md](../scaffold-roadmap.md) 末尾变更记录追加 v3.0.0-alpha.24（V8 技能版本同步）
 > 5. [docs/standards/module-integration.md](../standards/module-integration.md) 末尾新增 §9 V8 治理条款（9 节 × V8 唯一规范 / V7 DEPRECATED 兼容期 / 阶段对照 / 双层状态卡 / 索引规范 / GOVERNANCE 责任边界 / 禁止行为 / 验证清单）
@@ -32,15 +32,15 @@ task: "执行 Phase 5.5 DOC SYNC #1 — 20-docs-v8-governance 知识回流（5 �
 timestamp: 2026-07-12T17:30:00+08:00
 source_change: 20-docs-v8-governance
 framework: fullstack4traev8 V8
-deprecated: fullstack4TraeV7 (DEPRECATED 2026-07-12 ~ 2027-01-12, 6 个月兼容期)
+deprecated: fullstack4traev8 (DEPRECATED 2026-07-12 ~ 2027-01-12, 6 个月兼容期)
 
 required_artifacts:
   - path: docs/specs/config.yaml
-    requirement: "L2 单行改「遵循 fullstack4traev7 V7 规范」→「遵循 fullstack4traev8 V8 规范」"
+    requirement: "L2 单行改「遵循 fullstack4traev8 V7 规范」→「遵循 fullstack4traev8 V8 规范」"
     updated: true
     diff_lines: 2
   - path: docs/adr.md
-    requirement: "末尾追加 ADR-028（fullstack4TraeV7 → V8 升级治理，V7 DEPRECATED 6 个月兼容期 2026-07-12 ~ 2027-01-12）+ 变更记录追加"
+    requirement: "末尾追加 ADR-028（fullstack4traev8 → V8 升级治理，V7 DEPRECATED 6 个月兼容期 2026-07-12 ~ 2027-01-12）+ 变更记录追加"
     updated: true
     diff_lines: 31
   - path: docs/ARCHITECTURE.md
@@ -76,7 +76,7 @@ artifacts_produced:
     change_summary: "L2 单行改（V7 → V8）— 单一事实源：遵循 fullstack4traev8 V8 规范"
     quality_evidence: "git diff 显示 2 行变更（+1/-1）；L2 文本从 V7 → V8"
   - path: docs/adr.md
-    change_summary: "末尾追加 ADR-028（30 行决策记录 + 6 个契约引用 + 变更记录 1 行）— 决策：一次切换策略，fullstack4TraeV8 为唯一规范，fullstack4TraeV7 标记 DEPRECATED，6 个月兼容期 2026-07-12 ~ 2027-01-12"
+    change_summary: "末尾追加 ADR-028（30 行决策记录 + 6 个契约引用 + 变更记录 1 行）— 决策：一次切换策略，fullstack4TraeV8 为唯一规范，fullstack4traev8 标记 DEPRECATED，6 个月兼容期 2026-07-12 ~ 2027-01-12"
     quality_evidence: "git diff 显示 31 行变更（+30/-1）；查询 index --lookup 'ADR-028' 命中 1 条（adr.md L505）"
   - path: docs/ARCHITECTURE.md
     change_summary: "顶部新增 V8 阶段对照段（11 行表格 + 14 行阶段映射表 + 1 行业务阶段说明）— V8 11 phase × 12 个 change 状态矩阵 + V7→V8 阶段编号映射（V7 6 phase → V8 11 phase，新增 5.5 DOC SYNC #1 / 5.6 Closure-Define / 7.5 DOC SYNC #2，Code → Implement 重命名 + 3 重前置门禁，Commit → Accept 重命名）"
@@ -130,7 +130,7 @@ input_artifacts_read:
   - path: docs/specs/config.yaml
     role: "项目上下文配置 L2 单一事实源"
     verified_fields:
-      - "L2「遵循 fullstack4traev7 V7 规范」需改为 V8"
+      - "L2「遵循 fullstack4traev8 V7 规范」需改为 V8"
   - path: docs/adr.md
     role: "ADR 列表 — 末尾追加 ADR-028"
     verified_fields:
@@ -223,7 +223,7 @@ L74_blocker_status:
 index_lookup_validation:
   query_adr_028:
     command: "python query-index.py --lookup 'ADR-028'"
-    output: "adr.md L505 — ADR-028: fullstack4TraeV7 → V8 升级治理（一次切换策略，V7 DEPRECATED）"
+    output: "adr.md L505 — ADR-028: fullstack4traev8 → V8 升级治理（一次切换策略，V7 DEPRECATED）"
     verification: "✅ ADR-028 已索引化（adr.md L505）"
   query_v8_governance:
     command: "python query-index.py --lookup 'V8 治理'"

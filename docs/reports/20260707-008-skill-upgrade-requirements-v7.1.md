@@ -1,4 +1,4 @@
-# 技能侧升级需求 — Fullstack4TraeV7 v7.1
+# 技能侧升级需求 — fullstack4traev8 v7.1
 
 > **来源**: 02-asset-management 验收失败复盘（2026-07-06 会话工作报告）
 > **触发**: 验收覆盖不全 / 缺少模拟验证 / Checklist 形式主义

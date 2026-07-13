@@ -1,6 +1,6 @@
 # 16-bottom-panel-queue — 队列 Tab — Proposal (Phase 2)
 
-> **路径**：`docs/specs/changes/16-bottom-panel-queue/proposal.md`
+> **路径**：`docs/archive/done/16-bottom-panel-queue/proposal.md`
 > **日期**: 2026-07-09 | **协调**: 11-bottom-panel-shared | **强依赖**: 05-task-queue
 > **范围**: DELTA ONLY（仅前端，**不新增后端**）
 

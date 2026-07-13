@@ -524,9 +524,9 @@ src/shared/validators/
 
 | # | 文档 | 影响类型 | 说明 |
 |---|------|---------|------|
-| 1 | `docs/specs/changes/16-bottom-panel-queue/design.md` | **新增** | 本文件 |
-| 2 | `docs/specs/changes/16-bottom-panel-queue/tasks.md` | **新增** | Phase 5 输出 |
-| 3 | `docs/specs/changes/16-bottom-panel-queue/closure-checklist.md` | **新增** | Phase 5.6 输出 |
+| 1 | `docs/archive/done/16-bottom-panel-queue/design.md` | **新增** | 本文件 |
+| 2 | `docs/archive/done/16-bottom-panel-queue/tasks.md` | **新增** | Phase 5 输出 |
+| 3 | `docs/archive/done/16-bottom-panel-queue/closure-checklist.md` | **新增** | Phase 5.6 输出 |
 | 4 | `docs/contracts/schema.sql` | ❌ **无影响** | `aigc_tasks` 表由 05 实施，本 change 仅消费 |
 | 5 | `docs/ARCHITECTURE.md` | ❌ **无影响** | 架构背景由 10-app-shell/03-task-queue 提供 |
 | 6 | `docs/adr.md` | ❌ **无影响** | 复用现有 ADR（5 Store + SSE + CustomEvent）|
@@ -534,10 +534,10 @@ src/shared/validators/
 | 8 | `docs/specs/changes/11-bottom-panel-shared/.state-card.md` | ⚠️ **轻微协调** | 11 协调 change 需落定 5 Tab UI 规范（已 Intake 阶段）|
 | 9 | `docs/archive/done/15-bottom-panel-problems/` | ⚠️ **参考复用** | StatusBar 联动模式 + Zustand persist 模式 |
 | 10 | `docs/archive/done/12-bottom-panel-logs/` | ⚠️ **参考复用** | SSE + 列表 + 过滤 + Zustand persist 模式 |
-| 11 | `docs/specs/changes/16-bottom-panel-queue/proposal.md` | ❌ **已存在** | 不修改 |
-| 12 | `docs/specs/changes/16-bottom-panel-queue/specs/queue-view/spec.md` | ❌ **已存在** | 不修改 |
-| 13 | `docs/specs/changes/16-bottom-panel-queue/contracts/*.md` | ❌ **已存在** | 不修改 |
-| 14 | `docs/specs/changes/16-bottom-panel-queue/.state-card.md` | 🔵 **需更新** | Phase 5.5/5.6 由 doc-updater 同步 |
+| 11 | `docs/archive/done/16-bottom-panel-queue/proposal.md` | ❌ **已存在** | 不修改 |
+| 12 | `docs/archive/done/16-bottom-panel-queue/specs/queue-view/spec.md` | ❌ **已存在** | 不修改 |
+| 13 | `docs/archive/done/16-bottom-panel-queue/contracts/*.md` | ❌ **已存在** | 不修改 |
+| 14 | `docs/archive/done/16-bottom-panel-queue/.state-card.md` | 🔵 **需更新** | Phase 5.5/5.6 由 doc-updater 同步 |
 | 15 | `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db` | 🔵 **自动更新** | 新增 design.md / tasks.md 后需重建索引 |
 
 **`query-index.py --lookup` 验证结果**（关键查询）:

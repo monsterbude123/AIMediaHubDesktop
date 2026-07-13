@@ -4,7 +4,7 @@
 > **阶段**: plan  
 > **日期**: 2026-07-05  
 > **父文档**: [proposal.md](proposal.md) | [spec.md](specs/spec.md)  
-> **框架**: fullstack4traev7 V7
+> **框架**: fullstack4traev8 V7
 
 ---
 

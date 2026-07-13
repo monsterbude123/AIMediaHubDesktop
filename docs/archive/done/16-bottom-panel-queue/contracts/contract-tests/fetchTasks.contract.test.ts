@@ -1,7 +1,7 @@
 /**
  * Contract Test: queueApi.fetchTasks
  *
- * 完整契约见: docs/specs/changes/16-bottom-panel-queue/contracts/api-contracts.md §1.2 + §4.1
+ * 完整契约见: docs/archive/done/16-bottom-panel-queue/contracts/api-contracts.md §1.2 + §4.1
  * 实施状态: 🛑 05-task-queue Accept 前不要求通过
  *
  * 验证点:

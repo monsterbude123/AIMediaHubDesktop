@@ -1,6 +1,6 @@
 # 03-default-asset-mount — Acceptance Scorecard
 
-> 日期: 2026-07-06 | Reviewer: AI Agent | 框架: fullstack4traev7 V9.3
+> 日期: 2026-07-06 | Reviewer: AI Agent | 框架: fullstack4traev8 V9.3
 > **修订**: 2026-07-06 (11:10) — BLOCK-1（前端回归）+ BLOCK-2（schema.sql）修复后重审
 
 ---

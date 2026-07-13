@@ -1,6 +1,6 @@
 # 01-scaffold-foundation — Acceptance Scorecard
 
-> 日期: 2026-07-05 | Reviewer: AI Agent | 框架: fullstack4traev7 V7
+> 日期: 2026-07-05 | Reviewer: AI Agent | 框架: fullstack4traev8 V7
 
 ---
 

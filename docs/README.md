@@ -1,6 +1,6 @@
 # AIGC Media Hub v3 — 文档索引
 
-> 遵循 **fullstack4traev7 V7** 规范：DOC FIRST + Cockpit 驾驶舱 + 披露式分阶段开发。
+> 遵循 **fullstack4traev8 V7** 规范：DOC FIRST + Cockpit 驾驶舱 + 披露式分阶段开发。
 > 
 > 🛩️ **[项目驾驶舱](specs/.state-card.md)** — 查看当前进度和所有计划阶段  
 > 📑 **文档地图** — 按模块拆分的代码地图：[后端](CODEMAPS/backend.md) · [前端](CODEMAPS/frontend.md)；机器索引走 `doc-map-manager` 技能（SQLite `docs/.docmap/docmap.db` + ChromaDB / Zvec 向量索引）
@@ -71,4 +71,4 @@
 
 ---
 
-**文档状态**: v3.0.0-alpha.24 | 框架: fullstack4traev7 V7 | 已完成: 8 (00-base-prepare + 01-scaffold-foundation + 07-diagnostic-feedback + 02-asset-management + 03-default-asset-mount + 10-app-shell 含增量 C11/C12/C13/C14/C15 + 12-bottom-panel-logs 含崩溃修复 Round 1+2+3 + **18-diagnostic-issues-api 含 19 M1 URL 迁移**) | Plan 完成: 2 (09-model-management + **19-source-health-monitor**) | 计划: 4 (04/05/06/08) | 最近变更: **19-source-health-monitor DOC SYNC #1**（4 端点 URL 单数→复数迁移 + 18-diagnostic-issues-api 4 文件回流 + 15-bottom-panel-problems contract 校准 + README 索引新增 + ADR-027 决策记录 + ARCHITECTURE.md 源健康度监控模块行，2026-07-11）
+**文档状态**: v3.0.0-alpha.24 | 框架: fullstack4traev8 V7 | 已完成: 8 (00-base-prepare + 01-scaffold-foundation + 07-diagnostic-feedback + 02-asset-management + 03-default-asset-mount + 10-app-shell 含增量 C11/C12/C13/C14/C15 + 12-bottom-panel-logs 含崩溃修复 Round 1+2+3 + **18-diagnostic-issues-api 含 19 M1 URL 迁移**) | Plan 完成: 2 (09-model-management + **19-source-health-monitor**) | 计划: 4 (04/05/06/08) | 最近变更: **19-source-health-monitor DOC SYNC #1**（4 端点 URL 单数→复数迁移 + 18-diagnostic-issues-api 4 文件回流 + 15-bottom-panel-problems contract 校准 + README 索引新增 + ADR-027 决策记录 + ARCHITECTURE.md 源健康度监控模块行，2026-07-11）

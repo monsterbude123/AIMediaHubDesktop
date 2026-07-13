@@ -1,7 +1,7 @@
 # Skill → 子代理 Prompt 缺失分析报告
 
 > 日期: 2026-07-05 | 来源: 01-scaffold-foundation review 复盘
-> 目的: 供 agent 修复 fullstack4traev7 skill 及 .codebuddy/agents/*.md 定义
+> 目的: 供 agent 修复 fullstack4traev8 skill 及 .codebuddy/agents/*.md 定义
 
 > **[归档脚注 · 2026-07-10]** 文中 L87 提到的 `.docmap.json` + `.docindex.json` + `DOCSMAP.md` 索引三件套已于 2026-07-10 正式废弃，新索引见 `docs/CODEMAPS/*.md` + `docs/.docmap/docmap.db`（`doc-map-manager` 技能）。本报告完整保留原文。
 
@@ -9,7 +9,7 @@
 
 ## §1 核心结论
 
-**fullstack4traev7 skill 未向主上下文提供「委派子代理时的强制注入清单」**。
+**fullstack4traev8 skill 未向主上下文提供「委派子代理时的强制注入清单」**。
 导致主代理在委派 implementer / doc-updater / reviewer 时，提示词遗漏了以下强制性门禁：
 
 - GitNexus impact() 前置
@@ -125,7 +125,7 @@
 ## §3 规则链断裂图
 
 ```
-fullstack4traev7 skill
+fullstack4traev8 skill
   │
   ├── 定义了阶段门禁链 ✅
   ├── 定义了子代理类型 ✅
@@ -142,7 +142,7 @@ fullstack4traev7 skill
 
 ## §4 修复建议（供修复 agent 参考）
 
-### 4.1 fullstack4traev7 skill 需新增
+### 4.1 fullstack4traev8 skill 需新增
 
 **§委派注入模板** 章节，为每个子代理定义强制 prompt 前置/后置块：
 
@@ -185,7 +185,7 @@ fullstack4traev7 skill
 
 | 文件 | 修复类型 |
 |------|:---:|
-| `fullstack4traev7 skill`（用户级 skill） | 新增 §委派注入模板 |
+| `fullstack4traev8 skill`（用户级 skill） | 新增 §委派注入模板 |
 | `.codebuddy/agents/implementer.md` | 补充 GitNexus + 测试强制 |
 | `.codebuddy/agents/reviewer.md` | 补充合规回溯验证 |
 | `.codebuddy/agents/doc-updater.md` | 补充 doc-map-manager 约束 |
