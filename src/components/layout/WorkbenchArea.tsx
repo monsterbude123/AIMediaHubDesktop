@@ -2,15 +2,18 @@
 // 工作区主区域 — 条件渲染 WelcomePanel / SplitRoot + C14 增量挂载 DropOverlay
 // Design §2 — 订阅 workbenchStore.root
 // Design §C14.1 — 顶层挂载 DropOverlay（Portal-based）
+//
+// Workbench tab 持久化 (2026-07-19):
+//   - 不再自动调用 initDemoLayout（演示模式），改由 workbenchStore.persist 从 localStorage 恢复
+//   - 等待 zustand persist hydration 完成后才决定渲染内容，避免初始空状态闪烁
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
 import WelcomePanel from './WelcomePanel';
 import SplitRoot from './SplitRoot';
 import { DropOverlay } from './DropOverlay';
 import { useDragTab } from '@shared/hooks/useDragTab';
 import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import { initDemoLayout } from '@shared/demo/initDemoLayout';
 import type { Tab } from '@shared/types/workbench';
 
 export default function WorkbenchArea() {
@@ -18,17 +21,20 @@ export default function WorkbenchArea() {
   const modules = useModuleRegistryStore((s) => s.modules);
   const { dropOverlayState, dragGhostState, onSplit, onCancel } = useDragTab();
 
-  // 演示模式：组件挂载时自动初始化预制布局（2 leaf + 4 tab + 拖拽预览）
+  // 等待 zustand persist hydration 完成后才渲染内容（避免初始空状态闪烁）
+  const [hasHydrated, setHasHydrated] = useState(
+    useWorkbenchStore.persist.hasHydrated(),
+  );
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const w = window as unknown as { __demoLayoutInit?: boolean };
-    if (w.__demoLayoutInit) return;
-    w.__demoLayoutInit = true;
-    initDemoLayout();
-    // 修复: 5 秒后自动 clear draggingTab + dropZone, 避免高亮一直残留
-    setTimeout(() => {
-      useWorkbenchStore.setState({ draggingTab: null, dropZone: null });
-    }, 5000);
+    // 已 hydrate（同步情况）→ 不重复订阅
+    if (useWorkbenchStore.persist.hasHydrated()) {
+      setHasHydrated(true);
+      return;
+    }
+    const unsub = useWorkbenchStore.persist.onFinishHydration(() => {
+      setHasHydrated(true);
+    });
+    return unsub;
   }, []);
 
   // 判断是否有任何 Tab
@@ -58,7 +64,8 @@ export default function WorkbenchArea() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden bg-background">
-      {hasTabs ? <SplitRoot node={root} /> : <WelcomePanel />}
+      {/* hydration 完成后才决定渲染内容；hydration 前留空避免初始空状态闪烁 */}
+      {hasHydrated && (hasTabs ? <SplitRoot node={root} /> : <WelcomePanel />)}
 
       {/* C14 增量：全屏透明覆盖层（Portal-based） */}
       <DropOverlay

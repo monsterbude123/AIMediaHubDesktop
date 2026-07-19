@@ -9,6 +9,10 @@
 //   - 改用 useTauriDrag (PointerEvent 模拟)
 //   - Web 端继续走 HTML5 drag（向后兼容，调用点不变）
 //   - Tab 元素挂 onMouseDown 替代 onDragStart
+// Phase D BUG-B 修复 (2026-07-14): 顶 tab 增加"模型管理"
+//   - 修复前: initDemoLayout.ts 的 TABS 数组漏注册 models,WorkbenchTabBar 渲染缺失
+//   - 修复后: 真因修复在 src/shared/demo/initDemoLayout.ts (TABS 加 demo-tab-models)
+//   - 本文件保持纯渲染器职责: tab 注册表位于 initDemoLayout.ts,此处仅消费 store
 
 import { useState, useCallback, useRef, useMemo } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';

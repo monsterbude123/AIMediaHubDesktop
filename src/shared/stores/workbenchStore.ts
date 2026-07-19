@@ -4,6 +4,7 @@
 // Invariants: I1-I5 (domain-models.md §3.6)
 
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SplitNode, Tab, DropZone, LeafNode, SplitBranch } from '@shared/types/workbench';
 import { useModuleRegistryStore } from './moduleRegistryStore';
 
@@ -292,7 +293,9 @@ export interface WorkbenchState {
   collapseToSingleLeaf: () => void;
 }
 
-export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
+export const useWorkbenchStore = create<WorkbenchState>()(
+  persist(
+    (set, get) => ({
   root: { type: 'leaf', id: 'initial', tabs: [], activeTabId: null },
   activeLeafId: null,
   draggingTab: null,
@@ -661,7 +664,21 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       dropZone: null,
     });
   },
-}));
+    }),
+    {
+      name: 'amh-workbench',
+      storage: createJSONStorage(() => localStorage),
+      // 仅持久化稳定结构（root 树 + activeLeafId + leafStates 兼容层）
+      // transient 字段 draggingTab/dropZone 不写（刷新后无意义）
+      partialize: (state) => ({
+        root: state.root,
+        activeLeafId: state.activeLeafId,
+        leafStates: state.leafStates,
+      }),
+      version: 1,
+    },
+  ),
+);
 
 // ── Selectors ──
 

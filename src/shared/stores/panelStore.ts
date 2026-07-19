@@ -3,6 +3,7 @@
 // 与 contracts/domain-models.md §5 (PanelState) 对齐
 
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { BottomPanelTab, RightPanelTab } from '@shared/types/workbench';
 
 export interface PanelState {
@@ -21,7 +22,9 @@ export interface PanelState {
   setActiveRightPanelTab: (tab: RightPanelTab) => void;
 }
 
-export const usePanelStore = create<PanelState>((set) => ({
+export const usePanelStore = create<PanelState>()(
+  persist(
+    (set) => ({
   activeSidebarTabByModule: {},
   activeBottomPanelTab: 'logs',
   activeRightPanelTab: 'metadata',
@@ -37,4 +40,16 @@ export const usePanelStore = create<PanelState>((set) => ({
   setActiveBottomPanelTab: (tab) => set({ activeBottomPanelTab: tab }),
 
   setActiveRightPanelTab: (tab) => set({ activeRightPanelTab: tab }),
-}));
+    }),
+    {
+      name: 'amh-panel',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        activeSidebarTabByModule: state.activeSidebarTabByModule,
+        activeBottomPanelTab: state.activeBottomPanelTab,
+        activeRightPanelTab: state.activeRightPanelTab,
+      }),
+      version: 1,
+    },
+  ),
+);

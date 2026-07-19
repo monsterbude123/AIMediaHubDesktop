@@ -20,10 +20,8 @@ const BottomPanel = lazy(() => import('./BottomPanel'));
 const ResizeHandle = lazy(() => import('./ResizeHandle'));
 
 function DesktopShell() {
-  const sidebarWidth = useLayoutStore((s) => s.sidebarWidth);
   const sidebarCollapsed = useLayoutStore((s) => s.sidebarCollapsed);
   const bottomPanelOpen = useLayoutStore((s) => s.bottomPanelOpen);
-  const bottomPanelHeight = useLayoutStore((s) => s.bottomPanelHeight);
   const rightPanelOpen = useLayoutStore((s) => s.rightPanelOpen);
   const rightPanelWidth = useLayoutStore((s) => s.rightPanelWidth);
   const setSidebarWidth = useLayoutStore((s) => s.setSidebarWidth);
@@ -50,7 +48,11 @@ function DesktopShell() {
         {!sidebarCollapsed && (
           <ResizeHandle
             direction="horizontal"
-            onResize={(delta) => setSidebarWidth(sidebarWidth + delta)}
+            onResize={(delta) => {
+              // 实时从 store 获取最新宽度，避免闭包捕获旧值导致抖动
+              const currentWidth = useLayoutStore.getState().sidebarWidth;
+              setSidebarWidth(currentWidth + delta);
+            }}
             minSize={200}
             maxSize={400}
           />
@@ -112,7 +114,11 @@ function DesktopShell() {
       {bottomPanelOpen && (
         <ResizeHandle
           direction="vertical"
-          onResize={(delta) => setBottomPanelHeight(bottomPanelHeight - delta)}
+          onResize={(delta) => {
+            // 实时从 store 获取最新高度，避免闭包捕获旧值导致抖动
+            const currentHeight = useLayoutStore.getState().bottomPanelHeight;
+            setBottomPanelHeight(currentHeight - delta);
+          }}
           minSize={120}
           maxSize={600}
         />

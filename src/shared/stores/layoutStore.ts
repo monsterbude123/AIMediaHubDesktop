@@ -4,6 +4,7 @@
 // 扩展自原有 layoutStore，保留所有现有字段和行为
 
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 export interface LayoutState {
   // === 保留现有字段 (向后兼容) ===
@@ -56,7 +57,9 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-export const useLayoutStore = create<LayoutState>((set) => ({
+export const useLayoutStore = create<LayoutState>()(
+  persist(
+    (set) => ({
   // === 现有默认值 ===
   sidebarCollapsed: false,
   bottomPanelOpen: true,
@@ -89,4 +92,22 @@ export const useLayoutStore = create<LayoutState>((set) => ({
       isMobile: width < 768,
       isTablet: width >= 768 && width < 1024,
     }),
-}));
+    }),
+    {
+      name: 'amh-layout',
+      storage: createJSONStorage(() => localStorage),
+      // 排除响应式断点（isMobile/isTablet 由视口实时计算，不持久化）
+      partialize: (state) => ({
+        sidebarCollapsed: state.sidebarCollapsed,
+        bottomPanelOpen: state.bottomPanelOpen,
+        bottomPanelTab: state.bottomPanelTab,
+        detailPanelTab: state.detailPanelTab,
+        sidebarWidth: state.sidebarWidth,
+        rightPanelWidth: state.rightPanelWidth,
+        rightPanelOpen: state.rightPanelOpen,
+        bottomPanelHeight: state.bottomPanelHeight,
+      }),
+      version: 1,
+    },
+  ),
+);
