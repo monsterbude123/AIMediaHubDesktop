@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>依赖关系图 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+
+  /* ── Graph Node Colors ── */
+  --aigc-node-checkpoint: #22C55E;
+  --aigc-node-lora: #3B82F6;
+  --aigc-node-vae: #F59E0B;
+  --aigc-node-controlnet: #A855F7;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-border { border-color: var(--aigc-border); }
+      .bg-card { background-color: var(--aigc-card); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: var(--aigc-border-strong); border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: var(--aigc-muted-foreground); }
+    </style>
+</head>
+<body style="background:var(--aigc-background);color:var(--aigc-foreground);font-family:var(--aigc-font-sans);margin:0;padding:0;">
+
+<main class="h-screen overflow-hidden flex flex-col min-h-0" data-viewport-mode="app-shell">
+
+  <!-- ═══ TITLEBAR ═══ -->
+  <header class="h-11 shrink-0 flex items-center px-4 gap-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-2">
+      <i data-lucide="git-branch" style="width:18px;height:18px;color:var(--aigc-primary);"></i>
+      <span class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">AIGC Media Hub</span>
+    </div>
+    <span class="text-xs" style="color:var(--aigc-muted-foreground);">依赖关系图</span>
+    <div class="flex-1"></div>
+    <div class="flex items-center gap-2 px-3 py-1 rounded-md" style="background:var(--aigc-input);border:1px solid var(--aigc-border);max-width:280px;width:100%;">
+      <i data-lucide="search" style="width:14px;height:14px;color:var(--aigc-muted-foreground);"></i>
+      <span class="text-xs truncate" style="color:var(--aigc-muted-foreground);">搜索模型...</span>
+      <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:var(--aigc-subtle);color:var(--aigc-muted-foreground);">Ctrl+K</span>
+    </div>
+  </header>
+
+  <!-- ═══ MAIN AREA ═══ -->
+  <div class="flex-1 flex min-h-0">
+
+    <!-- ── ACTIVITY BAR ── -->
+    <nav class="w-12 shrink-0 flex flex-col items-center py-2 gap-1" style="background:var(--aigc-card);border-right:1px solid var(--aigc-border);">
+      <a class="w-10 h-10 flex items-center justify-center rounded-md relative" style="color:var(--aigc-muted-foreground);" title="资产管理">
+        <i data-lucide="folder" style="width:20px;height:20px;"></i>
+      </a>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md relative" style="color:var(--aigc-primary);background:var(--aigc-primary-muted);" title="模型管理">
+        <div class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r" style="background:var(--aigc-primary);"></div>
+        <i data-lucide="cpu" style="width:20px;height:20px;"></i>
+      </a>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md relative" style="color:var(--aigc-muted-foreground);" title="任务队列">
+        <i data-lucide="list-checks" style="width:20px;height:20px;"></i>
+      </a>
+      <div class="flex-1"></div>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground);" title="设置">
+        <i data-lucide="settings" style="width:20px;height:20px;"></i>
+      </a>
+    </nav>
+
+    <!-- ── CENTER AREA ── -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+
+      <!-- Workbench Tab Bar -->
+      <div class="h-9 shrink-0 flex items-end" style="background:var(--aigc-muted);">
+        <div class="h-full flex items-center px-3 gap-1.5 text-xs" style="color:var(--aigc-muted-foreground);border-right:1px solid var(--aigc-border);">
+          <span class="truncate">资产管理</span>
+        </div>
+        <div class="h-full flex items-center px-3 gap-1.5 text-xs relative" style="background:var(--aigc-background);color:var(--aigc-foreground);border-right:1px solid var(--aigc-border);">
+          <div class="absolute top-0 left-0 right-0 h-0.5" style="background:var(--aigc-primary);"></div>
+          <i data-lucide="git-branch" style="width:13px;height:13px;color:var(--aigc-muted-foreground);"></i>
+          <span class="truncate">依赖关系图</span>
+          <i data-lucide="x" style="width:12px;height:12px;opacity:0.5;margin-left:4px;"></i>
+        </div>
+        <div class="h-full flex items-center px-2 cursor-pointer" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="plus" style="width:14px;height:14px;"></i>
+        </div>
+      </div>
+
+      <!-- Toolbar: View Toggle + Search + Zoom + Self-loop -->
+      <div class="h-10 shrink-0 flex items-center gap-2 px-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border);">
+        <!-- List / Graph Toggle -->
+        <div class="flex items-center gap-0">
+          <button class="px-3 h-7 text-xs border" style="border-color:var(--aigc-border);color:var(--aigc-muted-foreground);border-radius:var(--aigc-radius-sm) 0 0 var(--aigc-radius-sm);">
+            <span class="flex items-center gap-1"><i data-lucide="list" style="width:12px;height:12px;"></i>列表</span>
+          </button>
+          <button class="px-3 h-7 text-xs border" style="border-color:var(--aigc-primary);color:var(--aigc-primary);background:var(--aigc-primary-muted);border-left:none;border-radius:0 var(--aigc-radius-sm) var(--aigc-radius-sm) 0;">
+            <span class="flex items-center gap-1"><i data-lucide="share-2" style="width:12px;height:12px;"></i>图形</span>
+          </button>
+        </div>
+        <!-- Search -->
+        <div class="flex items-center gap-1.5 px-2 py-1 rounded-md" style="background:var(--aigc-input);border:1px solid var(--aigc-border);width:200px;">
+          <i data-lucide="search" style="width:13px;height:13px;color:var(--aigc-muted-foreground);"></i>
+          <span class="text-xs" style="color:var(--aigc-muted-foreground);">搜索节点...</span>
+        </div>
+        <!-- Zoom Controls -->
+        <div class="flex items-center gap-0">
+          <button class="w-7 h-7 flex items-center justify-center border" style="border-color:var(--aigc-border);color:var(--aigc-muted-foreground);border-radius:var(--aigc-radius-sm) 0 0 var(--aigc-radius-sm);">
+            <i data-lucide="zoom-out" style="width:13px;height:13px;"></i>
+          </button>
+          <span class="px-2 h-7 flex items-center text-[10px] border" style="border-color:var(--aigc-border);border-left:none;color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">100%</span>
+          <button class="w-7 h-7 flex items-center justify-center border" style="border-color:var(--aigc-border);color:var(--aigc-muted-foreground);border-left:none;border-radius:0 var(--aigc-radius-sm) var(--aigc-radius-sm) 0;">
+            <i data-lucide="zoom-in" style="width:13px;height:13px;"></i>
+          </button>
+        </div>
+        <!-- Self-loop Detection Toggle -->
+        <label class="flex items-center gap-1.5 px-2 py-1 rounded-md cursor-pointer" style="background:var(--aigc-input);border:1px solid var(--aigc-border);">
+          <input type="checkbox" checked style="accent-color:var(--aigc-primary);width:12px;height:12px;">
+          <span class="text-xs" style="color:var(--aigc-subtle-foreground);">自循环检测</span>
+        </label>
+        <div class="flex-1"></div>
+        <!-- Legend -->
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1 text-[10px]" style="color:var(--aigc-muted-foreground);">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:var(--aigc-node-checkpoint);"></span>Checkpoint
+          </span>
+          <span class="flex items-center gap-1 text-[10px]" style="color:var(--aigc-muted-foreground);">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:var(--aigc-node-lora);"></span>LoRA
+          </span>
+          <span class="flex items-center gap-1 text-[10px]" style="color:var(--aigc-muted-foreground);">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:var(--aigc-node-vae);"></span>VAE
+          </span>
+          <span class="flex items-center gap-1 text-[10px]" style="color:var(--aigc-muted-foreground);">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:var(--aigc-node-controlnet);"></span>ControlNet
+          </span>
+        </div>
+      </div>
+
+      <!-- Graph Area + Right Panel -->
+      <div class="flex-1 flex min-h-0">
+
+        <!-- ═══ GRAPH VIEWPORT ═══ -->
+        <div class="flex-1 relative overflow-hidden" style="background:var(--aigc-background);">
+          <!-- SVG Force-Directed Graph Simulation -->
+          <svg class="w-full h-full" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet">
+            <!-- Grid Pattern -->
+            <defs>
+              <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+                <path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--aigc-border-subtle)" stroke-width="0.5"/>
+              </pattern>
+              <!-- Glow filters -->
+              <filter id="glow-green" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feFlood flood-color="var(--aigc-node-checkpoint)" flood-opacity="0.3"/>
+                <feComposite in2="blur" operator="in"/>
+                <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="glow-blue" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feFlood flood-color="var(--aigc-node-lora)" flood-opacity="0.3"/>
+                <feComposite in2="blur" operator="in"/>
+                <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <rect width="900" height="600" fill="url(#grid)" opacity="0.5"/>
+
+            <!-- ═══ EDGES ═══ -->
+            <!-- requires (solid) -->
+            <line x1="200" y1="150" x2="380" y2="200" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="380" y1="200" x2="550" y2="130" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="380" y1="200" x2="520" y2="300" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="200" y1="150" x2="150" y2="320" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="520" y1="300" x2="680" y2="250" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="550" y1="130" x2="700" y2="100" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="150" y1="320" x2="300" y2="400" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="300" y1="400" x2="520" y2="300" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+            <line x1="380" y1="200" x2="300" y2="400" stroke="var(--aigc-muted-foreground)" stroke-width="1.5" opacity="0.4"/>
+
+            <!-- compatible_with (dashed) -->
+            <line x1="550" y1="130" x2="520" y2="300" stroke="var(--aigc-state-info)" stroke-width="1" stroke-dasharray="6,4" opacity="0.35"/>
+            <line x1="680" y1="250" x2="700" y2="100" stroke="var(--aigc-state-info)" stroke-width="1" stroke-dasharray="6,4" opacity="0.35"/>
+
+            <!-- variant_of (dotted) -->
+            <line x1="200" y1="150" x2="100" y2="180" stroke="var(--aigc-state-warning)" stroke-width="1" stroke-dasharray="2,4" opacity="0.4"/>
+            <line x1="100" y1="180" x2="80" y2="260" stroke="var(--aigc-state-warning)" stroke-width="1" stroke-dasharray="2,4" opacity="0.4"/>
+
+            <!-- Self-loop on node at 680,250 -->
+            <path d="M 680 250 C 720 210, 740 290, 680 250" fill="none" stroke="var(--aigc-state-error)" stroke-width="1.5" opacity="0.6"/>
+            <text x="735" y="240" fill="var(--aigc-state-error)" font-size="9" font-family="var(--aigc-font-mono)">self-loop</text>
+
+            <!-- Edge labels -->
+            <text x="280" y="165" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)" opacity="0.6">requires</text>
+            <text x="450" y="155" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)" opacity="0.6">requires</text>
+            <text x="540" y="170" fill="var(--aigc-state-info)" font-size="8" font-family="var(--aigc-font-mono)" opacity="0.5">compatible</text>
+            <text x="130" y="160" fill="var(--aigc-state-warning)" font-size="8" font-family="var(--aigc-font-mono)" opacity="0.5">variant</text>
+
+            <!-- ═══ NODES ═══ -->
+            <!-- Checkpoint: dreamshaperXL_v2 (selected) -->
+            <g filter="url(#glow-green)" class="cursor-pointer">
+              <rect x="340" y="175" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-checkpoint)" stroke-width="2"/>
+              <circle cx="355" cy="190" r="4" fill="var(--aigc-node-checkpoint)"/>
+              <text x="365" y="194" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">dreamshap...</text>
+              <text x="355" y="212" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">checkpoint</text>
+            </g>
+
+            <!-- Checkpoint: sd_xl_base -->
+            <g class="cursor-pointer">
+              <rect x="160" y="125" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-checkpoint)" stroke-width="1.5"/>
+              <circle cx="175" cy="140" r="4" fill="var(--aigc-node-checkpoint)"/>
+              <text x="185" y="144" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">sd_xl_base</text>
+              <text x="175" y="162" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">checkpoint</text>
+            </g>
+
+            <!-- LoRA: style_anime -->
+            <g class="cursor-pointer">
+              <rect x="510" y="105" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-lora)" stroke-width="1.5"/>
+              <circle cx="525" cy="120" r="4" fill="var(--aigc-node-lora)"/>
+              <text x="535" y="124" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">style_anime</text>
+              <text x="525" y="142" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">lora</text>
+            </g>
+
+            <!-- LoRA: character_lora -->
+            <g class="cursor-pointer">
+              <rect x="480" y="275" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-lora)" stroke-width="1.5"/>
+              <circle cx="495" cy="290" r="4" fill="var(--aigc-node-lora)"/>
+              <text x="505" y="294" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">character_l...</text>
+              <text x="495" y="312" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">lora</text>
+            </g>
+
+            <!-- VAE: sdxl_vae -->
+            <g class="cursor-pointer">
+              <rect x="640" y="225" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-vae)" stroke-width="1.5"/>
+              <circle cx="655" cy="240" r="4" fill="var(--aigc-node-vae)"/>
+              <text x="665" y="244" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">sdxl_vae</text>
+              <text x="665" y="262" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">vae</text>
+            </g>
+
+            <!-- Checkpoint: flux_dev -->
+            <g class="cursor-pointer">
+              <rect x="660" y="75" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-checkpoint)" stroke-width="1.5"/>
+              <circle cx="675" cy="90" r="4" fill="var(--aigc-node-checkpoint)"/>
+              <text x="685" y="94" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">flux_dev</text>
+              <text x="675" y="112" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">checkpoint</text>
+            </g>
+
+            <!-- ControlNet: canny -->
+            <g class="cursor-pointer">
+              <rect x="110" y="295" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-controlnet)" stroke-width="1.5"/>
+              <circle cx="125" cy="310" r="4" fill="var(--aigc-node-controlnet)"/>
+              <text x="135" y="314" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">canny</text>
+              <text x="125" y="332" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">controlnet</text>
+            </g>
+
+            <!-- LoRA: detail_enhance -->
+            <g class="cursor-pointer">
+              <rect x="260" y="375" width="80" height="50" rx="8" fill="var(--aigc-card)" stroke="var(--aigc-node-lora)" stroke-width="1.5"/>
+              <circle cx="275" cy="390" r="4" fill="var(--aigc-node-lora)"/>
+              <text x="285" y="394" fill="var(--aigc-foreground)" font-size="10" font-family="var(--aigc-font-sans)" font-weight="500">detail_enha...</text>
+              <text x="275" y="412" fill="var(--aigc-muted-foreground)" font-size="8" font-family="var(--aigc-font-mono)">lora</text>
+            </g>
+
+            <!-- Variant nodes (smaller) -->
+            <g class="cursor-pointer" opacity="0.7">
+              <rect x="60" y="158" width="70" height="44" rx="6" fill="var(--aigc-card)" stroke="var(--aigc-node-checkpoint)" stroke-width="1" stroke-dasharray="4,3"/>
+              <circle cx="73" cy="172" r="3" fill="var(--aigc-node-checkpoint)" opacity="0.6"/>
+              <text x="82" y="176" fill="var(--aigc-subtle-foreground)" font-size="9" font-family="var(--aigc-font-sans)">sd_xl_ref</text>
+              <text x="73" y="192" fill="var(--aigc-muted-foreground)" font-size="7" font-family="var(--aigc-font-mono)">variant</text>
+            </g>
+            <g class="cursor-pointer" opacity="0.7">
+              <rect x="42" y="238" width="70" height="44" rx="6" fill="var(--aigc-card)" stroke="var(--aigc-node-checkpoint)" stroke-width="1" stroke-dasharray="4,3"/>
+              <circle cx="55" cy="252" r="3" fill="var(--aigc-node-checkpoint)" opacity="0.6"/>
+              <text x="64" y="256" fill="var(--aigc-subtle-foreground)" font-size="9" font-family="var(--aigc-font-sans)">sd_xl_turbo</text>
+              <text x="55" y="272" fill="var(--aigc-muted-foreground)" font-size="7" font-family="var(--aigc-font-mono)">variant</text>
+            </g>
+
+            <!-- Additional nodes to reach 12 -->
+            <!-- VAE: sd_vae -->
+            <g class="cursor-pointer">
+              <rect x="400" y="420" width="70" height="44" rx="6" fill="var(--aigc-card)" stroke="var(--aigc-node-vae)" stroke-width="1.5"/>
+              <circle cx="413" cy="434" r="3.5" fill="var(--aigc-node-vae)"/>
+              <text x="422" y="438" fill="var(--aigc-foreground)" font-size="9" font-family="var(--aigc-font-sans)">sd_vae</text>
+              <text x="413" y="454" fill="var(--aigc-muted-foreground)" font-size="7" font-family="var(--aigc-font-mono)">vae</text>
+            </g>
+            <!-- ControlNet: depth -->
+            <g class="cursor-pointer">
+              <rect x="580" y="400" width="70" height="44" rx="6" fill="var(--aigc-card)" stroke="var(--aigc-node-controlnet)" stroke-width="1.5"/>
+              <circle cx="593" cy="414" r="3.5" fill="var(--aigc-node-controlnet)"/>
+              <text x="602" y="418" fill="var(--aigc-foreground)" font-size="9" font-family="var(--aigc-font-sans)">depth</text>
+              <text x="593" y="434" fill="var(--aigc-muted-foreground)" font-size="7" font-family="var(--aigc-font-mono)">controlnet</text>
+            </g>
+
+            <!-- Additional edges for new nodes -->
+            <line x1="300" y1="400" x2="420" y2="430" stroke="var(--aigc-muted-foreground)" stroke-width="1" opacity="0.3"/>
+            <line x1="520" y1="300" x2="600" y2="410" stroke="var(--aigc-muted-foreground)" stroke-width="1" opacity="0.3"/>
+
+            <!-- Selected node highlight ring -->
+            <rect x="336" y="171" width="88" height="58" rx="10" fill="none" stroke="var(--aigc-primary)" stroke-width="1" opacity="0.3"/>
+          </svg>
+
+          <!-- Edge Type Legend (bottom-left) -->
+          <div class="absolute bottom-3 left-3 flex flex-col gap-1 px-2.5 py-2 rounded-md" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+            <span class="text-[9px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--aigc-muted-foreground);">边类型</span>
+            <span class="flex items-center gap-2 text-[10px]" style="color:var(--aigc-subtle-foreground);">
+              <svg width="20" height="4"><line x1="0" y1="2" x2="20" y2="2" stroke="var(--aigc-muted-foreground)" stroke-width="1.5"/></svg>
+              requires
+            </span>
+            <span class="flex items-center gap-2 text-[10px]" style="color:var(--aigc-subtle-foreground);">
+              <svg width="20" height="4"><line x1="0" y1="2" x2="20" y2="2" stroke="var(--aigc-state-info)" stroke-width="1" stroke-dasharray="4,3"/></svg>
+              compatible_with
+            </span>
+            <span class="flex items-center gap-2 text-[10px]" style="color:var(--aigc-subtle-foreground);">
+              <svg width="20" height="4"><line x1="0" y1="2" x2="20" y2="2" stroke="var(--aigc-state-warning)" stroke-width="1" stroke-dasharray="2,3"/></svg>
+              variant_of
+            </span>
+            <span class="flex items-center gap-2 text-[10px]" style="color:var(--aigc-state-error);">
+              <svg width="20" height="6"><path d="M 2 3 C 8 0, 14 6, 18 3" fill="none" stroke="var(--aigc-state-error)" stroke-width="1.5"/></svg>
+              self-loop
+            </span>
+          </div>
+        </div>
+
+        <!-- ═══ RIGHT INFO PANEL ═══ -->
+        <aside class="w-72 shrink-0 flex flex-col min-h-0" style="background:var(--aigc-card);border-left:1px solid var(--aigc-border);">
+          <!-- Panel Header -->
+          <div class="h-10 shrink-0 flex items-center justify-between px-3" style="border-bottom:1px solid var(--aigc-border);">
+            <span class="text-xs font-medium" style="color:var(--aigc-foreground);">节点详情</span>
+            <div class="flex items-center gap-1">
+              <button style="color:var(--aigc-muted-foreground);"><i data-lucide="maximize-2" style="width:14px;height:14px;"></i></button>
+              <button style="color:var(--aigc-muted-foreground);"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
+            </div>
+          </div>
+          <!-- Detail Content -->
+          <div class="flex-1 overflow-y-auto" data-scroll-region="primary">
+            <!-- Node Title -->
+            <div class="px-3 py-3" style="border-bottom:1px solid var(--aigc-border);">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--aigc-primary-muted);">
+                  <i data-lucide="cpu" style="width:16px;height:16px;color:var(--aigc-primary);"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-medium" style="color:var(--aigc-foreground);">dreamshaperXL_v2</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-checkpoint);"></span>
+                    <span class="text-[10px]" style="color:var(--aigc-node-checkpoint);">checkpoint</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Properties -->
+            <div class="px-3 py-2" style="border-bottom:1px solid var(--aigc-border);">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">属性</span>
+              <div class="flex flex-col gap-1.5 mt-1.5">
+                <div class="flex justify-between">
+                  <span class="text-[11px]" style="color:var(--aigc-muted-foreground);">文件名</span>
+                  <span class="text-[11px] truncate ml-2" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">dreamshaperXL_v21.safetensors</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[11px]" style="color:var(--aigc-muted-foreground);">大小</span>
+                  <span class="text-[11px]" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">6.94 GB</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[11px]" style="color:var(--aigc-muted-foreground);">框架</span>
+                  <span class="text-[11px]" style="color:var(--aigc-subtle-foreground);">SDXL 1.0</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[11px]" style="color:var(--aigc-muted-foreground);">评分</span>
+                  <span class="text-[11px]" style="color:var(--aigc-state-warning);">&#9733;&#9733;&#9733;&#9733;&#9734; 4.2</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dependencies (requires) -->
+            <div class="px-3 py-2" style="border-bottom:1px solid var(--aigc-border);">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">依赖 (requires)</span>
+              <div class="flex flex-col gap-1 mt-1.5">
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-vae);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">sdxl_vae</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">vae</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-controlnet);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">canny</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">controlnet</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Depended By -->
+            <div class="px-3 py-2" style="border-bottom:1px solid var(--aigc-border);">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">被依赖 (used by)</span>
+              <div class="flex flex-col gap-1 mt-1.5">
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-lora);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">style_anime</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">lora</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-lora);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">character_lora</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">lora</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-lora);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">detail_enhance</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">lora</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Compatible With -->
+            <div class="px-3 py-2" style="border-bottom:1px solid var(--aigc-border);">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">兼容 (compatible_with)</span>
+              <div class="flex flex-col gap-1 mt-1.5">
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-checkpoint);"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">flux_dev</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">checkpoint</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Variants -->
+            <div class="px-3 py-2" style="border-bottom:1px solid var(--aigc-border);">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">变体 (variant_of)</span>
+              <div class="flex flex-col gap-1 mt-1.5">
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-checkpoint);opacity:0.6"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">sd_xl_base</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">checkpoint</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded" style="background:var(--aigc-muted);">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-node-checkpoint);opacity:0.6"></span>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">sd_xl_refiner</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">checkpoint</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Warnings -->
+            <div class="px-3 py-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-state-error);">警告</span>
+              <div class="flex items-start gap-1.5 mt-1.5 px-2 py-1.5 rounded" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.15);">
+                <i data-lucide="alert-triangle" style="width:12px;height:12px;color:var(--aigc-state-error);margin-top:1px;flex-shrink:0;"></i>
+                <span class="text-[10px]" style="color:var(--aigc-state-error);">sdxl_vae 存在自循环依赖</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <footer class="h-7 shrink-0 flex items-center px-3 text-[11px]" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1">
+        <div class="w-2 h-2 rounded-full" style="background:var(--aigc-primary);"></div>
+        <span style="color:var(--aigc-muted-foreground);">已连接</span>
+      </div>
+      <span style="color:var(--aigc-border);">|</span>
+      <span class="font-mono" style="color:var(--aigc-muted-foreground);">12 节点 / 18 关系 / <span style="color:var(--aigc-state-error);">1 自循环</span></span>
+    </div>
+    <div class="flex-1 flex justify-center">
+      <span style="color:var(--aigc-muted-foreground);">AIGC Media Hub v0.9.0</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span style="color:var(--aigc-muted-foreground);">图形视图 · 力导向布局</span>
+    </div>
+  </footer>
+
+</main>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

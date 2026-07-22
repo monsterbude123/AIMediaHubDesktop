@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分屏拖拽 — AIGC Media Hub</title>
+    <style id="theme-vars">
+:root {
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base { body { background: var(--aigc-background); color: var(--aigc-foreground); } }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background{background-color:var(--aigc-background)}.text-foreground{color:var(--aigc-foreground)}.border-border{border-color:var(--aigc-border)}.bg-card{background-color:var(--aigc-card)}.bg-primary{background-color:var(--aigc-primary)}.text-primary{color:var(--aigc-primary)}.border-primary{border-color:var(--aigc-primary)}.bg-muted{background-color:var(--aigc-muted)}.text-muted-foreground{color:var(--aigc-muted-foreground)}.bg-sidebar{background-color:var(--aigc-sidebar)}.bg-sidebar-accent{background-color:var(--aigc-sidebar-accent)}
+    </style>
+    <style>
+      ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--aigc-border-strong);border-radius:4px}
+      [data-icon]{display:inline-flex;align-items:center;justify-content:center;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;background-color:currentColor}
+    </style>
+</head>
+<body style="background:var(--aigc-background);color:var(--aigc-foreground);font-family:var(--aigc-font-sans);margin:0;padding:0;">
+
+<main class="h-screen overflow-hidden flex flex-col min-h-0" data-viewport-mode="app-shell">
+
+  <!-- ═══ TITLEBAR ═══ -->
+  <header class="h-11 shrink-0 flex items-center px-4 gap-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-2">
+      <i data-lucide="layout-grid" style="width:18px;height:18px;color:var(--aigc-primary);"></i>
+      <span class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">AIGC Media Hub</span>
+    </div>
+    <span class="text-xs" style="color:var(--aigc-muted-foreground);">分屏拖拽原型</span>
+    <div class="flex-1"></div>
+  </header>
+
+  <!-- ═══ MAIN AREA ═══ -->
+  <div class="flex-1 flex min-h-0">
+
+    <!-- ── ACTIVITY BAR ── -->
+    <nav class="w-12 shrink-0 flex flex-col items-center py-2 gap-1" style="background:var(--aigc-card);border-right:1px solid var(--aigc-border);">
+      <a class="w-10 h-10 flex items-center justify-center rounded-md relative" style="color:var(--aigc-primary);background:var(--aigc-hover);">
+        <div class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r" style="background:var(--aigc-primary);"></div>
+        <i data-lucide="folder-open" style="width:20px;height:20px;"></i>
+      </a>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground);"><i data-lucide="cpu" style="width:20px;height:20px;"></i></a>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground);"><i data-lucide="list-checks" style="width:20px;height:20px;"></i></a>
+      <div class="flex-1"></div>
+      <a class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground);"><i data-lucide="settings" style="width:20px;height:20px;"></i></a>
+    </nav>
+
+    <!-- ── CENTER AREA (full width for split-screen demo) ── -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-0">
+
+      <!-- Tab Bar -->
+      <div class="h-9 shrink-0 flex items-end" style="background:var(--aigc-muted);">
+        <div class="h-full flex items-center px-3 gap-1.5 text-xs relative" style="background:var(--aigc-background);color:var(--aigc-foreground);border-right:1px solid var(--aigc-border);">
+          <div class="absolute top-0 left-0 right-0 h-0.5" style="background:var(--aigc-primary);"></div>
+          <i data-lucide="layout-grid" style="width:13px;height:13px;color:var(--aigc-muted-foreground);"></i>
+          <span class="truncate">分屏工作台</span>
+        </div>
+        <div class="h-full flex items-center px-2 cursor-pointer" style="color:var(--aigc-muted-foreground);"><i data-lucide="plus" style="width:14px;height:14px;"></i></div>
+      </div>
+
+      <!-- ═══ ANNOTATION: Drag hints ═══ -->
+      <div class="shrink-0 flex items-center justify-center gap-6 py-2" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border);">
+        <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="move-horizontal" style="width:13px;height:13px;color:var(--aigc-primary);"></i>
+          拖拽分隔条调整大小
+        </span>
+        <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="move" style="width:13px;height:13px;color:var(--aigc-primary);"></i>
+          拖拽面板到分隔条创建分屏
+        </span>
+      </div>
+
+      <!-- ═══ 2x2 SPLIT SCREEN LAYOUT ═══ -->
+      <div class="flex-1 flex flex-col min-h-0">
+        <!-- Top Row -->
+        <div class="flex-1 flex min-h-0">
+
+          <!-- TOP-LEFT: 资产图库 -->
+          <div class="flex-1 flex flex-col min-w-0 min-h-0" style="border-right:1px solid var(--aigc-border);border-bottom:1px solid var(--aigc-border);">
+            <div class="h-8 shrink-0 flex items-center px-3 gap-2" style="background:var(--aigc-muted);border-bottom:1px solid var(--aigc-border-subtle);">
+              <i data-lucide="folder-open" style="width:12px;height:12px;color:var(--aigc-muted-foreground);"></i>
+              <span class="text-xs" style="color:var(--aigc-foreground);">资产图库</span>
+              <div class="flex-1"></div>
+              <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">1,247 文件</span>
+            </div>
+            <div class="flex-1 p-2 min-h-0" style="background:var(--aigc-background);">
+              <div class="grid grid-cols-3 gap-1.5">
+                <div class="aspect-square rounded flex items-center justify-center" style="background:linear-gradient(135deg, var(--aigc-muted), var(--aigc-subtle));border:1px solid var(--aigc-border-subtle);">
+                  <i data-lucide="image" style="width:16px;height:16px;color:var(--aigc-muted-foreground);opacity:0.5;"></i>
+                </div>
+                <div class="aspect-square rounded flex items-center justify-center" style="background:linear-gradient(135deg, var(--aigc-state-info), var(--aigc-primary));opacity:0.4;">
+                  <i data-lucide="image" style="width:16px;height:16px;color:rgba(255,255,255,0.6);"></i>
+                </div>
+                <div class="aspect-square rounded flex items-center justify-center" style="background:linear-gradient(135deg, var(--aigc-state-warning), var(--aigc-state-error));opacity:0.4;">
+                  <i data-lucide="image" style="width:16px;height:16px;color:rgba(255,255,255,0.6);"></i>
+                </div>
+                <div class="aspect-square rounded flex items-center justify-center" style="background:linear-gradient(135deg, var(--aigc-primary), var(--aigc-state-info));opacity:0.4;">
+                  <i data-lucide="image" style="width:16px;height:16px;color:rgba(255,255,255,0.6);"></i>
+                </div>
+                <div class="aspect-square rounded flex items-center justify-center" style="background:var(--aigc-muted);border:1px solid var(--aigc-border-subtle);">
+                  <i data-lucide="image" style="width:16px;height:16px;color:var(--aigc-muted-foreground);opacity:0.3;"></i>
+                </div>
+                <div class="aspect-square rounded flex items-center justify-center" style="background:linear-gradient(135deg, var(--aigc-elevated), var(--aigc-subtle));border:1px solid var(--aigc-border-subtle);">
+                  <i data-lucide="image" style="width:16px;height:16px;color:var(--aigc-muted-foreground);opacity:0.3;"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══ VERTICAL SPLITTER (highlighted) ═══ -->
+          <div class="w-1 shrink-0 cursor-col-resize relative group" style="background:var(--aigc-border);">
+            <div class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" style="background:var(--aigc-primary);"></div>
+            <!-- Center grip dots -->
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div class="w-1 h-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+              <div class="w-1 h-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+              <div class="w-1 h-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT: 模型列表 -->
+          <div class="flex-1 flex flex-col min-w-0 min-h-0" style="border-bottom:1px solid var(--aigc-border);">
+            <div class="h-8 shrink-0 flex items-center px-3 gap-2" style="background:var(--aigc-muted);border-bottom:1px solid var(--aigc-border-subtle);">
+              <i data-lucide="cpu" style="width:12px;height:12px;color:var(--aigc-muted-foreground);"></i>
+              <span class="text-xs" style="color:var(--aigc-foreground);">模型列表</span>
+              <div class="flex-1"></div>
+              <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">42 模型</span>
+            </div>
+            <div class="flex-1 overflow-hidden" style="background:var(--aigc-background);">
+              <div class="flex flex-col gap-0 p-1">
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded" style="background:var(--aigc-card);">
+                  <div class="w-6 h-6 rounded flex items-center justify-center" style="background:var(--aigc-primary-muted);"><i data-lucide="cpu" style="width:10px;height:10px;color:var(--aigc-primary);"></i></div>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-foreground);">dreamshaperXL_v2</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">6.9GB</span>
+                </div>
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded">
+                  <div class="w-6 h-6 rounded flex items-center justify-center" style="background:rgba(59,130,246,0.15);"><i data-lucide="layers" style="width:10px;height:10px;color:var(--aigc-state-info);"></i></div>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">style_anime_v3</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">340MB</span>
+                </div>
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded">
+                  <div class="w-6 h-6 rounded flex items-center justify-center" style="background:rgba(245,158,11,0.15);"><i data-lucide="palette" style="width:10px;height:10px;color:var(--aigc-state-warning);"></i></div>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">sdxl_vae</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">335MB</span>
+                </div>
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded">
+                  <div class="w-6 h-6 rounded flex items-center justify-center" style="background:rgba(168,85,247,0.15);"><i data-lucide="scan" style="width:10px;height:10px;color:var(--aigc-node-controlnet, #A855F7);"></i></div>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-subtle-foreground);">controlnet_canny</span>
+                  <span class="text-[9px]" style="color:var(--aigc-muted-foreground);">1.2GB</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ HORIZONTAL SPLITTER (highlighted) ═══ -->
+        <div class="h-1 shrink-0 cursor-row-resize relative group" style="background:var(--aigc-border);">
+          <div class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" style="background:var(--aigc-primary);"></div>
+          <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="h-1 w-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+            <div class="h-1 w-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+            <div class="h-1 w-1 rounded-full" style="background:var(--aigc-primary-foreground);"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Row -->
+        <div class="flex-1 flex min-h-0">
+
+          <!-- BOTTOM-LEFT: AI 服务配置 -->
+          <div class="flex-1 flex flex-col min-w-0 min-h-0" style="border-right:1px solid var(--aigc-border);">
+            <div class="h-8 shrink-0 flex items-center px-3 gap-2" style="background:var(--aigc-muted);border-bottom:1px solid var(--aigc-border-subtle);">
+              <i data-lucide="bot" style="width:12px;height:12px;color:var(--aigc-muted-foreground);"></i>
+              <span class="text-xs" style="color:var(--aigc-foreground);">AI 服务配置</span>
+              <div class="flex-1"></div>
+              <span class="text-[10px] flex items-center gap-1" style="color:var(--aigc-state-success);"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--aigc-state-success);"></span>在线</span>
+            </div>
+            <div class="flex-1 p-2" style="background:var(--aigc-background);">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between px-2 py-1.5 rounded" style="background:var(--aigc-card);border:1px solid var(--aigc-border-subtle);">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background:var(--aigc-state-success);"></span>
+                    <span class="text-[11px]" style="color:var(--aigc-foreground);">ComfyUI</span>
+                  </div>
+                  <span class="text-[10px]" style="color:var(--aigc-muted-foreground);font-family:var(--aigc-font-mono);">:8188</span>
+                </div>
+                <div class="flex items-center justify-between px-2 py-1.5 rounded" style="background:var(--aigc-card);border:1px solid var(--aigc-border-subtle);">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background:var(--aigc-state-success);"></span>
+                    <span class="text-[11px]" style="color:var(--aigc-foreground);">OpenAI</span>
+                  </div>
+                  <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">Key: ****3a7f</span>
+                </div>
+                <div class="flex items-center justify-between px-2 py-1.5 rounded" style="background:var(--aigc-card);border:1px solid var(--aigc-border-subtle);">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background:var(--aigc-state-warning);"></span>
+                    <span class="text-[11px]" style="color:var(--aigc-foreground);">Gemini</span>
+                  </div>
+                  <span class="text-[10px]" style="color:var(--aigc-state-warning);">即将过期</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═══ VERTICAL SPLITTER (bottom) ═══ -->
+          <div class="w-1 shrink-0 cursor-col-resize relative group" style="background:var(--aigc-border);">
+            <div class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" style="background:var(--aigc-primary);"></div>
+          </div>
+
+          <!-- BOTTOM-RIGHT: 任务队列 -->
+          <div class="flex-1 flex flex-col min-w-0 min-h-0">
+            <div class="h-8 shrink-0 flex items-center px-3 gap-2" style="background:var(--aigc-muted);border-bottom:1px solid var(--aigc-border-subtle);">
+              <i data-lucide="list-checks" style="width:12px;height:12px;color:var(--aigc-muted-foreground);"></i>
+              <span class="text-xs" style="color:var(--aigc-foreground);">任务队列</span>
+              <div class="flex-1"></div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:var(--aigc-state-info);color:#fff;">3 运行</span>
+            </div>
+            <div class="flex-1 overflow-hidden" style="background:var(--aigc-background);">
+              <div class="flex flex-col gap-0 p-1">
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded" style="background:var(--aigc-card);">
+                  <i data-lucide="loader" style="width:10px;height:10px;color:var(--aigc-state-info);"></i>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-foreground);">生成风景图片</span>
+                  <div class="w-16 h-1 rounded-full" style="background:var(--aigc-muted);"><div class="h-full rounded-full" style="width:60%;background:var(--aigc-primary);"></div></div>
+                  <span class="text-[9px]" style="color:var(--aigc-primary);">60%</span>
+                </div>
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded" style="background:var(--aigc-card);">
+                  <i data-lucide="loader" style="width:10px;height:10px;color:var(--aigc-state-info);"></i>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-foreground);">批量处理 15 张</span>
+                  <div class="w-16 h-1 rounded-full" style="background:var(--aigc-muted);"><div class="h-full rounded-full" style="width:40%;background:var(--aigc-primary);"></div></div>
+                  <span class="text-[9px]" style="color:var(--aigc-primary);">40%</span>
+                </div>
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded" style="background:var(--aigc-card);">
+                  <i data-lucide="download" style="width:10px;height:10px;color:var(--aigc-state-info);"></i>
+                  <span class="text-[11px] flex-1 truncate" style="color:var(--aigc-foreground);">下载 flux_dev</span>
+                  <div class="w-16 h-1 rounded-full" style="background:var(--aigc-muted);"><div class="h-full rounded-full" style="width:34%;background:var(--aigc-state-info);"></div></div>
+                  <span class="text-[9px]" style="color:var(--aigc-state-info);">34%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ DROP ZONE OVERLAY DEMO ═══ -->
+      <div class="absolute" style="top:50%;left:50%;transform:translate(-50%,-50%);width:320px;height:240px;pointer-events:none;z-index:50;">
+        <!-- Semi-transparent overlay background -->
+        <div class="absolute inset-0 rounded-lg" style="background:var(--aigc-overlay);"></div>
+        <!-- 9-zone grid -->
+        <div class="absolute inset-2 grid grid-cols-3 grid-rows-3 gap-1">
+          <!-- Top-left: split left+top -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="corner-left-up" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Top-center: split top -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="arrow-up" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Top-right: split right+top -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="corner-right-up" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Middle-left: split left -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="arrow-left" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Center: replace -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.25);border:2px solid var(--aigc-primary);">
+            <div class="flex flex-col items-center gap-0.5">
+              <i data-lucide="replace" style="width:16px;height:16px;color:var(--aigc-primary);"></i>
+              <span class="text-[8px]" style="color:var(--aigc-primary);">替换</span>
+            </div>
+          </div>
+          <!-- Middle-right: split right -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="arrow-right" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Bottom-left: split left+bottom -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="corner-left-down" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Bottom-center: split bottom -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="arrow-down" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+          <!-- Bottom-right: split right+bottom -->
+          <div class="rounded flex items-center justify-center" style="background:rgba(34,197,94,0.15);border:1px dashed var(--aigc-primary);">
+            <i data-lucide="corner-right-down" style="width:14px;height:14px;color:var(--aigc-primary);opacity:0.7;"></i>
+          </div>
+        </div>
+        <!-- Label -->
+        <div class="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded text-[10px]" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground);">
+          9 区 DropZone 热区示意
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <footer class="h-7 shrink-0 flex items-center px-3 text-[11px]" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1"><div class="w-2 h-2 rounded-full" style="background:var(--aigc-primary);"></div><span style="color:var(--aigc-muted-foreground);">已连接</span></div>
+      <span style="color:var(--aigc-border);">|</span>
+      <span style="color:var(--aigc-muted-foreground);">布局: 2x2 四宫格</span>
+    </div>
+    <div class="flex-1 flex justify-center"><span style="color:var(--aigc-muted-foreground);">AIGC Media Hub v0.9.0</span></div>
+    <div class="flex items-center gap-2">
+      <span style="color:var(--aigc-muted-foreground);">4 个面板 · 2 垂直分隔 · 1 水平分隔</span>
+    </div>
+  </footer>
+
+</main>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

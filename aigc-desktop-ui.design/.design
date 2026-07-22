@@ -159,6 +159,262 @@
         "htmlSrc": "pages/diagnostic.html",
         "interactions": []
       }
+    },
+    {
+      "id": "page-command-palette",
+      "title": "命令面板",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800010,
+      "canvasData": {
+        "x": 0,
+        "y": 1080,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/command-palette.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-lightbox",
+      "title": "全屏预览",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800011,
+      "canvasData": {
+        "x": 620,
+        "y": 1080,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/lightbox.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-queue-platform",
+      "title": "队列平台",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800012,
+      "canvasData": {
+        "x": 1240,
+        "y": 1080,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/queue-platform.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-bottom-panel",
+      "title": "底部面板",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800013,
+      "canvasData": {
+        "x": 1860,
+        "y": 1080,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/bottom-panel.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-error-fallback",
+      "title": "错误回退",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800014,
+      "canvasData": {
+        "x": 0,
+        "y": 1440,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/error-fallback.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-model-scanner",
+      "title": "模型扫描",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800015,
+      "canvasData": {
+        "x": 620,
+        "y": 1440,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/model-scanner.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-model-archive",
+      "title": "模型归档",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800016,
+      "canvasData": {
+        "x": 1240,
+        "y": 1440,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/model-archive.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-model-download",
+      "title": "模型下载",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800017,
+      "canvasData": {
+        "x": 1860,
+        "y": 1440,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/model-download.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-recommend-panel",
+      "title": "智能推荐",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800018,
+      "canvasData": {
+        "x": 0,
+        "y": 1800,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/recommend-panel.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-dependency-graph",
+      "title": "依赖关系图",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800019,
+      "canvasData": {
+        "x": 620,
+        "y": 1800,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/dependency-graph.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-dedup-wizard",
+      "title": "去重向导",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800020,
+      "canvasData": {
+        "x": 1240,
+        "y": 1800,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/dedup-wizard.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-scan-progress",
+      "title": "扫描进度",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800021,
+      "canvasData": {
+        "x": 1860,
+        "y": 1800,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/scan-progress.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-mount-dialog",
+      "title": "挂载点编辑",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800022,
+      "canvasData": {
+        "x": 0,
+        "y": 2160,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/mount-dialog.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-toast-feedback",
+      "title": "Toast 通知",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800023,
+      "canvasData": {
+        "x": 620,
+        "y": 2160,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/toast-feedback.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-sidebar-states",
+      "title": "侧栏状态",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800024,
+      "canvasData": {
+        "x": 1240,
+        "y": 2160,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/sidebar-states.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-split-screen",
+      "title": "分屏拖拽",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1753084800025,
+      "canvasData": {
+        "x": 1860,
+        "y": 2160,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/split-screen.html",
+        "interactions": []
+      }
     }
   ],
   "config": {

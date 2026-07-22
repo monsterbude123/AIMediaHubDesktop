@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型下载 — AIGC Media Hub</title>
+    <style id="theme-vars">
+:root {
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+  }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex; align-items: center; justify-content: center;
+        -webkit-mask-size: contain; mask-size: contain;
+        -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+        -webkit-mask-position: center; mask-position: center;
+        background-color: currentColor;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .animate-spin { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased">
+  <main class="h-screen overflow-hidden relative" data-viewport-mode="dialog-overlay">
+
+    <!-- ═══ Background: Simplified Model Management UI ═══ -->
+    <div class="absolute inset-0" style="background:var(--aigc-background)">
+      <header class="h-11 flex items-center px-4 gap-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cpu" class="w-5 h-5" style="color:var(--aigc-primary)"></i>
+          <span class="text-sm font-medium" style="color:var(--aigc-foreground)">AIGC Media Hub</span>
+        </div>
+        <div class="flex-1"></div>
+      </header>
+      <div class="flex" style="height:calc(100% - 44px)">
+        <nav class="w-12 shrink-0 flex flex-col items-center py-2 gap-1" style="background:var(--aigc-card);border-right:1px solid var(--aigc-border)">
+          <div class="w-10 h-10 flex items-center justify-center rounded-md relative" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)"><i data-lucide="cpu" class="w-5 h-5"></i></div>
+          <div class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="folder-open" class="w-5 h-5"></i></div>
+        </nav>
+        <aside class="w-56 shrink-0" style="background:var(--aigc-sidebar);border-right:1px solid var(--aigc-border)">
+          <div class="h-9 flex items-center px-3" style="border-bottom:1px solid var(--aigc-border)"><span class="text-xs font-medium" style="color:var(--aigc-foreground)">模型管理</span></div>
+          <div class="py-2 px-3 space-y-1">
+            <div class="flex items-center h-5" style="color:var(--aigc-foreground)"><i data-lucide="chevron-down" class="w-3 h-3 mr-1"></i><i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5" style="color:var(--aigc-state-info)"></i><span class="text-xs">Checkpoints</span><span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">12</span></div>
+            <div class="flex items-center h-5" style="color:var(--aigc-foreground)"><i data-lucide="chevron-right" class="w-3 h-3 mr-1"></i><i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5" style="color:var(--aigc-state-warning)"></i><span class="text-xs">LoRA</span><span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">28</span></div>
+          </div>
+        </aside>
+        <div class="flex-1">
+          <div class="h-10 flex items-center gap-2 px-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+            <div class="w-56 h-7 rounded-md" style="background:var(--aigc-input);border:1px solid var(--aigc-border)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ Modal Overlay ═══ -->
+    <div class="absolute inset-0 flex items-center justify-center z-10" style="background:var(--aigc-overlay)">
+
+      <!-- Download Dialog -->
+      <div class="w-[520px] rounded-lg overflow-hidden" style="background:var(--aigc-elevated);border:1px solid var(--aigc-border);box-shadow:var(--aigc-shadow-lg)">
+
+        <!-- Dialog Header -->
+        <div class="flex items-center justify-between px-5 py-3" style="border-bottom:1px solid var(--aigc-border)">
+          <div class="flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4" style="color:var(--aigc-state-info)"></i>
+            <span class="text-sm font-medium" style="color:var(--aigc-foreground)">模型下载</span>
+          </div>
+          <button class="w-6 h-6 flex items-center justify-center rounded" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Dialog Body -->
+        <div class="px-5 py-4 space-y-4">
+
+          <!-- URL Input -->
+          <div>
+            <label class="text-xs font-medium mb-1.5 block" style="color:var(--aigc-subtle-foreground)">模型 URL</label>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 flex items-center gap-2 px-2.5 h-9 rounded-md" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+                <i data-lucide="link" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                <span class="text-xs font-mono truncate" style="color:var(--aigc-foreground)">https://civitai.com/models/114672/realvisxl-v40</span>
+              </div>
+              <button class="w-9 h-9 flex items-center justify-center rounded-md shrink-0" style="color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border)">
+                <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- BLAKE3 Toggle -->
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5" style="color:var(--aigc-subtle-foreground)"></i>
+              <span class="text-xs" style="color:var(--aigc-subtle-foreground)">BLAKE3 哈希校验</span>
+            </div>
+            <!-- Toggle Switch (ON state) -->
+            <div class="w-8 h-[18px] rounded-full relative cursor-pointer" style="background:var(--aigc-primary)">
+              <div class="w-3.5 h-3.5 rounded-full absolute top-[2px] right-[2px]" style="background:var(--aigc-primary-foreground)"></div>
+            </div>
+          </div>
+
+          <!-- 8-Step Progress (vertical list) -->
+          <div class="space-y-0">
+            <!-- Step 1: Parse URL - Done -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background:rgba(34,197,94,0.15)">
+                <i data-lucide="check" class="w-2.5 h-2.5" style="color:var(--aigc-state-success)"></i>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-state-success)">解析 URL</span>
+            </div>
+            <!-- Step 2: Get file info - Done -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background:rgba(34,197,94,0.15)">
+                <i data-lucide="check" class="w-2.5 h-2.5" style="color:var(--aigc-state-success)"></i>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-state-success)">获取文件信息</span>
+              <span class="text-[10px] font-mono ml-auto" style="color:var(--aigc-muted-foreground)">4.1 GB</span>
+            </div>
+            <!-- Step 3: Start download - Done -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background:rgba(34,197,94,0.15)">
+                <i data-lucide="check" class="w-2.5 h-2.5" style="color:var(--aigc-state-success)"></i>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-state-success)">开始下载</span>
+            </div>
+            <!-- Step 4: Downloading (current, active) -->
+            <div class="flex items-center gap-3 px-2 py-2 rounded-md" style="background:var(--aigc-hover)">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0">
+                <i data-lucide="loader" class="w-3.5 h-3.5 animate-spin" style="color:var(--aigc-primary)"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-medium" style="color:var(--aigc-foreground)">下载中</span>
+                  <span class="text-[10px] font-mono" style="color:var(--aigc-primary)">2.3 / 4.1 GB</span>
+                </div>
+                <div class="h-1.5 rounded-full overflow-hidden" style="background:var(--aigc-muted)">
+                  <div class="h-full rounded-full" style="width:56%;background:var(--aigc-primary);transition:width 0.3s"></div>
+                </div>
+                <div class="flex items-center justify-between mt-1">
+                  <span class="text-[10px] font-mono" style="color:var(--aigc-muted-foreground)">12.5 MB/s</span>
+                  <span class="text-[10px]" style="color:var(--aigc-muted-foreground)">预计 2 分 24 秒</span>
+                </div>
+              </div>
+            </div>
+            <!-- Step 5: Hash verify - Pending -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="border:1px solid var(--aigc-border)">
+                <div class="w-1 h-1 rounded-full" style="background:var(--aigc-muted-foreground)"></div>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">哈希校验</span>
+            </div>
+            <!-- Step 6: Write to DB - Pending -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="border:1px solid var(--aigc-border)">
+                <div class="w-1 h-1 rounded-full" style="background:var(--aigc-muted-foreground)"></div>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">写入数据库</span>
+            </div>
+            <!-- Step 7: Scan metadata - Pending -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="border:1px solid var(--aigc-border)">
+                <div class="w-1 h-1 rounded-full" style="background:var(--aigc-muted-foreground)"></div>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">扫描元数据</span>
+            </div>
+            <!-- Step 8: Complete - Pending -->
+            <div class="flex items-center gap-3 h-7 px-2">
+              <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="border:1px solid var(--aigc-border)">
+                <div class="w-1 h-1 rounded-full" style="background:var(--aigc-muted-foreground)"></div>
+              </div>
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">完成</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Dialog Footer -->
+        <div class="flex items-center justify-end gap-2 px-5 py-3" style="border-top:1px solid var(--aigc-border)">
+          <button class="px-4 h-8 rounded-md text-xs" style="color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border)">
+            取消
+          </button>
+          <button class="flex items-center gap-1.5 px-4 h-8 rounded-md text-xs" style="color:var(--aigc-state-warning);border:1px solid rgba(245,158,11,0.3)">
+            <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+            <span>暂停</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

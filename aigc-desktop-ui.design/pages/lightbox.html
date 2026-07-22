@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全屏预览 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-background { color: var(--aigc-background); }
+      .border-background { border-color: var(--aigc-background); }
+      .ring-background { --tw-ring-color: var(--aigc-background); }
+      .bg-foreground { background-color: var(--aigc-foreground); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-foreground { border-color: var(--aigc-foreground); }
+      .ring-foreground { --tw-ring-color: var(--aigc-foreground); }
+      .bg-card { background-color: var(--aigc-card); }
+      .text-card { color: var(--aigc-card); }
+      .border-card { border-color: var(--aigc-card); }
+      .ring-card { --tw-ring-color: var(--aigc-card); }
+      .bg-card-foreground { background-color: var(--aigc-card-foreground); }
+      .text-card-foreground { color: var(--aigc-card-foreground); }
+      .border-card-foreground { border-color: var(--aigc-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--aigc-card-foreground); }
+      .bg-popover { background-color: var(--aigc-popover); }
+      .text-popover { color: var(--aigc-popover); }
+      .border-popover { border-color: var(--aigc-popover); }
+      .ring-popover { --tw-ring-color: var(--aigc-popover); }
+      .bg-popover-foreground { background-color: var(--aigc-popover-foreground); }
+      .text-popover-foreground { color: var(--aigc-popover-foreground); }
+      .border-popover-foreground { border-color: var(--aigc-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--aigc-popover-foreground); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .ring-primary { --tw-ring-color: var(--aigc-primary); }
+      .bg-primary-foreground { background-color: var(--aigc-primary-foreground); }
+      .text-primary-foreground { color: var(--aigc-primary-foreground); }
+      .border-primary-foreground { border-color: var(--aigc-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--aigc-primary-foreground); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted { color: var(--aigc-muted); }
+      .border-muted { border-color: var(--aigc-muted); }
+      .ring-muted { --tw-ring-color: var(--aigc-muted); }
+      .bg-muted-foreground { background-color: var(--aigc-muted-foreground); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .border-muted-foreground { border-color: var(--aigc-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--aigc-muted-foreground); }
+      .bg-accent { background-color: var(--aigc-accent); }
+      .text-accent { color: var(--aigc-accent); }
+      .border-accent { border-color: var(--aigc-accent); }
+      .ring-accent { --tw-ring-color: var(--aigc-accent); }
+      .bg-accent-foreground { background-color: var(--aigc-accent-foreground); }
+      .text-accent-foreground { color: var(--aigc-accent-foreground); }
+      .border-accent-foreground { border-color: var(--aigc-accent-foreground); }
+      .ring-accent-foreground { --tw-ring-color: var(--aigc-accent-foreground); }
+      .bg-border { background-color: var(--aigc-border); }
+      .text-border { color: var(--aigc-border); }
+      .border-border { border-color: var(--aigc-border); }
+      .ring-border { --tw-ring-color: var(--aigc-border); }
+      .bg-input { background-color: var(--aigc-input); }
+      .text-input { color: var(--aigc-input); }
+      .border-input { border-color: var(--aigc-input); }
+      .ring-input { --tw-ring-color: var(--aigc-input); }
+      .bg-ring { background-color: var(--aigc-ring); }
+      .text-ring { color: var(--aigc-ring); }
+      .border-ring { border-color: var(--aigc-ring); }
+      .ring-ring { --tw-ring-color: var(--aigc-ring); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar { color: var(--aigc-sidebar); }
+      .border-sidebar { border-color: var(--aigc-sidebar); }
+      .ring-sidebar { --tw-ring-color: var(--aigc-sidebar); }
+      .bg-sidebar-foreground { background-color: var(--aigc-sidebar-foreground); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .border-sidebar-foreground { border-color: var(--aigc-sidebar-foreground); }
+      .ring-sidebar-foreground { --tw-ring-color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+      .text-sidebar-accent { color: var(--aigc-sidebar-accent); }
+      .border-sidebar-accent { border-color: var(--aigc-sidebar-accent); }
+      .ring-sidebar-accent { --tw-ring-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased">
+    <main class="h-screen overflow-hidden">
+        <!-- ═══ Lightbox Full-Screen Overlay ═══ -->
+        <div class="fixed inset-0 z-50 flex" style="background:rgba(11,14,20,0.95);backdrop-filter:blur(4px)">
+
+            <!-- ── Top Title Bar (semi-transparent) ── -->
+            <div class="absolute top-0 left-0 right-80 z-10 h-11 flex items-center px-4 gap-3" style="background:rgba(17,21,28,0.8);border-bottom:1px solid var(--aigc-border)">
+                <i data-lucide="image" class="w-4 h-4 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                <span class="text-xs font-medium truncate flex-1" style="color:var(--aigc-foreground)">夕阳风景.png</span>
+                <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">3 / 18</span>
+                <!-- Close Button -->
+                <button class="w-8 h-8 flex items-center justify-center rounded-full" style="background:rgba(0,0,0,0.6)">
+                    <i data-lucide="x" class="w-4 h-4" style="color:#fff"></i>
+                </button>
+            </div>
+
+            <!-- ── Left: Media Viewer Area ── -->
+            <div class="flex-1 flex items-center justify-center relative" style="background:rgba(0,0,0,0.5)">
+                <!-- Navigation: Previous -->
+                <button class="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full z-10" style="background:rgba(0,0,0,0.5)">
+                    <i data-lucide="chevron-left" class="w-5 h-5" style="color:#fff"></i>
+                </button>
+
+                <!-- Image Placeholder -->
+                <div class="flex flex-col items-center justify-center gap-3" style="max-width:80%;max-height:80%">
+                    <div class="flex items-center justify-center rounded-lg" style="width:640px;height:420px;background:rgba(34,197,94,0.08);border:1px dashed var(--aigc-border)">
+                        <div class="flex flex-col items-center gap-2">
+                            <i data-lucide="image" class="w-16 h-16" style="color:var(--aigc-muted-foreground)"></i>
+                            <span class="text-sm" style="color:var(--aigc-muted-foreground)">夕阳风景.png</span>
+                            <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">3840 x 2160</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation: Next -->
+                <button class="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full z-10" style="background:rgba(0,0,0,0.5)">
+                    <i data-lucide="chevron-right" class="w-5 h-5" style="color:#fff"></i>
+                </button>
+
+                <!-- Bottom Toolbar: Zoom / Rotate / Fit -->
+                <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2 py-1.5 rounded-lg z-10" style="background:var(--aigc-card);border:1px solid var(--aigc-border);box-shadow:var(--aigc-shadow-md)">
+                    <!-- Zoom Out -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                    </button>
+                    <!-- Zoom Level -->
+                    <span class="text-[11px] px-2 font-mono" style="color:var(--aigc-foreground)">100%</span>
+                    <!-- Zoom In -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                    </button>
+                    <!-- Separator -->
+                    <div class="w-px h-5 mx-1" style="background:var(--aigc-border)"></div>
+                    <!-- Fit to Screen -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="maximize" class="w-4 h-4"></i>
+                    </button>
+                    <!-- Rotate -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                    </button>
+                    <!-- Separator -->
+                    <div class="w-px h-5 mx-1" style="background:var(--aigc-border)"></div>
+                    <!-- Favorite -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-state-warning)">
+                        <i data-lucide="star" class="w-4 h-4"></i>
+                    </button>
+                    <!-- Delete -->
+                    <button class="w-8 h-8 flex items-center justify-center rounded-md" style="color:var(--aigc-state-error)">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ── Right: Metadata Sidebar (w-80) ── -->
+            <div class="w-80 shrink-0 flex flex-col overflow-y-auto" style="background:var(--aigc-card);border-left:1px solid var(--aigc-border)">
+                <!-- Section: Technical Metadata -->
+                <div class="px-4 pt-14 pb-2">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground)">技术元数据</span>
+                </div>
+                <div class="px-4 space-y-0">
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">文件名</span>
+                        <span class="text-xs flex-1 truncate" style="color:var(--aigc-foreground)">夕阳风景.png</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">文件大小</span>
+                        <span class="text-xs flex-1" style="color:var(--aigc-foreground)">4.2 MB</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">尺寸</span>
+                        <span class="text-xs flex-1" style="color:var(--aigc-foreground)">3840 x 2160</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">格式</span>
+                        <span class="text-xs flex-1" style="color:var(--aigc-foreground)">PNG</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">修改时间</span>
+                        <span class="text-xs flex-1" style="color:var(--aigc-foreground)">2026-07-18 09:15</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">路径</span>
+                        <span class="text-xs flex-1 truncate" style="color:var(--aigc-foreground)">D:\素材库\项目A\风景素材</span>
+                    </div>
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">SHA256</span>
+                        <span class="text-xs flex-1 font-mono" style="color:var(--aigc-foreground)">a3f2c8e1b9d4...</span>
+                    </div>
+                </div>
+
+                <!-- Separator -->
+                <div class="mx-4 my-3 border-t" style="border-color:var(--aigc-border)"></div>
+
+                <!-- Section: AIGC Parameters -->
+                <div class="px-4 pb-2">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground)">AIGC 参数</span>
+                </div>
+                <div class="px-4 space-y-0">
+                    <!-- Source Badge -->
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">来源</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px]" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">PNGInfo</span>
+                    </div>
+                    <!-- Model -->
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">模型</span>
+                        <span class="text-xs flex-1" style="color:var(--aigc-foreground)">Stable Diffusion XL</span>
+                    </div>
+                    <!-- Prompt (multi-line) -->
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">Prompt</span>
+                        <span class="text-xs flex-1 leading-relaxed" style="color:var(--aigc-foreground)">beautiful sunset landscape, golden hour, mountains reflection in lake, 8k uhd, photorealistic</span>
+                    </div>
+                    <!-- Negative Prompt -->
+                    <div class="flex py-1.5">
+                        <span class="w-24 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">Negative</span>
+                        <span class="text-xs flex-1 leading-relaxed" style="color:var(--aigc-subtle-foreground)">blurry, low quality, watermark, text, deformed</span>
+                    </div>
+                    <!-- Parameter Grid (2-col) -->
+                    <div class="grid grid-cols-2 gap-2 py-2">
+                        <div class="flex flex-col">
+                            <span class="text-[10px]" style="color:var(--aigc-muted-foreground)">Steps</span>
+                            <span class="text-xs font-mono" style="color:var(--aigc-foreground)">30</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px]" style="color:var(--aigc-muted-foreground)">CFG</span>
+                            <span class="text-xs font-mono" style="color:var(--aigc-foreground)">7.5</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px]" style="color:var(--aigc-muted-foreground)">Seed</span>
+                            <span class="text-xs font-mono" style="color:var(--aigc-foreground)">2847193056</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px]" style="color:var(--aigc-muted-foreground)">Sampler</span>
+                            <span class="text-xs font-mono" style="color:var(--aigc-foreground)">DPM++ 2M</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Keyboard Shortcuts Hint -->
+                <div class="mt-auto px-4 py-3 border-t" style="border-color:var(--aigc-border)">
+                    <div class="flex items-center gap-3 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                        <span class="flex items-center gap-1"><kbd class="px-1 py-0.5 rounded text-[9px] font-mono" style="background:var(--aigc-muted);border:1px solid var(--aigc-border)">Esc</kbd> 关闭</span>
+                        <span class="flex items-center gap-1"><kbd class="px-1 py-0.5 rounded text-[9px] font-mono" style="background:var(--aigc-muted);border:1px solid var(--aigc-border)">F</kbd> 收藏</span>
+                        <span class="flex items-center gap-1"><kbd class="px-1 py-0.5 rounded text-[9px] font-mono" style="background:var(--aigc-muted);border:1px solid var(--aigc-border)">?</kbd> 帮助</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

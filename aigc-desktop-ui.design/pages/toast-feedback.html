@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toast 通知 — AIGC Media Hub</title>
+    <style id="theme-vars">
+:root {
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base { body { background: var(--aigc-background); color: var(--aigc-foreground); } }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background{background-color:var(--aigc-background)}.text-foreground{color:var(--aigc-foreground)}.border-border{border-color:var(--aigc-border)}.bg-card{background-color:var(--aigc-card)}.bg-primary{background-color:var(--aigc-primary)}.text-primary{color:var(--aigc-primary)}.border-primary{border-color:var(--aigc-primary)}.bg-muted{background-color:var(--aigc-muted)}.text-muted-foreground{color:var(--aigc-muted-foreground)}
+    </style>
+    <style>
+      ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--aigc-border-strong);border-radius:4px}
+      [data-icon]{display:inline-flex;align-items:center;justify-content:center;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;background-color:currentColor}
+    </style>
+</head>
+<body style="background:var(--aigc-background);color:var(--aigc-foreground);font-family:var(--aigc-font-sans);margin:0;padding:0;">
+
+<main class="min-h-screen flex flex-col items-center" style="background:var(--aigc-background);">
+
+  <!-- ═══ PAGE HEADER ═══ -->
+  <div class="w-full py-6 text-center" style="border-bottom:1px solid var(--aigc-border);">
+    <div class="flex items-center justify-center gap-2 mb-2">
+      <i data-lucide="bell" style="width:20px;height:20px;color:var(--aigc-primary);"></i>
+      <h1 class="text-lg font-semibold" style="color:var(--aigc-foreground);">Toast 通知样式规范</h1>
+    </div>
+    <p class="text-xs" style="color:var(--aigc-muted-foreground);">4 种通知变体 · 从右上角堆叠滑入 · max-w-sm · 4500ms 自动消失</p>
+  </div>
+
+  <!-- ═══ TOAST SHOWCASE ═══ -->
+  <div class="flex-1 flex flex-col items-center justify-center gap-6 py-10 px-4" style="max-width:640px;width:100%;">
+
+    <!-- ═══ 1. SUCCESS TOAST ═══ -->
+    <div class="w-full">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style="background:var(--aigc-primary-muted);color:var(--aigc-primary);">成功</span>
+        <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">toast.success() — 操作完成</span>
+      </div>
+      <div class="relative flex items-start gap-3 p-3 rounded-lg max-w-sm" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-success);box-shadow:var(--aigc-shadow-md);">
+        <!-- Icon -->
+        <div class="shrink-0 mt-0.5">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center" style="background:var(--aigc-primary-muted);">
+            <i data-lucide="check-circle" style="width:12px;height:12px;color:var(--aigc-state-success);"></i>
+          </div>
+        </div>
+        <!-- Content -->
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium" style="color:var(--aigc-foreground);">资产导入完成</div>
+          <div class="text-[11px] mt-0.5" style="color:var(--aigc-muted-foreground);">23 个文件已成功导入</div>
+          <div class="text-[10px] mt-1" style="color:var(--aigc-muted-foreground);font-family:var(--aigc-font-mono);">刚刚</div>
+        </div>
+        <!-- Close -->
+        <button class="shrink-0 p-0.5 rounded" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="x" style="width:12px;height:12px;"></i>
+        </button>
+        <!-- Progress bar (auto-dismiss) -->
+        <div class="absolute bottom-0 left-0 right-0 h-0.5 rounded-b-lg overflow-hidden">
+          <div class="h-full rounded-full" style="width:75%;background:var(--aigc-state-success);opacity:0.5;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ 2. WARNING TOAST ═══ -->
+    <div class="w-full">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style="background:rgba(245,158,11,0.15);color:var(--aigc-state-warning);">警告</span>
+        <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">toast.warning() — 需要注意</span>
+      </div>
+      <div class="relative flex items-start gap-3 p-3 rounded-lg max-w-sm" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-warning);box-shadow:var(--aigc-shadow-md);">
+        <!-- Icon -->
+        <div class="shrink-0 mt-0.5">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center" style="background:rgba(245,158,11,0.15);">
+            <i data-lucide="alert-triangle" style="width:12px;height:12px;color:var(--aigc-state-warning);"></i>
+          </div>
+        </div>
+        <!-- Content -->
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium" style="color:var(--aigc-foreground);">AI 服务 Key 即将过期</div>
+          <div class="text-[11px] mt-0.5" style="color:var(--aigc-muted-foreground);">Gemini API Key 将在 3 天后过期</div>
+          <div class="flex items-center gap-2 mt-1.5">
+            <a class="text-[11px] underline cursor-pointer" style="color:var(--aigc-state-warning);">查看详情</a>
+            <span class="text-[10px]" style="color:var(--aigc-muted-foreground);font-family:var(--aigc-font-mono);">2 分钟前</span>
+          </div>
+        </div>
+        <!-- Close -->
+        <button class="shrink-0 p-0.5 rounded" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="x" style="width:12px;height:12px;"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ 3. ERROR TOAST ═══ -->
+    <div class="w-full">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style="background:rgba(239,68,68,0.15);color:var(--aigc-state-error);">错误</span>
+        <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">toast.error() — 操作失败，需用户介入</span>
+      </div>
+      <div class="relative flex items-start gap-3 p-3 rounded-lg max-w-sm" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-error);box-shadow:var(--aigc-shadow-md);">
+        <!-- Icon -->
+        <div class="shrink-0 mt-0.5">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center" style="background:rgba(239,68,68,0.15);">
+            <i data-lucide="x-circle" style="width:12px;height:12px;color:var(--aigc-state-error);"></i>
+          </div>
+        </div>
+        <!-- Content -->
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium" style="color:var(--aigc-foreground);">ComfyUI 连接失败</div>
+          <div class="text-[11px] mt-0.5" style="color:var(--aigc-state-error);">Connection refused — ws://127.0.0.1:8188</div>
+          <div class="flex items-center gap-2 mt-1.5">
+            <button class="flex items-center gap-1 px-2 py-0.5 rounded text-[10px]" style="border:1px solid var(--aigc-border);color:var(--aigc-subtle-foreground);background:var(--aigc-muted);">
+              <i data-lucide="copy" style="width:10px;height:10px;"></i>
+              复制诊断信息
+            </button>
+            <button class="flex items-center gap-1 px-2 py-0.5 rounded text-[10px]" style="color:var(--aigc-state-error);">
+              <i data-lucide="rotate-ccw" style="width:10px;height:10px;"></i>
+              重试
+            </button>
+          </div>
+        </div>
+        <!-- Close -->
+        <button class="shrink-0 p-0.5 rounded" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="x" style="width:12px;height:12px;"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ 4. INFO TOAST ═══ -->
+    <div class="w-full">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style="background:rgba(59,130,246,0.15);color:var(--aigc-state-info);">信息</span>
+        <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">toast.info() — 一般通知</span>
+      </div>
+      <div class="relative flex items-start gap-3 p-3 rounded-lg max-w-sm" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-info);box-shadow:var(--aigc-shadow-md);">
+        <!-- Icon -->
+        <div class="shrink-0 mt-0.5">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center" style="background:rgba(59,130,246,0.15);">
+            <i data-lucide="info" style="width:12px;height:12px;color:var(--aigc-state-info);"></i>
+          </div>
+        </div>
+        <!-- Content -->
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium" style="color:var(--aigc-foreground);">模型扫描完成</div>
+          <div class="text-[11px] mt-0.5" style="color:var(--aigc-muted-foreground);">发现 5 个新模型</div>
+          <div class="text-[10px] mt-1" style="color:var(--aigc-muted-foreground);font-family:var(--aigc-font-mono);">5 分钟前</div>
+        </div>
+        <!-- Close -->
+        <button class="shrink-0 p-0.5 rounded" style="color:var(--aigc-muted-foreground);">
+          <i data-lucide="x" style="width:12px;height:12px;"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ STACKING DEMO ═══ -->
+    <div class="w-full mt-4">
+      <div class="mb-2 flex items-center gap-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground);">堆叠效果</span>
+        <span class="text-[10px]" style="color:var(--aigc-muted-foreground);">多个 Toast 从右上角堆叠滑入</span>
+      </div>
+      <div class="relative flex flex-col gap-2 max-w-sm ml-auto" style="padding-right:0;">
+        <!-- Stacked toast 3 (behind, faded) -->
+        <div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-info);opacity:0.4;transform:translateX(8px) scale(0.96);">
+          <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background:rgba(59,130,246,0.15);">
+            <i data-lucide="info" style="width:10px;height:10px;color:var(--aigc-state-info);"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[10px] truncate" style="color:var(--aigc-foreground);">标签规则已更新</div>
+          </div>
+        </div>
+        <!-- Stacked toast 2 (behind, slightly faded) -->
+        <div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-success);opacity:0.65;transform:translateX(4px) scale(0.98);">
+          <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background:var(--aigc-primary-muted);">
+            <i data-lucide="check-circle" style="width:10px;height:10px;color:var(--aigc-state-success);"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[10px] truncate" style="color:var(--aigc-foreground);">视频导出完成</div>
+          </div>
+        </div>
+        <!-- Front toast (full opacity) -->
+        <div class="flex items-start gap-3 p-3 rounded-lg" style="background:var(--aigc-card);border:1px solid var(--aigc-border);border-left:3px solid var(--aigc-state-warning);box-shadow:var(--aigc-shadow-md);">
+          <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style="background:rgba(245,158,11,0.15);">
+            <i data-lucide="alert-triangle" style="width:12px;height:12px;color:var(--aigc-state-warning);"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-xs font-medium" style="color:var(--aigc-foreground);">磁盘空间不足</div>
+            <div class="text-[11px] mt-0.5" style="color:var(--aigc-muted-foreground);">D 盘剩余 2.1 GB，建议清理</div>
+          </div>
+          <button class="shrink-0 p-0.5 rounded" style="color:var(--aigc-muted-foreground);">
+            <i data-lucide="x" style="width:12px;height:12px;"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SPEC TABLE ═══ -->
+    <div class="w-full mt-6">
+      <div class="mb-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">Toast 规范参数</span>
+      </div>
+      <div class="rounded-lg overflow-hidden" style="border:1px solid var(--aigc-border);">
+        <table class="w-full text-[11px]" style="border-collapse:collapse;">
+          <thead>
+            <tr style="background:var(--aigc-muted);">
+              <th class="text-left px-3 py-2 font-medium" style="color:var(--aigc-muted-foreground);">属性</th>
+              <th class="text-left px-3 py-2 font-medium" style="color:var(--aigc-muted-foreground);">值</th>
+            </tr>
+          </thead>
+          <tbody style="background:var(--aigc-card);">
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">位置</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">bottom-right</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">持续时间</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">4500ms</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">最小宽度</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">356px</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">最大宽度</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">420px (max-w-sm)</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">左边框</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">3px solid state-color</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">背景</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">var(--aigc-card)</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">阴影</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">var(--aigc-shadow-md)</td>
+            </tr>
+            <tr style="border-top:1px solid var(--aigc-border-subtle);">
+              <td class="px-3 py-1.5" style="color:var(--aigc-muted-foreground);">去重窗口</td>
+              <td class="px-3 py-1.5" style="color:var(--aigc-subtle-foreground);font-family:var(--aigc-font-mono);">3000ms (key=method:url:status)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>
