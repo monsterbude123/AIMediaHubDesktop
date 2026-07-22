@@ -142,15 +142,15 @@ export function registerAllModules(): void {
 
 | 模块 ID | 等级 | component | sidebarTabs | rightPanel | 接入日期 | 备注 |
 |---------|:----:|-----------|:-----------:|:----------:|---------|------|
-| `assets` | B→A | AssetsPage | MountList (计划) | MetadataSidebar (计划) | 2026-07-06 | 核心功能完整，Sidebar/RightPanel 待补充 |
-| `ai-services` | C | AIServicesPage (占位) | — | — | 2026-07-06 | 仅 migration 建表，业务逻辑待 spec |
-| `tasks` | C | TasksPage (占位) | — | — | 2026-07-06 | 仅 migration 建表，业务逻辑待 spec |
-| `tags` | C | TagsPage (占位) | — | — | 2026-07-06 | 仅 migration 建表，业务逻辑待 spec |
+| `assets` | A | AssetsModuleView | SidebarExplorer 树形目录 | AssetDetailRightPanel | 2026-07-06 / 2026-07-21 | 26-ui-redesign T3: SidebarExplorer 重写 + AssetDetailRightPanel 新建 |
+| `ai-services` | B | AiServicesModule | ProviderList + KeyManagement | ProviderDetailPanel | 2026-07-21 | 26-ui-redesign T4: 完整 ProviderCard + ProviderList + ProviderDetail |
+| `tasks` | B | TasksModule | CategoryList + Filter | TaskDetailPanel | 2026-07-21 | 26-ui-redesign T5: 完整 TaskList + TaskItem + TaskDetail |
+| `tags` | B | TagsModule | DimensionTree + AutoRules | TagDetailPanel | 2026-07-21 | 26-ui-redesign T6: 完整 TagsTable + DimensionTree + TagDetail |
 | `plugins` | B | PluginManager | — | — | 2026-07-06 | 插件管理已实现，无 sidebar |
 | `diagnostic` | N/A | 独立路由 `/diagnostic-test` | — | — | — | 不接入 Workbench |
 | `aigc` | — | 未实现 | — | — | — | 待 modules/06-aigc-capabilities.md |
 | `comfyui` | — | 未实现 | — | — | — | 待 modules/07-comfyui-integration.md |
-| `models` | B→A | ModelsPage (未实现) | model-explorer (plan) | ModelDetail (plan) | — | spec回流完成，接入标准已对齐，待用户审批 |
+| `models` | B | ModelsPage | ModelSidebar | ModelDetailRightPanel | 2026-07-21 | 26-ui-redesign T7: 已建 Sidebar + RightPanel 组件 |
 
 ---
 

@@ -3,7 +3,8 @@
 > **版本**: v3.0.0-alpha.19
 > **依赖**: 文件系统抽象层（Storage trait）、插件系统
 > **被依赖**: AI服务、任务队列、标签系统、Workbench App Shell（10-app-shell）
-> **Workbench 嵌入**: `AssetsModuleView` (Tab) + `sidebar-explorer`/`sidebar-filter` (Sidebar Tabs) + `MetadataSidebar` (RightPanel)
+> **Workbench 嵌入**: `AssetsModuleView` (Tab) + `sidebar-explorer`/`sidebar-filter` (Sidebar Tabs) + `AssetDetailRightPanel` (RightPanel)
+> **26-ui-redesign 增量**: 🟢 AssetDetailRightPanel（资产详情面板）+ AssetCard Badge（生成参数/模型标签）+ SidebarExplorer 树形目录增强 + AssetToolbar 优化
 
 ## §0 摘要
 
@@ -27,9 +28,10 @@
 - 提取 AIGC 专用元数据（prompt、seed、model、workflow）
 - 生成缩略图
 - 提供资产的 CRUD 和查询接口
+- **25 增量**: 提供基于 SHA256 `file_hash` 的重复检测 + 分组去重（单事务整批 + 缩略图 best-effort + 跨盘保护，与扫描互斥）
 
 **不做什么**:
-- 不修改源文件（资产管理是只读索引）
+- 不修改源文件（资产管理是只读索引，**25 增量例外**: 去重执行时仅删 DB 记录 + 缩略图，不删源文件）
 - 不打标签（标签系统独立模块）
 - 不执行 AI 生成（任务队列负责）
 
@@ -40,9 +42,10 @@
 | 模式 | 场景 | 实现 |
 |------|------|------|
 | **注册表模式** | MetadataExtractorRegistry 按类型注册提取器 | HashMap<MimePattern, Box<dyn Extractor>> |
-| **观察者模式** | 扫描进度推送 | Scanner → broadcast::Sender → SSE |
-| **策略模式** | 不同存储后端 | Storage trait + LocalStorage/SftpStorage/... |
+| **观察者模式** | 扫描进度推送 / **去重 SSE 进度（25 增量）** | Scanner → broadcast::Sender → SSE |
+| **策略模式** | 不同存储后端 / **dedupe strategy: keep_newest / keep_oldest / keep_all（25 增量）** | Storage trait + LocalStorage/SftpStorage/... / **`DedupeStrategy` enum + 共享 `partition_groups()`** |
 | **适配器模式** | 统一 Storage trait 对外接口 | |
+| **应用层互斥** | **25 增量** dedupe 与扫描互斥 | `tokio::sync::Mutex<()>` + `try_lock` 立即 409 |
 
 ---
 
@@ -53,6 +56,11 @@
 ### 3.1 核心表
 
 **assets**（DDL 权威: schema.sql §1）: `id PK, file_path, file_name, file_size, file_hash SHA256, mime_type, file_type, thumbnail_path, is_favorite, technical_meta JSON, mount_id FK→storage_mounts ON DELETE SET NULL, created_at, updated_at`
+
+> **25 增量 — 去重复用**:
+> - `assets.file_hash` 已有索引 `idx_assets_file_hash` (schema.sql:32)，重复组查询 (`GROUP BY file_hash HAVING COUNT(*) > 1`) 走索引，**零迁移**
+> - 去重无新表：`DuplicateGroup` 为运行时聚合结构（不持久化），由 `DedupeGroup { file_hash, count, total_size, earliest_modified, latest_modified, mount_ids[], items[] }` 在 `GET /duplicates` 响应中内嵌返回
+> - 跨盘识别靠 `mount_id` 多值 → `mount_ids.len() > 1` 即为跨盘组，**全跳进 `skipped[]`**（ADR-5，优先级 > strategy）
 
 **aigc_meta**（1:1 assets, DDL 权威: schema.sql §2）: `id PK, asset_id FK→assets UNIQUE ON DELETE CASCADE, source_tool, model_name, prompt, negative_prompt, steps, sampler, cfg_scale, seed, width, height, workflow_json, raw_parameters, extracted_at`
 
@@ -155,18 +163,21 @@ pub struct ExtractedMeta {
 > **实际实现**: `src-tauri/src/api/assets.rs` + `src-tauri/src/api/storage_mounts.rs`  
 > **路由注册**: `src-tauri/src/api/mod.rs` (build_router)
 
-### 6.1 资产端点（6）
+### 6.1 资产端点（6 + 3 = 9，**25 增量追加 3 端点**）
 
 | 方法 | 路径 | Handler | 说明 |
 |------|------|---------|------|
-| GET | `/api/v1/assets` | `list_assets` | 资产列表（分页+筛选+排序+搜索） |
+| GET | `/api/v1/assets` | `list_assets` | 资产列表（分页+筛选+排序+搜索，**25 增量**: 加 `duplicates_only: Option<bool>` 向后兼容字段）|
 | GET | `/api/v1/assets/:id` | `get_asset` | 资产详情（含 aigc_meta，缩略图通过 `thumbnail_path` 字段返回） |
 | DELETE | `/api/v1/assets/:id` | `delete_asset` | 删除资产（CASCADE aigc_meta + 清理缩略图） |
 | PATCH | `/api/v1/assets/:id/favorite` | `toggle_favorite` | 切换收藏状态 |
 | GET | `/api/v1/assets/stream` | `scan_stream` | SSE 扫描进度流（30s heartbeat） |
 | POST | `/api/v1/assets/batch` | `batch_delete` | 批量删除（尽力而为） |
+| **GET** | **`/api/v1/assets/duplicates`** | **`list_duplicates`** | **25 增量**: 重复组查询（按 `file_hash` 分组，`?file_type=image,video` + `?page=&page_size=`）|
+| **POST** | **`/api/v1/assets/dedupe`** | **`dedupe`** | **25 增量**: 去重执行（`{strategy, file_type, preview}` body；单事务整批 + 缩略图 best-effort + 跨盘保护）|
+| GET | `/api/v1/assets?duplicates_only=1` | `list_assets` 复用 | **25 增量**: 列表过滤（向后兼容 `duplicates_only=1` 仅显示有重复的资产）|
 
-**筛选参数**: `page`, `page_size`(1-100), `file_type`, `search`(≤200字符), `favorite_only`, `sort_by`(name/date/size/type), `sort_order`, `mount_id`
+**筛选参数**: `page`, `page_size`(1-100), `file_type`, `search`(≤200字符), `favorite_only`, `sort_by`(name/date/size/type), `sort_order`, `mount_id`, **`duplicates_only`**（25 增量）
 
 ### 6.2 存储挂载端点（5）
 
@@ -210,6 +221,57 @@ POST /api/v1/storage-mounts/:id/scan
 取消支持: cancel_tx (watch channel)
 ```
 
+### 7.2 重复检测与去重流程（**25 增量**，2026-07-19 计划 + Code 阶段实现完成）
+
+```
+GET /api/v1/assets/duplicates?file_type=image,video
+  → list_duplicates(Query)
+  → 纯查询（不持 dedupe_lock）
+  → SQL: SELECT file_hash, COUNT(*), MIN/MAX(modified_time),
+              json_group_array(DISTINCT mount_id) AS mount_ids
+         FROM assets
+         WHERE file_type IN ('image','video') AND file_hash IS NOT NULL
+         GROUP BY file_hash
+         HAVING COUNT(*) > 1
+         ORDER BY COUNT(*) DESC
+         LIMIT ? OFFSET ?
+  → for each group: 子查询 items (id, file_path, file_size,
+                                       modified_time, tag_count, thumbnail_path)
+  → 200 OK { data: { groups: [...], total_groups, total_duplicates } }
+
+POST /api/v1/assets/dedupe { strategy, file_type, preview }
+  → dedupe(Json<DedupeRequest>)
+  → (1) try_lock(dedupe_lock) → 失败立即 409 (与扫描互斥)
+  → (2) DedupeService::execute()
+      → [BEGIN TRANSACTION]
+      → (a) 重复组查询（同 GET /duplicates）
+      → (b) cross_mount_filter: 跨盘组 (mount_ids.len() > 1) → skipped[]
+      → (c) 应用 strategy:
+            - keep_newest  → 每组选 MAX(modified_time) 保留, 其余进 deleted_ids
+            - keep_oldest  → 每组选 MIN(modified_time) 保留, 其余进 deleted_ids
+            - keep_all     → noop, note="keep_all 是 noop, 无实际删除"
+      → (d) 快照 deleted_ids + freed_bytes
+      → (e) 逐 id DELETE（带资产 rows + 触发 CASCADE 清理 aigc_meta/tags）
+      → 任意失败 → ROLLBACK + 500
+      → [COMMIT]
+  → (3) [事务外] 缩略图 best-effort 清理
+        for each deleted_id: cleanup_thumbnail_best_effort()
+        失败 → tracing::warn! + thumbnail_cleanup_warnings++
+  → _guard drop（释放 dedupe_lock）
+  → 200 OK { data: DedupeResponse { deleted_ids, kept_ids, skipped, failed,
+                                     freed_bytes, warnings } }
+
+preview=true: 走 (a)(b)(c) 不执行 (d)(e), 返回与执行同结构 (DedupeResponse),
+              note="preview 模式, 未实际删除" + deleted_ids 字段为空
+```
+
+**与扫描互斥时序**（关键约束）:
+- `AppState.dedupe_lock: Arc<tokio::sync::Mutex<()>>`（与 `scan_event_tx` 同级）
+- `try_lock` 模式（**不**是 `lock().await`）保证去重请求不挂死
+- 扫描 handler 同样在 `state.dedupe_lock.try_lock()`，扫描启动遇去重则 409
+- Preview 不持锁（避免阻塞扫描）→ 与扫描可并发
+- 单次操作上限 1000 group（防长事务锁表）
+
 ---
 
 ## 8. 错误处理
@@ -225,6 +287,9 @@ POST /api/v1/storage-mounts/:id/scan
 | 101007 | 挂载点不存在 | 404 |
 | 101008 | 重复文件扫描（幂等，返回已有记录） | — |
 | 100001 | 数据库查询失败 | 500 |
+| **102001** | **去重执行与扫描冲突（dedupe_lock 已被持）**（**25 增量**）| **409** |
+| **102002** | **去重事务回滚（任意 DELETE 失败）**（**25 增量**）| **500** |
+| **102003** | **去重 group 数超 1000 上限**（**25 增量**）| **400** |
 
 ---
 
@@ -246,7 +311,7 @@ POST /api/v1/storage-mounts/:id/scan
 |------------|---------|---------|
 | 本地路径扫描 (walkdir + SHA256 + mtime 增量) | SFTP / S3 挂载 (feature gate) | 3D 模型缩略图 |
 | PNG AIGC 元数据 (ComfyUI + SD WebUI) | 资产集合 (Project/Playlist) | 音频波形图 |
-| 视频/音频元数据 (ffprobe) | | |
+| 视频/音频元数据 (ffprobe) | **重复检测 + 去重（25 增量，2026-07-19 Code 完成）** | |
 | 图片/视频缩略图 (image-rs + ffmpeg) | | |
 | 文本/3D 元数据 (基础检测) | | |
 
@@ -297,3 +362,125 @@ POST /api/v1/storage-mounts/:id/scan
 本模块消费 `useResponsive()` hook（框架提供），禁止自行处理窗口大小变化 / 自行定义断点表。
 
 ---
+
+## 13. UI 设计规格
+
+> 来源：`docs/prototypes/02-gallery.md`、`docs/prototypes/02-lightbox.md`、`docs/prototypes/02-metadata-sidebar.md`
+> 本节提炼原型中的设计决策，非 ASCII 线框搬运。完整交互细节参见各原型文件。
+
+### 13.1 Gallery 资产画廊
+
+**布局模式**：双模式切换 — 网格视图（默认）与列表视图，通过工具栏按钮切换。
+
+**AssetCard 网格卡片组件**：
+| 区域 | 规格 |
+|------|------|
+| 缩略图区 | 高度 160px，`object-cover`。图片显示 WebP 缩略图；视频显示首帧 + ▶ 叠加图标（右下）；音频显示 ♪ 图标居中（`bg-muted`）；3D 显示 📦 图标居中（`bg-muted`）；文本显示 📄 图标居中（`bg-muted`） |
+| 信息区 | 文件名 `text-sm text-foreground/80 truncate`（14px）；类型 badge `text-xs text-muted-foreground`（11px） |
+| 交互 | hover 时边框高亮 `border-primary/50`；星标空心 `text-muted-foreground` / 实心 `text-yellow-500 fill-yellow-500` |
+
+**排序筛选工具栏**：搜索输入框（🔍 前缀）、网格/列表切换按钮、文件类型复选框（image/video/audio）、★仅收藏开关、日期排序下拉。所有控件紧凑排列，11px/14px 字号。
+
+**响应式网格断点**：≥1280px → 6 列 (~200px)；≥1024px → 4 列 (~240px)；≥768px → 3 列 (~240px)；<768px → 2 列 (~160px)。列数由框架 `useResponsive()` hook 驱动。
+
+**多选批量操作**：支持选中多张卡片后触发批量操作（删除等），通过 `POST /api/v1/assets/batch` 端点执行。
+
+**列表视图**：表格结构，列 = 40×40 缩略图 | 文件名 | 类型 | 大小 | 修改日期 | 收藏。文件名可点击进入 Lightbox。
+
+**空状态**：FolderOpen 图标（64px, muted）+ "还没有资产" + 引导文案 + "添加资产目录" CTA 按钮。
+
+**错误状态**：AlertTriangle 图标（64px, amber-500）+ 错误描述 + "重试"按钮 + 可展开错误详情（`Connection refused` 等）。
+
+**加载骨架屏**：12 张占位卡片 + `animate-pulse`，模拟卡片结构（缩略图区 + 信息区）。
+
+### 13.2 Lightbox 全屏预览
+
+**整体布局**：左侧预览区（`flex` 剩余空间，`max-w-[90vw] max-h-[85vh]` 内容居中）+ 右侧元数据侧边栏（320px 固定宽度，`overflow-y auto`）。顶部栏 = 返回按钮 + 文件名 + 收藏星标 + 关闭按钮。遮罩背景 `bg-black/90`。
+
+**4 种资产类型预览区**：
+
+| 资产类型 | 预览区内容 |
+|---------|-----------|
+| 图片 | `object-contain` 居中显示原始分辨率，可缩放/拖拽 |
+| 视频 | HTML5 `<video>` 播放器，含播放/暂停、进度条、音量、时间显示控件 |
+| 音频 | 音频播放器，中央 ♪ 图标 + 进度条 + ▶ 播放按钮 + 当前时间/总时长 |
+| 文本 | 文本内容 `whitespace-pre-wrap` 直接渲染，overflow 滚动 |
+
+**颜色令牌映射**（禁止 `slate-*` 硬编码）：
+
+| 元素 | 令牌 |
+|------|------|
+| 遮罩背景 | `bg-black/90` |
+| 侧边栏背景 | `bg-sidebar border-l border-sidebar-border` |
+| 分区标题 | `text-sm font-semibold text-muted-foreground uppercase tracking-wider` |
+| 标签 | `text-xs text-muted-foreground` |
+| 值 | `text-sm text-foreground/80` |
+| Prompt 文本 | `text-sm text-foreground/70 leading-relaxed whitespace-pre-wrap` |
+| 导航箭头 | `text-muted-foreground hover:text-foreground` |
+| 关闭按钮 | `text-muted-foreground hover:text-destructive` |
+
+**键盘快捷键**（按 `?` 显示/隐藏面板）：
+
+| 快捷键 | 操作 |
+|--------|------|
+| `←` `→` | 切换上一个/下一个资产 |
+| `Space` | 播放/暂停（视频、音频） |
+| `F` | 切换收藏 |
+| `Esc` | 关闭 Lightbox |
+| `?` | 显示/隐藏快捷键提示面板 |
+
+**状态覆盖矩阵**：
+
+| 状态 | 预览区 | 侧边栏 |
+|------|--------|--------|
+| 默认 | 正常渲染媒体 | 正常显示元数据 |
+| 加载中 | Spinner + "加载中..." | 骨架屏 |
+| 空 AIGC 元数据 | 正常 | 技术元数据正常 + AIGC 分区显示"暂无 AIGC 参数" |
+| 错误 | 错误图标 + "加载失败" + 重试按钮 | 错误信息 |
+
+### 13.3 MetadataSidebar 元数据侧边栏
+
+**4 种资产类型的元数据分区**：
+
+| 类型 | 技术元数据区 | AIGC 参数区 |
+|------|-------------|-------------|
+| AIGC 图片 | 文件名、尺寸、大小、格式、修改日期、SHA256 | 来源工具、模型、Prompt（多行框）、Negative Prompt（多行框）、Steps/Sampler/CFG/Seed（2×2 网格）、Workflow JSON（可折叠 / monospace / 最大 12 行） |
+| 非 AIGC 图片 | 同上 | "暂无 AIGC 参数，此文件不包含生成参数" |
+| 视频 | 文件名、时长、编码、分辨率、FPS、大小、修改日期、SHA256 | "暂无 AIGC 参数" |
+| 音频 | 文件名、时长、编码、采样率、比特率、大小、修改日期、SHA256 | —（无 AIGC 分区） |
+
+**侧边栏容器**：`w-80 bg-sidebar border-l border-sidebar-border overflow-y-auto`。
+
+**字段渲染规则**：
+
+| 字段 | 适用类型 | 渲染规则 |
+|------|---------|----------|
+| 文件名 | 通用 | 直接展示 |
+| 尺寸 | image/video | `{width} × {height}` |
+| 时长 | video/audio | `MM:SS` 格式化 |
+| 编码 | video/audio | codec 名称 |
+| 分辨率 | video | `{width} × {height}` |
+| FPS | video | 整数 |
+| 采样率 | audio | `{value} Hz` |
+| 比特率 | audio | `{value} kbps` |
+| 大小 | 通用 | 人性化单位（KB/MB/GB） |
+| SHA256 | 通用 | 前 12 位截断 + 复制按钮 |
+| Prompt / Negative Prompt | AIGC | 多行框，最大 4 行可见，`overflow-y-auto` |
+| Workflow JSON | AIGC | 可折叠，monospace，最大 12 行 `overflow-y-auto` |
+| Steps/Sampler/CFG/Seed | AIGC | 2×2 `grid grid-cols-2 gap-2` |
+
+**颜色令牌**：
+
+| 元素 | 令牌 |
+|------|------|
+| 侧边栏容器 | `w-80 bg-sidebar border-l border-sidebar-border overflow-y-auto` |
+| 分区标题 | `text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3` |
+| 标签 | `text-xs text-muted-foreground` |
+| 值 | `text-sm text-foreground/80` |
+| Prompt/Negative Prompt 框 | `bg-card rounded p-2 text-sm text-foreground/70 leading-relaxed max-h-24 overflow-y-auto` |
+| 参数网格 | `grid grid-cols-2 gap-2 text-sm` |
+| Workflow 区 | `bg-card rounded p-2 text-xs text-muted-foreground font-mono max-h-48 overflow-y-auto` |
+| 复制按钮 | `text-muted-foreground hover:text-foreground/80` |
+| 可折叠标题 | `flex items-center gap-1 cursor-pointer hover:text-foreground/80` |
+
+**加载骨架屏**：技术元数据区（标签宽度 + 值宽度脉冲块）+ AIGC 参数区（Prompt 框高度脉冲块 + 2×2 参数网格脉冲块），整体 `animate-pulse`，分区之间由分隔线隔开。

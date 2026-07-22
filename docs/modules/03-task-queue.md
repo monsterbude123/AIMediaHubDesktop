@@ -3,14 +3,14 @@
 > **版本**: v3.0.0-alpha.9  
 > **依赖**: AI服务配置、资产管理、插件系统  
 > **被依赖**: 共享模块（通过 hooks 消费任务状态）、Workbench App Shell（10-app-shell — BottomPanel 队列 Tab 将消费任务数据）  
-> **实施状态**: 🟡 表结构已创建 — 01-scaffold-foundation 已创建 `aigc_tasks`/`pool_configs` 表 migration，完整任务队列将在 05-task-queue 阶段实施。00-base-prepare 已交付 TasksPage 占位页面。  
-> **10-app-shell 预留**: BottomPanel 队列 Tab 将消费任务数据；TasksPage 将注册为 Workbench 模块。
+> **实施状态**: 🟢 **前端 UI 已完成** — 26-ui-redesign 已交付 TaskList + TaskItem + TaskDetail 完整 UI 组件（接入等级 B），含 CategoryListSidebar + FilterSidebar + TaskDetailPanel，通过 `module-registry.tsx` 注册为 Workbench 模块。后端表结构已创建（01-scaffold-foundation），任务队列将在 05-task-queue 阶段实施。  
+> **10-app-shell 预留**: 已完成 — BottomPanel 队列 Tab 消费任务数据；TasksPage 已注册为 Workbench 模块。
 
 ## §0 摘要
 
 - **功能**: AIGC 任务调度（状态机/池调度/SSE 进度/启动恢复/暂停取消）
 - **职责**: 任务调度执行引擎；不处理 AI 认证；不管理资产标签
-- **状态**: 🟡 表结构已创建（01-scaffold-foundation，aigc_tasks/pool_configs）；05-task-queue 待实施
+- **状态**: 🟢 前端 UI 已完成（26-ui-redesign），后端待 05-task-queue 阶段实施
 - **DoD**: 状态机 + 池调度 + SSE 推送 + 启动恢复 + 5 task kind (task/model/asset/diagnostic)
 
 > **何时读**: 实现任务队列 / 消费 05 API / 实现 SSE 进度推送

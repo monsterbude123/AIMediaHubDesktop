@@ -3,14 +3,14 @@
 > **版本**: v3.0.0-alpha.9  
 > **依赖**: 无（平台基础模块）  
 > **被依赖**: 任务队列、Workbench App Shell（10-app-shell — 未来将注册为 Workbench 模块）  
-> **实施状态**: 🟡 表结构已创建 — 01-scaffold-foundation 已创建 `ai_service_configs`/`ai_service_keys` 表 migration，完整 AI 服务网关将在 04-ai-services 阶段实施。00-base-prepare 已交付 AIServicesPage 占位页面。  
-> **10-app-shell 预留**: AIServicesPage 将注册为 Workbench 模块（`registerModule({ id: 'ai-services', ... })`），通过 ModuleDef 协议接入。
+> **实施状态**: 🟢 **前端 UI 已完成** — 26-ui-redesign 已交付 ProviderCard + ProviderList + ProviderDetail 完整 UI 组件（接入等级 B），通过 `module-registry.tsx` 注册为 Workbench 模块。后端表结构已创建（01-scaffold-foundation），AI 服务网关将在 04-ai-services 阶段实施。  
+> **10-app-shell 预留**: 已完成 — AIServicesPage 已注册为 Workbench 模块，通过 ModuleDef 协议接入。
 
 ## §0 摘要
 
 - **功能**: OpenAI 兼容端点管理（chat/images/audio/embeddings）+ Key 轮询 + 故障转移
 - **职责**: 平台只认 OpenAI 兼容协议；统一 AI 服务网关
-- **状态**: 🟡 表结构已创建（01-scaffold-foundation，ai_service_configs/keys）；04-ai-services 待实施
+- **状态**: 🟢 前端 UI 已完成（26-ui-redesign），后端待 04-ai-services 阶段实施
 - **DoD**: OpenAICompatibleClient 完整 + Key 轮询 + NewAPI/OneAPI 兼容 + WebUI 配置
 
 > **何时读**: 接入新 AI 服务 / 实现 Key 轮询 / 理解 OpenAI 兼容层

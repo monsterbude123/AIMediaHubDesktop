@@ -3,14 +3,14 @@
 > **版本**: v3.0.0-alpha.9  
 > **依赖**: 资产管理、插件系统  
 > **被依赖**: 共享模块（标签查询/筛选 hooks）、Workbench App Shell（10-app-shell — Sidebar Filter Tab 将使用标签筛选）  
-> **实施状态**: 🟡 表结构已创建 — 01-scaffold-foundation 已创建 `tag_categories`/`tags`/`asset_tags` 表 migration，完整标签系统将在 06-tag-system 阶段实施。00-base-prepare 已交付 TagsPage 占位页面。  
-> **10-app-shell 预留**: Sidebar Filter Tab 将使用标签筛选；TagsPage 将注册为 Workbench 模块。
+> **实施状态**: 🟢 **前端 UI 已完成** — 26-ui-redesign 已交付 TagsTable + DimensionTree + TagDetail 完整 UI 组件（接入等级 B），含 DimensionTreeSidebar + AutoRulesSidebar + TagDetailPanel，通过 `module-registry.tsx` 注册为 Workbench 模块。后端表结构已创建（01-scaffold-foundation），标签系统将在 06-tag-system 阶段实施。  
+> **10-app-shell 预留**: 已完成 — Sidebar Filter Tab 使用标签筛选；TagsPage 已注册为 Workbench 模块。
 
 ## §0 摘要
 
 - **功能**: 多维标签树（维度/分类/值）+ scope 隔离 + 自动规则 + 标签 CRUD
 - **职责**: 标签分类体系；独立于资产管理
-- **状态**: 🟡 待规划（06-tag-system 计划中，阶段 4）
+- **状态**: 🟢 前端 UI 已完成（26-ui-redesign），后端待 06-tag-system 阶段实施
 - **DoD**: 维度树 + scope 隔离 + 自动规则引擎 + 资产-标签关联
 
 > **何时读**: 实现标签系统 / 接入多维筛选 / 实现自动标签

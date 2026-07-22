@@ -152,7 +152,7 @@ CREATE TABLE asset_tags (
 -- ============================================================================
 CREATE TABLE aigc_tasks (
     id              TEXT PRIMARY KEY,               -- UUID
-    capability      TEXT NOT NULL CHECK (capability IN ('text-chat','image-generation','text-to-speech','speech-to-text','text-embedding','vision-analysis','comfyui-workflow')),
+    capability      TEXT NOT NULL CHECK (capability IN ('text-chat','image-generation','text-to-speech','speech-to-text','text-embedding','vision-analysis','comfyui-workflow','model-download')),
     service_id      TEXT REFERENCES ai_service_configs(id) ON DELETE SET NULL,
     model_id        TEXT,                           -- 模型名称，从 /v1/models 动态获取
     prompt          TEXT,

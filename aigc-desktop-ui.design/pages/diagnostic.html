@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>诊断 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-background { color: var(--aigc-background); }
+      .border-background { border-color: var(--aigc-background); }
+      .ring-background { --tw-ring-color: var(--aigc-background); }
+      .bg-foreground { background-color: var(--aigc-foreground); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-foreground { border-color: var(--aigc-foreground); }
+      .ring-foreground { --tw-ring-color: var(--aigc-foreground); }
+      .bg-card { background-color: var(--aigc-card); }
+      .text-card { color: var(--aigc-card); }
+      .border-card { border-color: var(--aigc-card); }
+      .ring-card { --tw-ring-color: var(--aigc-card); }
+      .bg-card-foreground { background-color: var(--aigc-card-foreground); }
+      .text-card-foreground { color: var(--aigc-card-foreground); }
+      .border-card-foreground { border-color: var(--aigc-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--aigc-card-foreground); }
+      .bg-popover { background-color: var(--aigc-popover); }
+      .text-popover { color: var(--aigc-popover); }
+      .border-popover { border-color: var(--aigc-popover); }
+      .ring-popover { --tw-ring-color: var(--aigc-popover); }
+      .bg-popover-foreground { background-color: var(--aigc-popover-foreground); }
+      .text-popover-foreground { color: var(--aigc-popover-foreground); }
+      .border-popover-foreground { border-color: var(--aigc-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--aigc-popover-foreground); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .ring-primary { --tw-ring-color: var(--aigc-primary); }
+      .bg-primary-foreground { background-color: var(--aigc-primary-foreground); }
+      .text-primary-foreground { color: var(--aigc-primary-foreground); }
+      .border-primary-foreground { border-color: var(--aigc-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--aigc-primary-foreground); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted { color: var(--aigc-muted); }
+      .border-muted { border-color: var(--aigc-muted); }
+      .ring-muted { --tw-ring-color: var(--aigc-muted); }
+      .bg-muted-foreground { background-color: var(--aigc-muted-foreground); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .border-muted-foreground { border-color: var(--aigc-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--aigc-muted-foreground); }
+      .bg-accent { background-color: var(--aigc-accent); }
+      .text-accent { color: var(--aigc-accent); }
+      .border-accent { border-color: var(--aigc-accent); }
+      .ring-accent { --tw-ring-color: var(--aigc-accent); }
+      .bg-accent-foreground { background-color: var(--aigc-accent-foreground); }
+      .text-accent-foreground { color: var(--aigc-accent-foreground); }
+      .border-accent-foreground { border-color: var(--aigc-accent-foreground); }
+      .ring-accent-foreground { --tw-ring-color: var(--aigc-accent-foreground); }
+      .bg-border { background-color: var(--aigc-border); }
+      .text-border { color: var(--aigc-border); }
+      .border-border { border-color: var(--aigc-border); }
+      .ring-border { --tw-ring-color: var(--aigc-border); }
+      .bg-input { background-color: var(--aigc-input); }
+      .text-input { color: var(--aigc-input); }
+      .border-input { border-color: var(--aigc-input); }
+      .ring-input { --tw-ring-color: var(--aigc-input); }
+      .bg-ring { background-color: var(--aigc-ring); }
+      .text-ring { color: var(--aigc-ring); }
+      .border-ring { border-color: var(--aigc-ring); }
+      .ring-ring { --tw-ring-color: var(--aigc-ring); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar { color: var(--aigc-sidebar); }
+      .border-sidebar { border-color: var(--aigc-sidebar); }
+      .ring-sidebar { --tw-ring-color: var(--aigc-sidebar); }
+      .bg-sidebar-foreground { background-color: var(--aigc-sidebar-foreground); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .border-sidebar-foreground { border-color: var(--aigc-sidebar-foreground); }
+      .ring-sidebar-foreground { --tw-ring-color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+      .text-sidebar-accent { color: var(--aigc-sidebar-accent); }
+      .border-sidebar-accent { border-color: var(--aigc-sidebar-accent); }
+      .ring-sidebar-accent { --tw-ring-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased" style="background:var(--aigc-background);color:var(--aigc-foreground);">
+    <main class="h-screen overflow-hidden min-h-0 flex flex-col" data-viewport-mode="app-shell">
+
+      <!-- ═══ TitleBar ═══ -->
+      <header class="h-11 shrink-0 flex items-center justify-between px-4 border-b" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+        <div class="flex items-center gap-2">
+          <i data-lucide="activity" class="w-4 h-4" style="color:var(--aigc-primary);"></i>
+          <span class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">AIGC Media Hub</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs truncate" style="color:var(--aigc-muted-foreground);">诊断中心</span>
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="minus" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+            <i data-lucide="square" class="w-3 h-3" style="color:var(--aigc-muted-foreground);"></i>
+            <i data-lucide="x" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+          </div>
+        </div>
+      </header>
+
+      <!-- ═══ Main Area ═══ -->
+      <div class="flex-1 flex flex-row min-h-0 overflow-hidden">
+
+        <!-- ── ActivityBar ── -->
+        <nav class="w-12 shrink-0 flex flex-col items-center py-3 gap-4 border-r" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+          <div class="relative">
+            <i data-lucide="heart-pulse" class="w-5 h-5" style="color:var(--aigc-primary);"></i>
+            <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full" style="background:var(--aigc-primary);"></span>
+          </div>
+          <i data-lucide="folder" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+          <i data-lucide="play" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+          <i data-lucide="image" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+          <i data-lucide="box" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+          <div class="flex-1"></div>
+          <i data-lucide="settings" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+        </nav>
+
+        <!-- ── Sidebar ── -->
+        <aside class="w-64 shrink-0 flex flex-col border-r overflow-hidden" style="background:var(--aigc-sidebar);border-color:var(--aigc-border);">
+          <!-- Sidebar Header -->
+          <div class="px-4 pt-4 pb-2">
+            <h2 class="text-sm font-semibold truncate" style="color:var(--aigc-foreground);">诊断</h2>
+          </div>
+          <!-- Sidebar Tabs -->
+          <div class="flex px-3 gap-1 mb-2">
+            <button class="flex-1 text-xs py-1.5 rounded-md text-center truncate" style="background:var(--aigc-sidebar-accent);color:var(--aigc-foreground);">系统健康</button>
+            <button class="flex-1 text-xs py-1.5 rounded-md text-center truncate" style="color:var(--aigc-sidebar-foreground);">数据源</button>
+          </div>
+          <!-- Health List -->
+          <div class="flex-1 overflow-y-auto px-2" data-scroll-region="sidebar">
+            <div class="py-2 px-3 rounded-md mb-0.5" style="background:var(--aigc-hover);">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">后端服务</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-muted-foreground);">Axum · 正常运行</p>
+            </div>
+            <div class="py-2 px-3 rounded-md mb-0.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">数据库</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-muted-foreground);">SQLite WAL · 12.3 MB</p>
+            </div>
+            <div class="py-2 px-3 rounded-md mb-0.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-warning);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">GPU</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-muted-foreground);">NVIDIA RTX 4090 · 78% · 12.3/24 GB VRAM</p>
+            </div>
+            <div class="py-2 px-3 rounded-md mb-0.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">ComfyUI</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-muted-foreground);">localhost:8188 · 12ms</p>
+            </div>
+            <div class="py-2 px-3 rounded-md mb-0.5" style="background:rgba(239,68,68,0.06);">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-error);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">SD API</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-state-error);">连接超时 · 重试中</p>
+            </div>
+            <div class="py-2 px-3 rounded-md mb-0.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">磁盘空间</span>
+              </div>
+              <p class="text-[11px] mt-0.5 ml-4 truncate" style="color:var(--aigc-muted-foreground);">D: 67% · E: 23%</p>
+            </div>
+          </div>
+        </aside>
+
+        <!-- ── Center Area ── -->
+        <div class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          <!-- TabBar -->
+          <div class="h-9 shrink-0 flex items-center px-3 gap-2 border-b" style="background:var(--aigc-muted);border-color:var(--aigc-border);">
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-t-md text-xs" style="background:var(--aigc-background);color:var(--aigc-foreground);">
+              <i data-lucide="activity" class="w-3 h-3" style="color:var(--aigc-primary);"></i>
+              <span class="truncate">诊断</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-3 py-1 text-xs" style="color:var(--aigc-muted-foreground);">
+              <i data-lucide="scroll-text" class="w-3 h-3"></i>
+              <span class="truncate">日志</span>
+            </div>
+          </div>
+
+          <!-- Diagnostic Content -->
+          <div class="flex-1 overflow-y-auto p-4 min-h-0" data-scroll-region="primary" id="diagnostic-health-grid">
+
+            <!-- Health Grid: 6 cards -->
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <!-- Card 1: 后端服务 -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">后端服务</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-success);">正常</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">运行时间: 2h 34m</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">CPU: 3% · 内存: 234 MB</p>
+              </div>
+              <!-- Card 2: 数据库 -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">数据库</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-success);">正常</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">SQLite WAL 模式</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">大小: 12.3 MB · 连接: 3</p>
+              </div>
+              <!-- Card 3: GPU -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">GPU</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-warning);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-warning);">警告</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">RTX 4090</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">使用率: 78% · VRAM: 12.3/24 GB · 温度: 72°C</p>
+              </div>
+              <!-- Card 4: ComfyUI -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">ComfyUI</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-success);">正常</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">localhost:8188</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">延迟: 12ms · 队列: 2</p>
+              </div>
+              <!-- Card 5: SD API -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-state-error);border-color:rgba(239,68,68,0.3);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">SD API</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-error);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-error);">异常</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">api.example.com</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">连接超时 · 最后成功: 10 分钟前</p>
+              </div>
+              <!-- Card 6: 磁盘 -->
+              <div class="border rounded-lg p-4" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium truncate" style="color:var(--aigc-muted-foreground);">磁盘</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+                </div>
+                <p class="text-sm font-semibold mb-1 truncate" style="color:var(--aigc-state-success);">正常</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">D: 67% 已用</p>
+                <p class="text-[11px] mt-0.5 truncate" style="color:var(--aigc-muted-foreground);">E: 23% 已用 · 总计 2 TB</p>
+              </div>
+            </div>
+
+            <!-- Real-time Metrics -->
+            <div class="mb-4">
+              <h3 class="text-sm font-medium mb-3" style="color:var(--aigc-foreground);">实时指标</h3>
+              <div class="grid grid-cols-4 gap-3">
+                <div class="border rounded-lg p-3" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">CPU</span>
+                    <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">3%</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full" style="background:var(--aigc-muted);">
+                    <div class="h-full rounded-full" style="width:3%;background:var(--aigc-primary);"></div>
+                  </div>
+                </div>
+                <div class="border rounded-lg p-3" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">内存</span>
+                    <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">234 MB</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full" style="background:var(--aigc-muted);">
+                    <div class="h-full rounded-full" style="width:28%;background:var(--aigc-state-info);"></div>
+                  </div>
+                </div>
+                <div class="border rounded-lg p-3" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">GPU</span>
+                    <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">78%</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full" style="background:var(--aigc-muted);">
+                    <div class="h-full rounded-full" style="width:78%;background:var(--aigc-state-warning);"></div>
+                  </div>
+                </div>
+                <div class="border rounded-lg p-3" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">网络</span>
+                    <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">1.2 MB/s</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full" style="background:var(--aigc-muted);">
+                    <div class="h-full rounded-full" style="width:45%;background:var(--aigc-primary);"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Diagnostic Tools -->
+            <div id="diagnostic-tools">
+              <h3 class="text-sm font-medium mb-3" style="color:var(--aigc-foreground);">诊断工具</h3>
+              <div class="flex flex-wrap gap-2">
+                <button class="inline-flex items-center gap-1.5 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-border);color:var(--aigc-foreground);background:var(--aigc-card);">
+                  <i data-lucide="activity" class="w-3 h-3"></i>
+                  <span>运行连接检测</span>
+                </button>
+                <button class="inline-flex items-center gap-1.5 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-border);color:var(--aigc-foreground);background:var(--aigc-card);">
+                  <i data-lucide="download" class="w-3 h-3"></i>
+                  <span>导出诊断报告</span>
+                </button>
+                <button class="inline-flex items-center gap-1.5 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-border);color:var(--aigc-foreground);background:var(--aigc-card);">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  <span>清理缓存</span>
+                </button>
+                <button class="inline-flex items-center gap-1.5 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:rgba(245,158,11,0.3);color:var(--aigc-state-warning);background:var(--aigc-card);">
+                  <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                  <span>重启后端</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── RightPanel: Issue Detail ── -->
+        <aside class="w-96 shrink-0 flex flex-col border-l overflow-hidden" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+          <!-- RightPanel Header -->
+          <div class="h-9 shrink-0 flex items-center justify-between px-3 border-b" style="border-color:var(--aigc-border);">
+            <span class="text-xs font-medium truncate" style="color:var(--aigc-foreground);">问题详情</span>
+            <div class="flex items-center gap-2">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+              <i data-lucide="x" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+            </div>
+          </div>
+          <!-- Issue Content -->
+          <div class="flex-1 overflow-y-auto p-4 min-h-0">
+            <h4 class="text-sm font-semibold mb-3 truncate" style="color:var(--aigc-foreground);">SD API 连接超时</h4>
+            <!-- Properties -->
+            <div class="space-y-2 mb-4">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">严重程度</span>
+                <span class="inline-flex items-center gap-1 text-[11px] whitespace-nowrap" style="color:var(--aigc-state-error);">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:var(--aigc-state-error);"></span>
+                  错误
+                </span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">首次出现</span>
+                <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">16:35:12</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">最后出现</span>
+                <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">16:45:00</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">发生次数</span>
+                <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">12 次</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">端点</span>
+                <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">https://api.example.com/v1</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] truncate" style="color:var(--aigc-muted-foreground);">超时设置</span>
+                <span class="text-[11px] font-mono truncate" style="color:var(--aigc-foreground);">30s</span>
+              </div>
+            </div>
+            <!-- Error Log -->
+            <div class="mb-4">
+              <span class="text-[11px] font-medium mb-1.5 block" style="color:var(--aigc-muted-foreground);">错误日志</span>
+              <div class="rounded-md p-2.5" style="background:var(--aigc-muted);font-family:var(--aigc-font-mono);font-size:11px;line-height:1.6;">
+                <div style="color:var(--aigc-state-error);">[16:45:00] ERROR ConnectionTimeout: api.example.com</div>
+                <div style="color:var(--aigc-state-warning);">[16:44:30] WARN&nbsp;&nbsp;重试第 3 次...</div>
+                <div style="color:var(--aigc-state-error);">[16:44:00] ERROR ConnectionRefused</div>
+              </div>
+            </div>
+            <!-- Actions -->
+            <div class="flex gap-2">
+              <button class="inline-flex items-center gap-1 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-primary);color:var(--aigc-primary);background:transparent;">
+                <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                <span>重试连接</span>
+              </button>
+              <button class="inline-flex items-center gap-1 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-border);color:var(--aigc-foreground);background:var(--aigc-card);">
+                <i data-lucide="settings" class="w-3 h-3"></i>
+                <span>编辑配置</span>
+              </button>
+              <button class="inline-flex items-center gap-1 border rounded px-3 h-7 text-xs whitespace-nowrap" style="border-color:var(--aigc-border);color:var(--aigc-muted-foreground);background:var(--aigc-card);">
+                <span>忽略</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ═══ BottomPanel ═══ -->
+      <div class="h-40 shrink-0 flex flex-col border-t" style="background:var(--aigc-card);border-color:var(--aigc-border);">
+        <!-- BottomPanel Tabs -->
+        <div class="flex items-center px-3 gap-3 h-8 shrink-0 border-b" style="border-color:var(--aigc-border);">
+          <span class="text-xs font-medium px-1 pb-0.5 border-b-2 truncate" style="color:var(--aigc-foreground);border-color:var(--aigc-primary);">实时日志</span>
+          <span class="text-xs px-1 pb-0.5 border-b-2 border-transparent truncate" style="color:var(--aigc-muted-foreground);">问题 (3)</span>
+          <span class="text-xs px-1 pb-0.5 border-b-2 border-transparent truncate" style="color:var(--aigc-muted-foreground);">事件</span>
+        </div>
+        <!-- Log Stream -->
+        <div class="flex-1 overflow-y-auto px-3 py-1.5 min-h-0" id="diagnostic-log-viewer" style="font-family:var(--aigc-font-mono);font-size:11px;line-height:1.7;">
+          <div style="color:var(--aigc-state-info);">[16:45:35] INFO&nbsp;&nbsp;健康检查完成 — 5/6 服务正常</div>
+          <div style="color:var(--aigc-state-warning);">[16:45:30] WARN&nbsp;&nbsp;GPU 使用率超过 75% — 当前 78%</div>
+          <div style="color:var(--aigc-state-error);">[16:45:25] ERROR SD API 连接失败 — ConnectionTimeout</div>
+          <div style="color:var(--aigc-state-info);">[16:45:20] INFO&nbsp;&nbsp;数据库 WAL 检查点完成</div>
+          <div style="color:var(--aigc-foreground);">[16:45:15] INFO&nbsp;&nbsp;ComfyUI 心跳正常 — 12ms</div>
+          <div style="color:var(--aigc-state-info);">[16:45:10] INFO&nbsp;&nbsp;后端服务响应正常 — 8ms</div>
+          <div style="color:var(--aigc-state-warning);">[16:45:05] WARN&nbsp;&nbsp;磁盘 D: 使用率超过 65%</div>
+          <div style="color:var(--aigc-state-error);">[16:45:00] ERROR SD API 重试失败 — 第 3 次</div>
+        </div>
+      </div>
+
+      <!-- ═══ StatusBar ═══ -->
+      <footer class="h-6 shrink-0 flex items-center justify-between px-4 border-t" style="background:var(--aigc-muted);border-color:var(--aigc-border);">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1 text-[10px] whitespace-nowrap" style="color:var(--aigc-state-success);">
+            <span class="w-1.5 h-1.5 rounded-full" style="background:var(--aigc-state-success);"></span>
+            已连接
+          </span>
+          <span class="text-[10px] truncate" style="color:var(--aigc-muted-foreground);">5/6 服务正常 · 1 异常</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-[10px] font-mono truncate" style="color:var(--aigc-muted-foreground);">GPU: 78% · VRAM: 12.3 GB</span>
+          <span class="text-[10px] truncate" style="color:var(--aigc-muted-foreground);">v0.9.0</span>
+        </div>
+      </footer>
+
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

@@ -17,7 +17,7 @@
 | 编号 | 模块 | 何时读 | 链接 |
 |------|------|--------|------|
 | 00 | 插件系统 | 写插件 / 理解 SDK 边界 | [modules/00-plugin-system.md](modules/00-plugin-system.md) |
-| 01 | 资产管理 | 改资产扫描/索引/缩略图 | [modules/01-asset-management.md](modules/01-asset-management.md) |
+| 01 | 资产管理（含 25 增量：重复检测 + 去重）| 改资产扫描/索引/缩略图/去重 | [modules/01-asset-management.md](modules/01-asset-management.md) |
 | 02 | AI 服务 | 加 AI 端点 / 改 Key 轮询 | [modules/02-ai-services.md](modules/02-ai-services.md) |
 | 03 | 任务队列 | 改 AIGC 任务状态机 | [modules/03-task-queue.md](modules/03-task-queue.md) |
 | 04 | 标签系统 | 改标签维度 / scope | [modules/04-tag-system.md](modules/04-tag-system.md) |

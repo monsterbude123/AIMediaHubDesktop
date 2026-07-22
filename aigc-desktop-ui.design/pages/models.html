@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型管理 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-background { color: var(--aigc-background); }
+      .border-background { border-color: var(--aigc-background); }
+      .ring-background { --tw-ring-color: var(--aigc-background); }
+      .bg-foreground { background-color: var(--aigc-foreground); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-foreground { border-color: var(--aigc-foreground); }
+      .ring-foreground { --tw-ring-color: var(--aigc-foreground); }
+      .bg-card { background-color: var(--aigc-card); }
+      .text-card { color: var(--aigc-card); }
+      .border-card { border-color: var(--aigc-card); }
+      .ring-card { --tw-ring-color: var(--aigc-card); }
+      .bg-card-foreground { background-color: var(--aigc-card-foreground); }
+      .text-card-foreground { color: var(--aigc-card-foreground); }
+      .border-card-foreground { border-color: var(--aigc-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--aigc-card-foreground); }
+      .bg-popover { background-color: var(--aigc-popover); }
+      .text-popover { color: var(--aigc-popover); }
+      .border-popover { border-color: var(--aigc-popover); }
+      .ring-popover { --tw-ring-color: var(--aigc-popover); }
+      .bg-popover-foreground { background-color: var(--aigc-popover-foreground); }
+      .text-popover-foreground { color: var(--aigc-popover-foreground); }
+      .border-popover-foreground { border-color: var(--aigc-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--aigc-popover-foreground); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .ring-primary { --tw-ring-color: var(--aigc-primary); }
+      .bg-primary-foreground { background-color: var(--aigc-primary-foreground); }
+      .text-primary-foreground { color: var(--aigc-primary-foreground); }
+      .border-primary-foreground { border-color: var(--aigc-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--aigc-primary-foreground); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted { color: var(--aigc-muted); }
+      .border-muted { border-color: var(--aigc-muted); }
+      .ring-muted { --tw-ring-color: var(--aigc-muted); }
+      .bg-muted-foreground { background-color: var(--aigc-muted-foreground); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .border-muted-foreground { border-color: var(--aigc-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--aigc-muted-foreground); }
+      .bg-accent { background-color: var(--aigc-accent); }
+      .text-accent { color: var(--aigc-accent); }
+      .border-accent { border-color: var(--aigc-accent); }
+      .ring-accent { --tw-ring-color: var(--aigc-accent); }
+      .bg-accent-foreground { background-color: var(--aigc-accent-foreground); }
+      .text-accent-foreground { color: var(--aigc-accent-foreground); }
+      .border-accent-foreground { border-color: var(--aigc-accent-foreground); }
+      .ring-accent-foreground { --tw-ring-color: var(--aigc-accent-foreground); }
+      .bg-border { background-color: var(--aigc-border); }
+      .text-border { color: var(--aigc-border); }
+      .border-border { border-color: var(--aigc-border); }
+      .ring-border { --tw-ring-color: var(--aigc-border); }
+      .bg-input { background-color: var(--aigc-input); }
+      .text-input { color: var(--aigc-input); }
+      .border-input { border-color: var(--aigc-input); }
+      .ring-input { --tw-ring-color: var(--aigc-input); }
+      .bg-ring { background-color: var(--aigc-ring); }
+      .text-ring { color: var(--aigc-ring); }
+      .border-ring { border-color: var(--aigc-ring); }
+      .ring-ring { --tw-ring-color: var(--aigc-ring); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar { color: var(--aigc-sidebar); }
+      .border-sidebar { border-color: var(--aigc-sidebar); }
+      .ring-sidebar { --tw-ring-color: var(--aigc-sidebar); }
+      .bg-sidebar-foreground { background-color: var(--aigc-sidebar-foreground); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .border-sidebar-foreground { border-color: var(--aigc-sidebar-foreground); }
+      .ring-sidebar-foreground { --tw-ring-color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+      .text-sidebar-accent { color: var(--aigc-sidebar-accent); }
+      .border-sidebar-accent { border-color: var(--aigc-sidebar-accent); }
+      .ring-sidebar-accent { --tw-ring-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased">
+    <main class="h-screen overflow-hidden min-h-0 flex flex-col" data-viewport-mode="app-shell">
+    <!-- TitleBar -->
+    <header class="h-11 shrink-0 flex items-center px-4 gap-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+      <div class="flex items-center gap-2">
+        <i data-lucide="cpu" class="w-5 h-5" style="color:var(--aigc-primary)"></i>
+        <span class="text-sm font-medium" style="color:var(--aigc-foreground)">AIGC Media Hub</span>
+      </div>
+      <div class="flex-1"></div>
+      <button class="flex items-center gap-2 px-3 py-1 rounded-md text-xs" style="background:var(--aigc-input);color:var(--aigc-muted-foreground);border:1px solid var(--aigc-border)">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+        <span>搜索功能...</span>
+        <kbd class="text-[10px] px-1 py-0.5 rounded" style="background:var(--aigc-subtle);color:var(--aigc-muted-foreground)">⌘K</kbd>
+      </button>
+    </header>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- ActivityBar -->
+      <nav class="w-12 shrink-0 flex flex-col items-center py-2 gap-1" style="background:var(--aigc-card);border-right:1px solid var(--aigc-border)">
+        <button class="w-10 h-10 flex items-center justify-center rounded-md relative" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">
+          <i data-lucide="cpu" class="w-5 h-5"></i>
+          <span class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r" style="background:var(--aigc-primary)"></span>
+        </button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="folder-open" class="w-5 h-5"></i></button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="bot" class="w-5 h-5"></i></button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="list-todo" class="w-5 h-5"></i></button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="tags" class="w-5 h-5"></i></button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="puzzle" class="w-5 h-5"></i></button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="activity" class="w-5 h-5"></i></button>
+        <div class="flex-1"></div>
+        <button class="w-10 h-10 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)"><i data-lucide="settings" class="w-5 h-5"></i></button>
+      </nav>
+
+      <!-- Sidebar -->
+      <aside id="models-sidebar-explorer" class="w-64 shrink-0 flex flex-col overflow-hidden" style="background:var(--aigc-sidebar);border-right:1px solid var(--aigc-border)">
+        <div class="h-9 shrink-0 flex items-center justify-between px-3" style="border-bottom:1px solid var(--aigc-border)">
+          <span class="text-xs font-medium" style="color:var(--aigc-foreground)">模型管理</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground)"></i>
+        </div>
+        <div class="flex shrink-0" style="border-bottom:1px solid var(--aigc-border)">
+          <button class="flex-1 h-8 text-xs font-medium flex items-center justify-center" style="color:var(--aigc-foreground);border-bottom:2px solid var(--aigc-primary)">模型浏览器</button>
+          <button class="flex-1 h-8 text-xs flex items-center justify-center" style="color:var(--aigc-muted-foreground)">扫描配置</button>
+        </div>
+        <div class="flex-1 overflow-y-auto py-2" data-scroll-region="sidebar">
+          <div class="flex items-center h-5 px-3 cursor-pointer" style="color:var(--aigc-foreground)">
+            <i data-lucide="chevron-down" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs truncate">Checkpoints</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">12</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-down" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs truncate">SD 1.5</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">4</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">realisticVision_v5.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">majicmixRealistic_v7.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">cyberrealistic_v4.1.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">absolutereality_v1.8.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-down" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs truncate">SDXL</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">5</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="background:var(--aigc-accent);color:var(--aigc-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0" style="color:var(--aigc-primary)"></i>
+            <span class="text-xs truncate">dreamshaperXL_v2.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">juggernautXL_v9.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">sd_xl_base_1.0.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">animagineXL_v3.1.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-11 pr-3 cursor-pointer" style="color:var(--aigc-muted-foreground)">
+            <i data-lucide="file" class="w-3 h-3 mr-1.5 shrink-0"></i>
+            <span class="text-xs truncate">turboVisionXL_v1.safetensors</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs truncate">FLUX</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">3</span>
+          </div>
+          <div class="flex items-center h-5 px-3 cursor-pointer" style="color:var(--aigc-foreground)">
+            <i data-lucide="chevron-down" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-warning)"></i>
+            <span class="text-xs truncate">LoRA</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">28</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-warning)"></i>
+            <span class="text-xs truncate">风格</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">15</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-warning)"></i>
+            <span class="text-xs truncate">人物</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">8</span>
+          </div>
+          <div class="flex items-center h-5 pl-7 pr-3 cursor-pointer" style="color:var(--aigc-subtle-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-warning)"></i>
+            <span class="text-xs truncate">场景</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">5</span>
+          </div>
+          <div class="flex items-center h-5 px-3 cursor-pointer" style="color:var(--aigc-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-success)"></i>
+            <span class="text-xs truncate">VAE</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">3</span>
+          </div>
+          <div class="flex items-center h-5 px-3 cursor-pointer" style="color:var(--aigc-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs truncate">ControlNet</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">6</span>
+          </div>
+          <div class="flex items-center h-5 px-3 cursor-pointer" style="color:var(--aigc-foreground)">
+            <i data-lucide="chevron-right" class="w-3 h-3 mr-1 shrink-0"></i>
+            <i data-lucide="folder" class="w-3.5 h-3.5 mr-1.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+            <span class="text-xs truncate">Embeddings</span>
+            <span class="ml-auto text-[10px]" style="color:var(--aigc-muted-foreground)">4</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Area -->
+      <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- WorkbenchTabBar -->
+        <div class="h-9 shrink-0 flex items-end" style="background:var(--aigc-muted)">
+          <button class="h-8 flex items-center gap-2 px-3 text-xs" style="color:var(--aigc-muted-foreground);border-bottom:1px solid transparent">
+            <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+            <span>资产管理</span>
+            <i data-lucide="x" class="w-3 h-3 opacity-50"></i>
+          </button>
+          <button class="h-9 flex items-center gap-2 px-3 text-xs font-medium" style="color:var(--aigc-foreground);background:var(--aigc-background);border-top:2px solid var(--aigc-primary);border-left:1px solid var(--aigc-border);border-right:1px solid var(--aigc-border)">
+            <i data-lucide="cpu" class="w-3.5 h-3.5" style="color:var(--aigc-primary)"></i>
+            <span>模型管理</span>
+            <i data-lucide="x" class="w-3 h-3 opacity-50"></i>
+          </button>
+          <div class="flex-1"></div>
+          <button class="h-8 w-8 flex items-center justify-center" style="color:var(--aigc-muted-foreground)"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+        </div>
+
+        <!-- Models Toolbar -->
+        <div class="h-10 shrink-0 flex items-center gap-2 px-3" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+          <div class="flex items-center gap-1.5 px-2 rounded-md w-56" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+            <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+            <input type="text" placeholder="搜索模型..." class="bg-transparent text-xs outline-none w-full" style="color:var(--aigc-foreground)">
+          </div>
+          <div id="models-toolbar-view-toggle" class="flex items-center rounded-md overflow-hidden" style="border:1px solid var(--aigc-border)">
+            <button class="flex items-center justify-center w-7 h-7" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i></button>
+            <button class="flex items-center justify-center w-7 h-7" style="background:var(--aigc-input);color:var(--aigc-muted-foreground);border-left:1px solid var(--aigc-border)"><i data-lucide="list" class="w-3.5 h-3.5"></i></button>
+          </div>
+          <button class="flex items-center gap-1 px-2 h-7 rounded-md text-xs" style="background:var(--aigc-input);color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border)">
+            <span>全部类型</span><i data-lucide="chevron-down" class="w-3 h-3"></i>
+          </button>
+          <button class="flex items-center gap-1 px-2 h-7 rounded-md text-xs" style="background:var(--aigc-input);color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border)">
+            <span>名称 ↑</span><i data-lucide="chevron-down" class="w-3 h-3"></i>
+          </button>
+          <div class="flex-1"></div>
+          <button class="flex items-center gap-1 px-3 h-7 rounded-md text-xs font-medium" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground)"><i data-lucide="radar" class="w-3.5 h-3.5"></i><span>扫描</span></button>
+          <button class="flex items-center gap-1 px-3 h-7 rounded-md text-xs" style="color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border)"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>下载</span></button>
+          <button class="flex items-center gap-1.5 px-3 h-7 rounded-md text-xs" style="border:1px solid rgba(245,158,11,0.3);color:var(--aigc-state-warning);background:rgba(245,158,11,0.1)">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+            <span>重复检测</span>
+            <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px]" style="background:rgba(245,158,11,0.2);color:var(--aigc-state-warning)">6</span>
+          </button>
+        </div>
+
+        <!-- Import Drop Zone -->
+        <div class="shrink-0 mx-3 mt-2 h-10 flex items-center justify-center gap-2 rounded-md" style="background:var(--aigc-primary-muted);border:1px dashed rgba(34,197,94,0.3)">
+          <i data-lucide="upload" class="w-3.5 h-3.5" style="color:var(--aigc-primary)"></i>
+          <span class="text-xs" style="color:var(--aigc-primary)">拖拽模型文件到此处导入</span>
+          <span class="text-xs underline cursor-pointer" style="color:var(--aigc-muted-foreground)">或点击选择文件</span>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="shrink-0 flex items-center gap-0 px-3 mt-2">
+          <button class="flex items-center gap-1.5 px-3 h-7 text-xs rounded-l-md" style="background:var(--aigc-primary-muted);color:var(--aigc-primary);border:1px solid rgba(34,197,94,0.2)">
+            <i data-lucide="hard-drive" class="w-3 h-3"></i>
+            <span>本地模型</span>
+          </button>
+          <button class="flex items-center gap-1.5 px-3 h-7 text-xs" style="background:var(--aigc-input);color:var(--aigc-muted-foreground);border:1px solid var(--aigc-border);border-left:none">
+            <i data-lucide="globe" class="w-3 h-3"></i>
+            <span>CivitAI 浏览</span>
+          </button>
+          <button class="flex items-center gap-1.5 px-3 h-7 text-xs rounded-r-md" style="background:var(--aigc-input);color:var(--aigc-muted-foreground);border:1px solid var(--aigc-border);border-left:none">
+            <i data-lucide="cloud-download" class="w-3 h-3"></i>
+            <span>HuggingFace 浏览</span>
+          </button>
+        </div>
+
+        <!-- Batch Operations Bar -->
+        <div class="shrink-0 flex items-center gap-3 px-3 h-8 mx-3 mt-2 rounded-md" style="background:rgba(26,32,48,0.5);border:1px solid var(--aigc-border)">
+          <span class="text-xs" style="color:var(--aigc-foreground)">已选择 <strong>3</strong> 个模型</span>
+          <button class="text-xs" style="color:var(--aigc-muted-foreground)">全选</button>
+          <div class="w-px h-3" style="background:var(--aigc-border)"></div>
+          <button class="flex items-center gap-1 text-xs" style="color:var(--aigc-subtle-foreground)"><i data-lucide="folder-input" class="w-3 h-3"></i><span>批量移动</span></button>
+          <button class="flex items-center gap-1 text-xs" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i><span>批量删除</span></button>
+          <button class="flex items-center gap-1 text-xs" style="color:var(--aigc-subtle-foreground)"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>批量更新元数据</span></button>
+          <div class="flex-1"></div>
+          <button class="text-xs" style="color:var(--aigc-muted-foreground)">取消选择</button>
+        </div>
+
+        <!-- Models Grid -->
+        
+
+        <!-- CivitAI Browser Section -->
+        <div id="models-civitai-browser" class="shrink-0 overflow-hidden" style="border-top:1px solid var(--aigc-border)">
+          <!-- Section Header -->
+          <div class="flex items-center gap-2 px-4 py-2" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+            <i data-lucide="globe" class="w-4 h-4 shrink-0" style="color:var(--aigc-state-info)"></i>
+            <span class="text-xs font-medium" style="color:var(--aigc-foreground)">CivitAI 模型浏览</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">在线</span>
+            <div class="flex-1"></div>
+            <button class="text-[10px] flex items-center gap-1" style="color:var(--aigc-muted-foreground)"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>刷新</span></button>
+          </div>
+
+          <!-- CivitAI Search & Filters -->
+          <div class="flex items-center gap-3 px-4 py-2" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border)">
+            <div class="flex items-center gap-1.5 px-2 rounded-md w-80" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+              <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+              <input type="text" placeholder="搜索 CivitAI 模型..." class="bg-transparent text-xs outline-none w-full" style="color:var(--aigc-foreground)">
+            </div>
+            <!-- Category pills -->
+            <div class="flex items-center gap-1">
+              <span class="px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">全部</span>
+              <span class="px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="color:var(--aigc-muted-foreground)">Checkpoint</span>
+              <span class="px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="color:var(--aigc-muted-foreground)">LoRA</span>
+              <span class="px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="color:var(--aigc-muted-foreground)">VAE</span>
+              <span class="px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="color:var(--aigc-muted-foreground)">ControlNet</span>
+            </div>
+            <div class="flex-1"></div>
+            <!-- Sort & Period -->
+            <button class="flex items-center gap-1 text-[10px]" style="color:var(--aigc-subtle-foreground)">
+              <span>热门</span><i data-lucide="chevron-down" class="w-3 h-3"></i>
+            </button>
+            <div class="flex items-center gap-2 text-[10px]">
+              <span style="color:var(--aigc-primary)">今天</span>
+              <span style="color:var(--aigc-muted-foreground)">本周</span>
+              <span style="color:var(--aigc-muted-foreground)">本月</span>
+              <span style="color:var(--aigc-muted-foreground)">全部</span>
+            </div>
+          </div>
+
+          <!-- CivitAI Model Cards Grid -->
+          <div class="p-3" style="background:var(--aigc-background);display:grid;grid-template-columns:repeat(4,1fr);gap:0.75rem">
+
+            <!-- CivitAI Card 1: DreamShaper XL -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#1a3a6e 0%,#0d253f 30%,#4a1a6e 70%,#2d1b4e 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SDXL</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">DreamShaper XL</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by LykosAI</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>12.5K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>3.2K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">写实</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">风景</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">通用</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 2: Realistic Vision v6 -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#2a3a1a 0%,#1a2a0f 30%,#3a2a1a 70%,#1f1a0f 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SD 1.5</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">Realistic Vision v6</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by SG161222</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>45.8K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>8.1K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">人像</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">写实</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 3: PerfectEyesXL -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#3a1a4e 0%,#2a0f3e 30%,#1a2a4e 70%,#0f1a2e 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SDXL</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">PerfectEyesXL</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by nuanquan</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>8.3K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>1.9K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">LoRA</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">眼睛</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">细节</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 4: Juggernaut XL (with hover overlay demo) -->
+            <div class="rounded-lg overflow-hidden cursor-pointer relative" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#1a1a3e 0%,#0f0f2e 30%,#3e1a2a 70%,#2e0f1a 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">FLUX</div>
+              </div>
+              <!-- Hover overlay demo -->
+              <div class="absolute inset-0 flex items-center justify-center" style="background:rgba(0,0,0,0.5)">
+                <button class="px-3 h-7 rounded-md text-xs font-medium" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground)">查看详情</button>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">Juggernaut XL v9</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by Djorgon</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>28.1K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>5.6K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">电影感</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">写实</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 5: Animagine XL -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#4e1a3a 0%,#3e0f2a 30%,#1a3a4e 70%,#0f2a3e 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SDXL</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">Animagine XL 3.1</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by Cagliostro</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>18.7K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>4.2K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">动漫</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">二次元</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 6: SDXL ControlNet LoRA -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#0f3a2a 0%,#0a2a1f 30%,#2a3a0f 70%,#1f2a0a 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SD 1.5</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">Detail Tweaker LoRA</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by asyraf</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>6.1K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>1.4K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">细节</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">锐化</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 7: MajicMix Realistic -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#2a1a0f 0%,#1f140a 30%,#0f2a2a 70%,#0a1f1f 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">SD 1.5</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">MajicMix Realistic v7</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by buxbux</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>32.4K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>6.8K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">人像</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">亚洲</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">写实</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CivitAI Card 8: FLUX Dev -->
+            <div class="rounded-lg overflow-hidden cursor-pointer" style="background:var(--aigc-card);border:1px solid var(--aigc-border)">
+              <div class="aspect-square flex items-center justify-center relative" style="background:linear-gradient(135deg,#1a0f2e 0%,#0f0a1f 30%,#2e2a1a 70%,#1f1a0f 100%)">
+                <i data-lucide="image" class="w-10 h-10" style="color:rgba(255,255,255,0.15)"></i>
+                <div class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px]" style="background:rgba(0,0,0,0.6);color:#fff">FLUX</div>
+              </div>
+              <div class="p-2.5">
+                <p class="text-sm font-medium truncate" style="color:var(--aigc-foreground)">FLUX.1 [dev] LoRA Pack</p>
+                <p class="text-[11px] truncate" style="color:var(--aigc-muted-foreground)">by black-forest-labs</p>
+                <div class="flex items-center gap-2 mt-1 text-[10px]" style="color:var(--aigc-muted-foreground)">
+                  <span class="flex items-center gap-0.5"><i data-lucide="download" class="w-2.5 h-2.5"></i>52.3K</span>
+                  <span class="flex items-center gap-0.5"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>12.1K</span>
+                  <span class="flex items-center gap-px"><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i><i data-lucide="star" class="w-2.5 h-2.5 fill-current" style="color:var(--aigc-primary)"></i></span>
+                </div>
+                <div class="flex gap-1 flex-wrap mt-1.5">
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">FLUX</span>
+                  <span class="px-1 py-0.5 rounded text-[9px]" style="background:var(--aigc-muted);color:var(--aigc-muted-foreground)">高质量</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+      <!-- Right Detail Panel -->
+      <aside id="models-detail-panel" class="w-96 shrink-0 flex flex-col overflow-hidden" style="background:var(--aigc-card);border-left:1px solid var(--aigc-border)">
+        <div class="h-9 shrink-0 flex items-center justify-between px-3" style="border-bottom:1px solid var(--aigc-border)">
+          <span class="text-xs font-medium" style="color:var(--aigc-foreground)">模型详情</span>
+          <div class="flex items-center gap-1">
+            <button class="p-1 rounded hover:bg-accent transition-colors" aria-label="宽屏展示" title="宽屏展示">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground)"></i>
+            </button>
+            <button class="w-5 h-5 flex items-center justify-center rounded" style="color:var(--aigc-muted-foreground)"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+        <div class="flex-1 overflow-y-auto min-h-0">
+          <!-- Preview Image Area -->
+          <div class="h-48 mx-3 mt-3 rounded-md flex items-center justify-center relative" style="background:linear-gradient(135deg,#1a3a5c 0%,#0d253f 40%,#2d1b4e 100%)">
+            <i data-lucide="box" class="w-10 h-10" style="color:rgba(59,130,246,0.4)"></i>
+            <div class="absolute bottom-2 left-2 px-1.5 py-0.5 rounded text-[9px]" style="background:rgba(0,0,0,0.5);color:#fff">示例图</div>
+          </div>
+
+          <!-- Example Images Gallery -->
+          <div class="px-3 py-2">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-medium" style="color:var(--aigc-foreground)">示例图 (6)</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground)"></i>
+            </div>
+            <div class="flex gap-1">
+              <div class="w-12 h-12 rounded" style="background:linear-gradient(135deg,#2a3a5c,#1a2a4c)"></div>
+              <div class="w-12 h-12 rounded" style="background:linear-gradient(135deg,#3a2a1a,#2a1f0f)"></div>
+              <div class="w-12 h-12 rounded" style="background:linear-gradient(135deg,#1a3a2a,#0f2a1f)"></div>
+              <div class="w-12 h-12 rounded" style="background:linear-gradient(135deg,#3a1a3a,#2a0f2a)"></div>
+            </div>
+          </div>
+
+          <!-- Version Selector -->
+          <div class="px-3 py-2" style="border-top:1px solid var(--aigc-border)">
+            <span class="text-xs font-medium" style="color:var(--aigc-foreground)">版本</span>
+            <div class="flex items-center justify-between mt-1 px-2 py-1 rounded" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+              <span class="text-xs" style="color:var(--aigc-foreground)">v2.0 Turbo (最新)</span>
+              <i data-lucide="chevron-down" class="w-3 h-3" style="color:var(--aigc-muted-foreground)"></i>
+            </div>
+            <div class="mt-1.5 space-y-0.5 text-[11px]" style="color:var(--aigc-muted-foreground)">
+              <div class="flex justify-between"><span>文件大小</span><span class="font-mono" style="color:var(--aigc-foreground)">6.47 GB</span></div>
+              <div class="flex justify-between"><span>格式</span><span class="font-mono" style="color:var(--aigc-foreground)">SafeTensor</span></div>
+              <div class="flex justify-between"><span>更新时间</span><span class="font-mono" style="color:var(--aigc-foreground)">2026-06-15</span></div>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="px-3 py-2" style="border-top:1px solid var(--aigc-border)">
+            <span class="text-xs font-medium" style="color:var(--aigc-foreground)">描述</span>
+            <p class="text-xs mt-1 line-clamp-3" style="color:var(--aigc-muted-foreground)">高质量写实风格大模型，适用于风景、人像、建筑等多种场景。基于 SDXL 架构训练，支持 1024x1024 原生分辨率，兼容多种 VAE。</p>
+          </div>
+
+          <!-- Trigger Words -->
+          <div class="px-3 py-2" style="border-top:1px solid var(--aigc-border)">
+            <span class="text-xs font-medium" style="color:var(--aigc-foreground)">触发词</span>
+            <div class="flex items-start gap-1 mt-1 p-2 rounded" style="background:var(--aigc-muted)">
+              <span class="text-[11px] font-mono flex-1 break-words" style="color:var(--aigc-foreground)">dreamshaper, best quality, photorealistic, 8k uhd</span>
+              <button class="shrink-0 w-5 h-5 flex items-center justify-center rounded" style="color:var(--aigc-muted-foreground)">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Properties -->
+          <div class="divide-y" style="border-color:var(--aigc-border)">
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">文件名</span>
+              <span class="text-xs font-mono truncate max-w-[60%] text-right" style="color:var(--aigc-foreground)">dreamshaperXL_v2.safetensors</span>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">类型</span>
+              <span class="text-xs" style="color:var(--aigc-foreground)">Checkpoint (SDXL)</span>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">大小</span>
+              <span class="text-xs font-mono" style="color:var(--aigc-foreground)">6.47 GB</span>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">评分</span>
+              <div class="flex items-center gap-px">
+                <i data-lucide="star" class="w-3 h-3 fill-current" style="color:var(--aigc-primary)"></i>
+                <i data-lucide="star" class="w-3 h-3 fill-current" style="color:var(--aigc-primary)"></i>
+                <i data-lucide="star" class="w-3 h-3 fill-current" style="color:var(--aigc-primary)"></i>
+                <i data-lucide="star" class="w-3 h-3 fill-current" style="color:var(--aigc-primary)"></i>
+                <i data-lucide="star" class="w-3 h-3" style="color:rgba(124,132,149,0.3)"></i>
+                <span class="text-[10px] ml-1 font-mono" style="color:var(--aigc-muted-foreground)">4/5</span>
+              </div>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">来源</span>
+              <span class="text-xs" style="color:var(--aigc-foreground)">CivitAI</span>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-center">
+              <span class="text-xs" style="color:var(--aigc-muted-foreground)">哈希</span>
+              <span class="text-xs font-mono truncate max-w-[60%] text-right" style="color:var(--aigc-foreground)">a3f2...8b91</span>
+            </div>
+            <div class="px-3 py-2 flex justify-between items-start">
+              <span class="text-xs shrink-0" style="color:var(--aigc-muted-foreground)">路径</span>
+              <span class="text-xs font-mono text-right max-w-[60%] break-words" style="color:var(--aigc-foreground)">D:\Models\SDXL\dreamshaperXL_v2.safetensors</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="px-3 py-3 flex gap-2" style="border-top:1px solid var(--aigc-border)">
+          <button class="flex items-center gap-1 px-3 h-7 rounded text-xs" style="border:1px solid var(--aigc-border);color:var(--aigc-subtle-foreground)">
+            <i data-lucide="external-link" class="w-3 h-3"></i><span>在 CivitAI 查看</span>
+          </button>
+          <button class="flex-1 h-7 rounded text-xs" style="border:1px solid var(--aigc-border);color:var(--aigc-subtle-foreground)">编辑</button>
+          <button class="flex-1 h-7 rounded text-xs" style="border:1px solid rgba(239,68,68,0.3);color:var(--aigc-state-error)">删除</button>
+        </div>
+
+        <!-- Tags -->
+        <div class="px-3 py-2 flex flex-wrap gap-1.5" style="border-top:1px solid var(--aigc-border)">
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="background:var(--aigc-accent);color:var(--aigc-subtle-foreground)">SDXL</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="background:var(--aigc-accent);color:var(--aigc-subtle-foreground)">写实</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="background:var(--aigc-accent);color:var(--aigc-subtle-foreground)">通用</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] whitespace-nowrap" style="background:var(--aigc-accent);color:var(--aigc-subtle-foreground)">高质量</span>
+        </div>
+      </aside>
+    </div>
+
+    <!-- BottomPanel -->
+    <div class="h-36 shrink-0 flex flex-col" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border)">
+      <div class="flex shrink-0" style="border-bottom:1px solid var(--aigc-border)">
+        <button class="h-8 px-3 text-xs" style="color:var(--aigc-muted-foreground)">日志</button>
+        <button class="h-8 px-3 text-xs" style="color:var(--aigc-muted-foreground)">问题 (1)</button>
+        <button class="h-8 px-3 text-xs flex items-center gap-1.5" style="color:var(--aigc-foreground);border-bottom:2px solid var(--aigc-primary)">
+          <span>任务队列</span>
+          <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px]" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">3</span>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto">
+        <div class="flex items-center gap-3 h-9 px-3" style="border-bottom:1px solid var(--aigc-border-subtle)">
+          <i data-lucide="loader" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-primary)"></i>
+          <span class="text-xs truncate w-52 shrink-0" style="color:var(--aigc-foreground)">下载 realisticVision_v5.safetensors</span>
+          <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background:var(--aigc-muted);max-width:200px">
+            <div class="h-full rounded-full" style="width:67%;background:var(--aigc-primary)"></div>
+          </div>
+          <span class="text-[10px] font-mono shrink-0" style="color:var(--aigc-muted-foreground)">2.3/3.4 GB</span>
+          <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">预计 2 分钟</span>
+        </div>
+        <div class="flex items-center gap-3 h-9 px-3" style="border-bottom:1px solid var(--aigc-border-subtle)">
+          <i data-lucide="check-circle" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-state-success)"></i>
+          <span class="text-xs truncate w-52 shrink-0" style="color:var(--aigc-foreground)">扫描完成: D:\Models\LoRA</span>
+          <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">发现 15 个新模型</span>
+          <span class="text-[10px] font-mono ml-auto shrink-0" style="color:var(--aigc-muted-foreground)">10:32:15</span>
+        </div>
+        <div class="flex items-center gap-3 h-9 px-3">
+          <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-state-warning)"></i>
+          <span class="text-xs truncate w-52 shrink-0" style="color:var(--aigc-foreground)">验证哈希: add_detail_lora.safetensors</span>
+          <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">排队中</span>
+          <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">等待前序任务</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- StatusBar -->
+    <footer class="h-7 shrink-0 flex items-center px-3 gap-4" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border)">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full" style="background:var(--aigc-state-success)"></span>
+        <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">已连接</span>
+      </div>
+      <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">53 个模型 · 128.4 GB</span>
+      <div class="flex-1"></div>
+      <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">AIGC Media Hub v0.9.0</span>
+      <div class="flex-1"></div>
+      <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">扫描: 完成</span>
+      <span class="text-[11px]" style="color:var(--aigc-muted-foreground)">下载: 1 进行中</span>
+    </footer>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

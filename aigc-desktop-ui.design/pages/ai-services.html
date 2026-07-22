@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 服务 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-background { color: var(--aigc-background); }
+      .border-background { border-color: var(--aigc-background); }
+      .ring-background { --tw-ring-color: var(--aigc-background); }
+      .bg-foreground { background-color: var(--aigc-foreground); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-foreground { border-color: var(--aigc-foreground); }
+      .ring-foreground { --tw-ring-color: var(--aigc-foreground); }
+      .bg-card { background-color: var(--aigc-card); }
+      .text-card { color: var(--aigc-card); }
+      .border-card { border-color: var(--aigc-card); }
+      .ring-card { --tw-ring-color: var(--aigc-card); }
+      .bg-card-foreground { background-color: var(--aigc-card-foreground); }
+      .text-card-foreground { color: var(--aigc-card-foreground); }
+      .border-card-foreground { border-color: var(--aigc-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--aigc-card-foreground); }
+      .bg-popover { background-color: var(--aigc-popover); }
+      .text-popover { color: var(--aigc-popover); }
+      .border-popover { border-color: var(--aigc-popover); }
+      .ring-popover { --tw-ring-color: var(--aigc-popover); }
+      .bg-popover-foreground { background-color: var(--aigc-popover-foreground); }
+      .text-popover-foreground { color: var(--aigc-popover-foreground); }
+      .border-popover-foreground { border-color: var(--aigc-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--aigc-popover-foreground); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .ring-primary { --tw-ring-color: var(--aigc-primary); }
+      .bg-primary-foreground { background-color: var(--aigc-primary-foreground); }
+      .text-primary-foreground { color: var(--aigc-primary-foreground); }
+      .border-primary-foreground { border-color: var(--aigc-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--aigc-primary-foreground); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted { color: var(--aigc-muted); }
+      .border-muted { border-color: var(--aigc-muted); }
+      .ring-muted { --tw-ring-color: var(--aigc-muted); }
+      .bg-muted-foreground { background-color: var(--aigc-muted-foreground); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .border-muted-foreground { border-color: var(--aigc-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--aigc-muted-foreground); }
+      .bg-accent { background-color: var(--aigc-accent); }
+      .text-accent { color: var(--aigc-accent); }
+      .border-accent { border-color: var(--aigc-accent); }
+      .ring-accent { --tw-ring-color: var(--aigc-accent); }
+      .bg-accent-foreground { background-color: var(--aigc-accent-foreground); }
+      .text-accent-foreground { color: var(--aigc-accent-foreground); }
+      .border-accent-foreground { border-color: var(--aigc-accent-foreground); }
+      .ring-accent-foreground { --tw-ring-color: var(--aigc-accent-foreground); }
+      .bg-border { background-color: var(--aigc-border); }
+      .text-border { color: var(--aigc-border); }
+      .border-border { border-color: var(--aigc-border); }
+      .ring-border { --tw-ring-color: var(--aigc-border); }
+      .bg-input { background-color: var(--aigc-input); }
+      .text-input { color: var(--aigc-input); }
+      .border-input { border-color: var(--aigc-input); }
+      .ring-input { --tw-ring-color: var(--aigc-input); }
+      .bg-ring { background-color: var(--aigc-ring); }
+      .text-ring { color: var(--aigc-ring); }
+      .border-ring { border-color: var(--aigc-ring); }
+      .ring-ring { --tw-ring-color: var(--aigc-ring); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar { color: var(--aigc-sidebar); }
+      .border-sidebar { border-color: var(--aigc-sidebar); }
+      .ring-sidebar { --tw-ring-color: var(--aigc-sidebar); }
+      .bg-sidebar-foreground { background-color: var(--aigc-sidebar-foreground); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .border-sidebar-foreground { border-color: var(--aigc-sidebar-foreground); }
+      .ring-sidebar-foreground { --tw-ring-color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+      .text-sidebar-accent { color: var(--aigc-sidebar-accent); }
+      .border-sidebar-accent { border-color: var(--aigc-sidebar-accent); }
+      .ring-sidebar-accent { --tw-ring-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body style="margin:0;padding:0;">
+<main data-viewport-mode="app-shell" class="h-screen overflow-hidden min-h-0 flex flex-col" style="background:var(--aigc-background);color:var(--aigc-foreground);font-family:var(--aigc-font-sans);">
+
+  <!-- ═══ TitleBar ═══ -->
+  <div class="h-11 flex items-center justify-between px-4 shrink-0" style="background:var(--aigc-card);border-bottom:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-2">
+      <i data-lucide="bot" class="w-5 h-5" style="color:var(--aigc-primary);"></i>
+      <span class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">AIGC Media Hub</span>
+    </div>
+    <div class="flex items-center gap-1">
+      <button class="w-8 h-8 flex items-center justify-center rounded-md hover:opacity-80"><i data-lucide="minus" class="w-4 h-4" style="color:var(--aigc-muted-foreground);"></i></button>
+      <button class="w-8 h-8 flex items-center justify-center rounded-md hover:opacity-80"><i data-lucide="square" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i></button>
+      <button class="w-8 h-8 flex items-center justify-center rounded-md hover:opacity-80"><i data-lucide="x" class="w-4 h-4" style="color:var(--aigc-muted-foreground);"></i></button>
+    </div>
+  </div>
+
+  <!-- ═══ Main Area ═══ -->
+  <div class="flex-1 flex min-h-0">
+
+    <!-- ── ActivityBar ── -->
+    <div class="w-12 shrink-0 flex flex-col items-center py-3 gap-1" style="background:var(--aigc-card);border-right:1px solid var(--aigc-border);">
+      <button class="w-10 h-10 flex items-center justify-center rounded-lg relative" style="background:var(--aigc-sidebar-accent);">
+        <i data-lucide="bot" class="w-5 h-5" style="color:var(--aigc-primary);"></i>
+        <span class="absolute bottom-1 right-1 w-2 h-2 rounded-full" style="background:var(--aigc-state-success);"></span>
+      </button>
+      <button class="w-10 h-10 flex items-center justify-center rounded-lg hover:opacity-80">
+        <i data-lucide="folder" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+      </button>
+      <button class="w-10 h-10 flex items-center justify-center rounded-lg hover:opacity-80">
+        <i data-lucide="search" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+      </button>
+      <div class="flex-1"></div>
+      <button class="w-10 h-10 flex items-center justify-center rounded-lg hover:opacity-80">
+        <i data-lucide="settings" class="w-5 h-5" style="color:var(--aigc-muted-foreground);"></i>
+      </button>
+    </div>
+
+    <!-- ── Sidebar ── -->
+    <div class="w-64 shrink-0 flex flex-col min-h-0" style="background:var(--aigc-sidebar);border-right:1px solid var(--aigc-border);">
+      <!-- Sidebar Header -->
+      <div class="px-4 py-3 shrink-0">
+        <h2 class="text-xs font-semibold uppercase tracking-wider" style="color:var(--aigc-muted-foreground);">AI 服务</h2>
+      </div>
+      <!-- Sidebar Tabs -->
+      <div class="flex shrink-0 px-2" style="border-bottom:1px solid var(--aigc-border);">
+        <button class="flex-1 text-xs py-2 text-center relative truncate" style="color:var(--aigc-primary);font-weight:500;">
+          Provider 列表
+          <span class="absolute bottom-0 left-2 right-2 h-0.5" style="background:var(--aigc-primary);border-radius:1px;"></span>
+        </button>
+        <button class="flex-1 text-xs py-2 text-center hover:opacity-80 truncate" style="color:var(--aigc-muted-foreground);">密钥管理</button>
+      </div>
+      <!-- Provider List -->
+      <div id="ai-providers-list" class="flex-1 overflow-y-auto py-1" data-scroll-region="primary">
+        <!-- ComfyUI (Local) — Active -->
+        <button class="w-full flex items-center gap-2 py-2 px-3 text-left" style="background:var(--aigc-sidebar-accent);">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm truncate" style="color:var(--aigc-foreground);">ComfyUI (本地)</div>
+            <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">在线 · 延迟 12ms</div>
+          </div>
+        </button>
+        <!-- OpenAI -->
+        <button class="w-full flex items-center gap-2 py-2 px-3 text-left hover:opacity-90">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm truncate" style="color:var(--aigc-foreground);">OpenAI</div>
+            <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">在线 · 4 个密钥</div>
+          </div>
+        </button>
+        <!-- Gemini -->
+        <button class="w-full flex items-center gap-2 py-2 px-3 text-left hover:opacity-90">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-success);"></span>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm truncate" style="color:var(--aigc-foreground);">Gemini</div>
+            <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">在线 · 2 个密钥</div>
+          </div>
+        </button>
+        <!-- Stable Diffusion API — Offline -->
+        <button class="w-full flex items-center gap-2 py-2 px-3 text-left hover:opacity-90">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-state-error);"></span>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm truncate" style="color:var(--aigc-foreground);">Stable Diffusion API</div>
+            <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">离线 · 超时</div>
+          </div>
+        </button>
+        <!-- HuggingFace — Not Configured -->
+        <button class="w-full flex items-center gap-2 py-2 px-3 text-left hover:opacity-90">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:var(--aigc-muted-foreground);opacity:0.5;"></span>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm truncate" style="color:var(--aigc-muted-foreground);">HuggingFace</div>
+            <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);opacity:0.7;">未配置</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Center Area ── -->
+    <div class="flex-1 flex flex-col min-h-0">
+      <!-- TabBar -->
+      <div class="h-9 flex items-end shrink-0" style="background:var(--aigc-muted);">
+        <button class="h-full px-4 text-sm flex items-center gap-2 relative truncate" style="color:var(--aigc-foreground);">
+          AI 服务
+          <span class="absolute top-0 left-0 right-0 h-0.5" style="background:var(--aigc-primary);"></span>
+        </button>
+      </div>
+
+      <!-- Content -->
+      <div class="flex-1 flex min-h-0" style="background:var(--aigc-background);">
+        <!-- Left: Provider Cards + Overview -->
+        <div class="flex-1 overflow-y-auto p-4 min-w-0" data-scroll-region="primary">
+          <!-- Section: Configured Providers -->
+          <div class="text-sm font-medium mb-3" style="color:var(--aigc-foreground);">已配置 Provider</div>
+          <div class="grid grid-cols-2 gap-3">
+            <!-- ComfyUI Card -->
+            <div class="rounded-lg p-4" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style="background:linear-gradient(135deg, var(--aigc-primary), var(--aigc-primary-hover));">
+                  <i data-lucide="cpu" class="w-5 h-5" style="color:#fff;"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">ComfyUI</div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">本地实例</div>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-state-success);">
+                  <i data-lucide="check-circle-2" class="w-3 h-3"></i>在线
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mb-3">
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">请求</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">1,234</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">成功率</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-state-success);">99.2%</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">平均延迟</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">1.2s</div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">配置</button>
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">测试连接</button>
+              </div>
+            </div>
+
+            <!-- OpenAI Card -->
+            <div class="rounded-lg p-4" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style="background:linear-gradient(135deg, var(--aigc-state-info), #2563EB);">
+                  <i data-lucide="zap" class="w-5 h-5" style="color:#fff;"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">OpenAI</div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">GPT-4 / DALL-E</div>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-state-success);">
+                  <i data-lucide="check-circle-2" class="w-3 h-3"></i>在线
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mb-3">
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">请求</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">5,678</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">成功率</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-state-success);">98.5%</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">平均延迟</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">2.1s</div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">配置</button>
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">测试连接</button>
+              </div>
+            </div>
+
+            <!-- Gemini Card -->
+            <div class="rounded-lg p-4" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style="background:linear-gradient(135deg, var(--aigc-state-info), var(--aigc-primary));">
+                  <i data-lucide="sparkles" class="w-5 h-5" style="color:#fff;"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">Gemini</div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">Google AI</div>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-state-success);">
+                  <i data-lucide="check-circle-2" class="w-3 h-3"></i>在线
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mb-3">
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">请求</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">3,210</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">成功率</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-state-success);">99.8%</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">平均延迟</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">1.8s</div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">配置</button>
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">测试连接</button>
+              </div>
+            </div>
+
+            <!-- SD API Card — Error -->
+            <div class="rounded-lg p-4" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style="background:linear-gradient(135deg, var(--aigc-state-error), #DC2626);">
+                  <i data-lucide="image" class="w-5 h-5" style="color:#fff;"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">SD API</div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">远程服务</div>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs whitespace-nowrap" style="background:rgba(239,68,68,0.15);color:var(--aigc-state-error);">
+                  <i data-lucide="x-circle" class="w-3 h-3"></i>离线
+                </span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mb-3">
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">请求</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">2,334</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">成功率</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-state-error);">0%</div>
+                </div>
+                <div>
+                  <div class="text-xs truncate" style="color:var(--aigc-muted-foreground);">平均延迟</div>
+                  <div class="text-sm font-medium truncate" style="color:var(--aigc-state-error);">超时</div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">配置</button>
+                <button class="flex-1 text-xs py-1.5 rounded-md truncate" style="background:var(--aigc-primary-muted);color:var(--aigc-primary);">重新连接</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section: Service Overview -->
+          <div class="text-sm font-medium mt-6 mb-3" style="color:var(--aigc-foreground);">服务概览</div>
+          <div id="ai-health-dashboard" class="grid grid-cols-4 gap-3">
+            <div class="rounded-lg p-3 text-center" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="text-xs mb-1 truncate" style="color:var(--aigc-muted-foreground);">总请求数</div>
+              <div class="text-xl font-bold truncate" style="color:var(--aigc-foreground);">12,456</div>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="text-xs mb-1 truncate" style="color:var(--aigc-muted-foreground);">今日</div>
+              <div class="text-xl font-bold truncate" style="color:var(--aigc-primary);">234</div>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="text-xs mb-1 truncate" style="color:var(--aigc-muted-foreground);">成功率</div>
+              <div class="text-xl font-bold truncate" style="color:var(--aigc-state-success);">98.7%</div>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:var(--aigc-card);border:1px solid var(--aigc-border);">
+              <div class="text-xs mb-1 truncate" style="color:var(--aigc-muted-foreground);">活跃 Provider</div>
+              <div class="text-xl font-bold truncate" style="color:var(--aigc-foreground);">3/4</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Provider Detail Panel -->
+        <div id="ai-provider-detail" class="w-96 shrink-0 flex flex-col min-h-0" style="background:var(--aigc-card);border-left:1px solid var(--aigc-border);">
+          <!-- Detail Header -->
+          <div class="h-10 flex items-center justify-between px-4 shrink-0" style="border-bottom:1px solid var(--aigc-border);">
+            <span class="text-sm font-medium truncate" style="color:var(--aigc-foreground);">ComfyUI 配置</span>
+            <div class="flex items-center gap-1">
+              <button class="w-7 h-7 flex items-center justify-center rounded hover:opacity-80">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+              </button>
+              <button class="w-7 h-7 flex items-center justify-center rounded hover:opacity-80">
+                <i data-lucide="x" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+              </button>
+            </div>
+          </div>
+          <!-- Detail Properties -->
+          <div class="flex-1 overflow-y-auto p-4" data-scroll-region="primary">
+            <div class="space-y-4">
+              <!-- Endpoint -->
+              <div>
+                <div class="text-xs mb-1" style="color:var(--aigc-muted-foreground);">端点地址</div>
+                <div class="text-sm font-mono px-3 py-2 rounded-md truncate" style="background:var(--aigc-muted);color:var(--aigc-foreground);border:1px solid var(--aigc-border);">http://localhost:8188</div>
+              </div>
+              <!-- Status -->
+              <div>
+                <div class="text-xs mb-1" style="color:var(--aigc-muted-foreground);">状态</div>
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full" style="background:var(--aigc-state-success);"></span>
+                  <span class="text-sm" style="color:var(--aigc-state-success);">在线</span>
+                </div>
+              </div>
+              <!-- Latency -->
+              <div>
+                <div class="text-xs mb-1" style="color:var(--aigc-muted-foreground);">延迟</div>
+                <div class="text-sm" style="color:var(--aigc-foreground);">12ms</div>
+              </div>
+              <!-- Keys -->
+              <div>
+                <div class="text-xs mb-1" style="color:var(--aigc-muted-foreground);">密钥数</div>
+                <div class="text-sm" style="color:var(--aigc-foreground);">本地无需密钥</div>
+              </div>
+              <!-- Supported Models -->
+              <div>
+                <div class="text-xs mb-2" style="color:var(--aigc-muted-foreground);">支持模型</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs whitespace-nowrap" style="background:var(--aigc-muted);color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border);">SD 1.5</span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs whitespace-nowrap" style="background:var(--aigc-muted);color:var(--aigc-subtle-foreground);border:1px solid var(--aigc-border);">SDXL</span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-primary);border:1px solid var(--aigc-border);">FLUX</span>
+                </div>
+              </div>
+              <!-- Last Check -->
+              <div>
+                <div class="text-xs mb-1" style="color:var(--aigc-muted-foreground);">最后检测</div>
+                <div class="text-sm" style="color:var(--aigc-foreground);">16:45:12</div>
+              </div>
+            </div>
+            <!-- Actions -->
+            <div class="flex flex-col gap-2 mt-6">
+              <button class="w-full text-sm py-2 rounded-md flex items-center justify-center gap-2" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground);">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+                编辑配置
+              </button>
+              <button class="w-full text-sm py-2 rounded-md flex items-center justify-center gap-2" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                测试连接
+              </button>
+              <button class="w-full text-sm py-2 rounded-md flex items-center justify-center gap-2" style="border:1px solid var(--aigc-border-strong);color:var(--aigc-subtle-foreground);">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                查看日志
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Bottom Panel: Logs ═══ -->
+  <div class="h-32 shrink-0 flex flex-col min-h-0" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border);">
+    <!-- Bottom Panel Tabs -->
+    <div class="flex items-center h-8 shrink-0 px-2" style="border-bottom:1px solid var(--aigc-border);">
+      <button class="text-xs px-3 py-1 relative truncate" style="color:var(--aigc-foreground);">
+        日志
+        <span class="absolute bottom-0 left-2 right-2 h-0.5" style="background:var(--aigc-primary);border-radius:1px;"></span>
+      </button>
+      <button class="text-xs px-3 py-1 hover:opacity-80 truncate" style="color:var(--aigc-muted-foreground);">输出</button>
+      <div class="flex-1"></div>
+      <button class="w-6 h-6 flex items-center justify-center hover:opacity-80">
+        <i data-lucide="x" class="w-3.5 h-3.5" style="color:var(--aigc-muted-foreground);"></i>
+      </button>
+    </div>
+    <!-- Log Content -->
+    <div class="flex-1 overflow-y-auto min-h-0 text-xs font-mono px-3 py-1" data-scroll-region="primary">
+      <div class="flex items-center gap-3 py-0.5" style="border-bottom:1px solid var(--aigc-border-subtle);">
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:70px;">16:45:12</span>
+        <span class="shrink-0 px-1.5 py-0 rounded text-xs whitespace-nowrap" style="color:var(--aigc-state-success);background:var(--aigc-primary-muted);">GET</span>
+        <span class="flex-1 min-w-0 truncate" style="color:var(--aigc-foreground);">/api/v1/generate</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-success);">200</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">ComfyUI</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">1.2s</span>
+      </div>
+      <div class="flex items-center gap-3 py-0.5" style="border-bottom:1px solid var(--aigc-border-subtle);">
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:70px;">16:45:08</span>
+        <span class="shrink-0 px-1.5 py-0 rounded text-xs whitespace-nowrap" style="color:var(--aigc-state-success);background:var(--aigc-primary-muted);">POST</span>
+        <span class="flex-1 min-w-0 truncate" style="color:var(--aigc-foreground);">/api/v1/chat/completions</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-success);">200</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">OpenAI</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">2.3s</span>
+      </div>
+      <div class="flex items-center gap-3 py-0.5" style="border-bottom:1px solid var(--aigc-border-subtle);">
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:70px;">16:44:55</span>
+        <span class="shrink-0 px-1.5 py-0 rounded text-xs whitespace-nowrap" style="color:var(--aigc-state-error);background:rgba(239,68,68,0.15);">POST</span>
+        <span class="flex-1 min-w-0 truncate" style="color:var(--aigc-foreground);">/api/v1/generate</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-error);">504</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">SD API</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-error);">超时</span>
+      </div>
+      <div class="flex items-center gap-3 py-0.5" style="border-bottom:1px solid var(--aigc-border-subtle);">
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:70px;">16:44:30</span>
+        <span class="shrink-0 px-1.5 py-0 rounded text-xs whitespace-nowrap" style="color:var(--aigc-state-success);background:var(--aigc-primary-muted);">GET</span>
+        <span class="flex-1 min-w-0 truncate" style="color:var(--aigc-foreground);">/api/v1/models</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-success);">200</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">Gemini</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">0.8s</span>
+      </div>
+      <div class="flex items-center gap-3 py-0.5">
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:70px;">16:44:12</span>
+        <span class="shrink-0 px-1.5 py-0 rounded text-xs whitespace-nowrap" style="color:var(--aigc-state-success);background:var(--aigc-primary-muted);">POST</span>
+        <span class="flex-1 min-w-0 truncate" style="color:var(--aigc-foreground);">/api/v1/embeddings</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-state-success);">200</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">OpenAI</span>
+        <span class="shrink-0 whitespace-nowrap" style="color:var(--aigc-muted-foreground);">0.5s</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ StatusBar ═══ -->
+  <div class="h-7 flex items-center justify-between px-3 shrink-0" style="background:var(--aigc-card);border-top:1px solid var(--aigc-border);">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full" style="background:var(--aigc-state-success);"></span>
+        <span class="text-xs" style="color:var(--aigc-muted-foreground);">已连接</span>
+      </div>
+      <span class="text-xs" style="color:var(--aigc-muted-foreground);">3/4 Provider 在线</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-xs" style="color:var(--aigc-muted-foreground);">今日请求: 234</span>
+      <span class="text-xs" style="color:var(--aigc-muted-foreground);">v0.9.0</span>
+    </div>
+  </div>
+
+</main>
+
+<style>
+  /* Hover states for interactive elements */
+  [class*="hover\\:opacity-80"]:hover { opacity: 0.8; }
+  [class*="hover\\:opacity-90"]:hover { opacity: 0.9; }
+  /* Sidebar item hover */
+  #ai-providers-list button:not([style*="background"]):hover {
+    background: var(--aigc-sidebar-accent);
+  }
+  /* Provider card hover */
+  .grid > .rounded-lg:hover {
+    border-color: var(--aigc-border-strong);
+  }
+  /* Scrollbar styling for dark theme */
+  [data-scroll-region]::-webkit-scrollbar { width: 6px; }
+  [data-scroll-region]::-webkit-scrollbar-track { background: transparent; }
+  [data-scroll-region]::-webkit-scrollbar-thumb { background: var(--aigc-border-strong); border-radius: 3px; }
+  [data-scroll-region]::-webkit-scrollbar-thumb:hover { background: var(--aigc-muted-foreground); }
+</style>
+
+<script>lucide.createIcons();</script>
+</body>
+</html>

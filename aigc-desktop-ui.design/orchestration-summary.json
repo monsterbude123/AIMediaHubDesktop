@@ -1,0 +1,88 @@
+{
+  "project": {
+    "name": "AIGC Media Hub 桌面端 UI",
+    "deviceType": "desktop",
+    "intentProfile": {
+      "caseFamily": "free_exploration",
+      "routingReason": "Desktop app UI redesign, no existing .design project, no Design Library, free exploration with Trae IDE reference style"
+    },
+    "styleDefinitionBrief": "Dark IDE-style desktop workbench. 3-tier surface depth (background #0B0E14 → card #11151C → elevated #191E28). Emerald green primary (#22C55E). Inter + JetBrains Mono typography. Subtle borders, no heavy shadows on static panels. Trae IDE inspired clean professional density.",
+    "creativeRecipe": {
+      "businessTone": "Professional AIGC media management desktop tool for creators and technicians",
+      "layoutArchetype": "IDE workbench — ActivityBar + Sidebar + TabEditor + BottomPanel + StatusBar",
+      "visualSignature": "Dark theme with high-contrast layers, emerald green accent, refined borders and spacing, Trae IDE-like clean professionalism",
+      "densityTarget": "dense",
+      "avoidOneThing": "Flat featureless surfaces — every panel must have clear background hierarchy and border separation"
+    },
+    "cssPreflightEvidence": {
+      "applies": true,
+      "status": "passed",
+      "command": "node {SKILL_DIR}/script/fill-html-head.mjs colors_and_type.css .preflight/preflight.html --title=Preflight --lang=zh-CN --prefix=aigc",
+      "brandPrefix": "aigc",
+      "checks": {
+        "themeVars": "present",
+        "semanticTokenFallback": "present",
+        "themeInline": "present",
+        "tailwindCdn": "present",
+        "htmlClass": "present",
+        "semanticMappings": "resolved"
+      },
+      "retryCount": 0,
+      "blockingReason": null
+    },
+    "sharedProjectShellContract": {
+      "shellType": "ide-workbench",
+      "persistentElements": [
+        "TitleBar (h-11, 44px, bg-card, top)",
+        "ActivityBar (w-12, 48px, bg-card, left)",
+        "StatusBar (h-7, 28px, bg-card, bottom)"
+      ],
+      "primaryColorSystem": "Single emerald green primary hue for active states, CTAs, and indicators",
+      "typeStack": "Inter for UI text, JetBrains Mono for code/data",
+      "radiusScale": "sm:4px, md:6px, lg:8px, xl:12px",
+      "surfaceDepthModel": "3-tier: background → card → elevated, separated by 1px borders using --aigc-border",
+      "alignmentRhythm": "8px base grid, panels separated by border not spacing"
+    },
+    "contextReadBudget": {
+      "workflowFileReadLimit": 1,
+      "largeWorkflowFilesCachedInSummary": [],
+      "restoreInputsCached": [],
+      "subAgentReadsFullSummary": false
+    }
+  },
+  "pages": [
+    {
+      "nodeId": "page-workbench",
+      "htmlSrc": "pages/workbench.html",
+      "title": "工作台主视图",
+      "writeMode": "SectionPlanThenWrite",
+      "viewportMode": "app-shell",
+      "sections": ["titlebar", "activitybar", "sidebar", "tabbar", "content", "bottompanel", "statusbar"],
+      "chartsRequired": false,
+      "domIdsRequired": ["activitybar-assets", "activitybar-models", "sidebar-tab-explorer", "sidebar-tab-filter", "tab-asset-tab", "tab-models-tab", "bottom-tab-logs", "bottom-tab-problems", "bottom-tab-queue"],
+      "mobileNavigation": { "required": false, "appliesToThisPage": false }
+    },
+    {
+      "nodeId": "page-welcome",
+      "htmlSrc": "pages/welcome.html",
+      "title": "欢迎页",
+      "writeMode": "SectionPlanThenWrite",
+      "viewportMode": "app-shell",
+      "sections": ["titlebar", "activitybar", "sidebar", "welcome-content", "statusbar"],
+      "chartsRequired": false,
+      "domIdsRequired": ["welcome-quick-open-assets", "welcome-quick-open-models", "welcome-recent-item"],
+      "mobileNavigation": { "required": false, "appliesToThisPage": false }
+    },
+    {
+      "nodeId": "page-assets",
+      "htmlSrc": "pages/assets.html",
+      "title": "资产管理视图",
+      "writeMode": "SectionPlanThenWrite",
+      "viewportMode": "app-shell",
+      "sections": ["titlebar", "activitybar", "sidebar", "tabbar", "assets-toolbar", "assets-gallery", "assets-metadata", "bottompanel", "statusbar"],
+      "chartsRequired": false,
+      "domIdsRequired": ["assets-gallery-grid", "assets-toolbar-view-toggle", "assets-metadata-panel"],
+      "mobileNavigation": { "required": false, "appliesToThisPage": false }
+    }
+  ]
+}

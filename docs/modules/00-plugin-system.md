@@ -3,14 +3,15 @@
 > **版本**: v3.0.0-alpha.9  
 > **依赖**: 无（平台基础模块）  
 > **被依赖**: 资产管理、AI服务、任务队列、标签系统、共享模块、Workbench App Shell（10-app-shell）  
-> **实施状态**: 🟢 已实现 — 01-scaffold-foundation 完成（Review 4.580/5 CONDITIONAL PASS）。PluginRegistry（扫描/启用/禁用/重扫）+ 6 REST 端点 + SSE 事件流 + plugin_registry 表 migration + 前端 PluginManager + PluginOutlet + pluginStore。  
+> **实施状态**: 🟢 已实现 — 01-scaffold-foundation 完成（Review 4.580/5 CONDITIONAL PASS）。PluginRegistry（扫描/启用/禁用/重扫）+ 6 REST 端点 + SSE 事件流 + plugin_registry 表 migration + 前端 PluginManager + PluginOutlet + pluginStore。26-ui-redesign 新增 PluginSidebar + PluginDetailPanel 独立模块 UI（B 级）。  
 > **10-app-shell 关系**: `moduleRegistryStore`（Workbench 模块注册）与 `pluginStore`（插件管理）职责不同：前者管理业务模块向 Workbench 容器的注册（ModuleDef），后者管理插件的启用/禁用生命周期。两者独立运行，无直接依赖。
+> **26-ui-redesign 增量**: 🟢 PluginSidebar（插件列表 + 搜索/筛选）+ PluginDetailPanel（插件详情 + 启用/禁用/配置）完整 UI（B 级），通过 `module-registry.tsx` 注册为 Workbench 模块
 
 ## §0 摘要
 
 - **功能**: 插件生命周期管理（扫描/启用/禁用/重扫）+ manifest 解析 + 6 REST 端点 + SSE 事件流 + plugin_registry 表
 - **职责**: 平台扩展机制；不执行插件业务逻辑；不管理插件通信
-- **状态**: 🟢 已实现（01-scaffold-foundation, Review 4.580/5 CONDITIONAL PASS）
+- **状态**: 🟢 已实现（01-scaffold-foundation, Review 4.580/5 CONDITIONAL PASS + 26-ui-redesign PluginSidebar/PluginDetailPanel B 级 UI）
 - **DoD**: manifest 校验 + 持久化 + 标签维度注册 + UI 贡献点 + 隔离数据目录
 
 > **何时读**: 写插件 / 理解 SDK 边界 / 排查插件注册问题

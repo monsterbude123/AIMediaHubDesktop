@@ -3,15 +3,16 @@
 > **版本**: v3.0.0-alpha.20  
 > **依赖**: 04-tag-system（复用 tags 主表）、03-task-queue（复用下载）、01-asset-management（复用 Storage trait）  
 > **被依赖**: 07-comfyui-integration（消费模型选择 API + 依赖图）、modelscope-assistant skill（共享 DB）  
-> **实施状态**: 📐 Plan 阶段已完成 — proposal + spec + contract + design + tasks 全部产出，35 task 按 7 capability 拆分  
+> **实施状态**: 📐 Plan 阶段已完成 — proposal + spec + contract + design + tasks 全部产出，35 task 按 7 capability 拆分。26-ui-redesign 新增 ModelDetailRightPanel + ModelSidebar 前端 UI 增强（B 级）。  
 > **DOC SYNC #1 (2026-07-06)**: 初始模块文档 — Plan 阶段知识回流至持久文档层  
+> **26-ui-redesign 增量 (2026-07-21)**: 🟢 ModelDetailRightPanel（模型详情面板）+ ModelSidebar（模型列表侧边栏）完整 UI（B 级），通过 `module-registry.tsx` 注册为 Workbench 模块
 > **Workbench 接入**: icon=Boxes, order=60, B→A 级（Phase 1 = B 级，Phase 3 = A 级）
 
 ## §0 摘要
 
 - **功能**: 模型管理（跨盘符索引 / BLAKE3+SHA256 / 7 维度评分 / 依赖图 / 推荐 / 冷热分层 / 下载）
 - **职责**: AIGC 模型全生命周期管理
-- **状态**: 📐 Plan 完成（35 task / 7 capability / ~14-19 天）；等待 Implement 委派
+- **状态**: 📐 Plan 完成（35 task / 7 capability / ~14-19 天）+ 🟢 26-ui-redesign 前端 UI 增强（ModelDetailRightPanel + ModelSidebar B 级）
 - **DoD**: 8 张新表 + ModelsPage（B 级）+ 12 UI 组件 + 10 service
 
 > **何时读**: 实施 09 / 接入模型下载 / 实现依赖图 / 实现推荐
@@ -24,6 +25,7 @@
 
 **做什么**:
 - 跨盘符索引本地 AI 模型文件（Checkpoint / LoRA / VAE / TTS / LLM / Embedding / Upscaler / ControlNet / IPAdapter）
+- **root_path 配置**：模型下载根目录通过 `config.toml` `[models]` section 配置（默认 `dirs::data_dir()/AIGCMediaDesktop/models`），运行时可通过 `GET/PUT /api/v1/config/models` 读写，SettingsPage 的 `存储与挂载` → `默认模型目录` 已连通 API
 - BLAKE3 主 + SHA256 兼容的互斥双列 hash，三级跳过策略（mtime → size → hash）
 - 7 维度质量评分（overall / image_quality / speed / style_consistency / prompt_adherence / versatility / community_rating）
 - 1:N capabilities 结构化标签（text_to_image / image_to_image / inpainting / ...）

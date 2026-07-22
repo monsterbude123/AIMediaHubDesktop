@@ -1,8 +1,9 @@
 # AIGC Media Hub v3 — 模块布局全景图
 
-> **版本**: v3.0.0-alpha.27
-> **日期**: 2026-07-12
+> **版本**: v3.0.0-alpha.28
+> **日期**: 2026-07-22
 > **核心理念**: 平台是壳（资产/AI路由/任务队列/标签体系），插件是肉（剧本创作台/视频编辑/无限画布/...），零侵入扩展
+> **平台能力清单**: 资产管理（CRUD+扫描）/ AI 路由（OpenAI 兼容）/ 任务队列（SSE）/ 标签体系 / **重复检测 ([25-asset-deduplication](specs/changes/25-asset-deduplication/proposal.md), SHA256 file_hash 分组去重)**
 
 ---
 
@@ -18,12 +19,12 @@
 | Phase 3: Spec | 15 / 16 | ✅ Spec |
 | Phase 3.5: Prototype | 10 / 02 | ✅ 原型 |
 | Phase 4: Contract | 15 / 16 | ✅ Contract |
-| Phase 5: Plan | 15 | 🟢 Plan |
-| Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 + 21 | 🟢 合并执行中 |
-| Phase 5.6: Closure-Define | 15 + 21 | ✅ closure-checklist |
-| Phase 6: Implement | 09（等待）+ 15（临界） | 🟡 准备就绪 |
-| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ APPROVE |
-| Phase 7.5: DOC SYNC #2 | **21** | ✅ 5 持久化文档 + 1 模块 §实施状态 + 索引重建 |
+| Phase 5: Plan | 15 / **25** | 🟢 Plan |
+| Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 + 21 + **25** + **26** | 🟢 合并执行中 |
+| Phase 5.6: Closure-Define | 15 + 21 + **25** | ✅ closure-checklist |
+| Phase 6: Implement | 09（等待）+ 15（临界）+ **25** + **26** | 🟢 **25 Code 完成**（Phase A 后端 + Phase B 前端 + Phase C E2E 骨架）+ **26 Code 完成**（66 files, 1702+/2055-）|
+| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21 / 25** / **26** | ✅ APPROVE / ⏳ 25 + 26 待 Review |
+| Phase 7.5: DOC SYNC #2 | **21 / 25** | ✅ 5 持久化文档 + 1 模块 §实施状态 + 索引重建 |
 | Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ Accept |
 | Phase 9: Archive | 02 / 03 / 10 / 12 / 15 / 18 / 19 / **21** | 📦 已归档 11 个 |
 
@@ -88,6 +89,7 @@
 │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐      │     │
 │  │  │ 资产管理  │ │ AI服务    │ │ 任务队列  │ │ 标签系统  │      │     │
 │  │  │ Service  │ │ Service  │ │ Service  │ │ Service  │      │     │
+│  │  │ + dedupe │ │           │ │           │ │           │      │     │  ← 25 增量
 │  │  └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘      │     │
 │  │       │             │             │             │           │     │
 │  │  ┌────┴─────┐  ┌───┴──────┐  ┌───┴──────┐                 │     │
@@ -223,96 +225,100 @@ Agent 体系不是独立于插件体系的新系统，而是对现有插件体�
 
 > **决策依据**: ADR-019 参考 REASONIX 7 分区方案；ADR-020 状态管理 5 Store 拆分；ADR-021 OKLCH 暗色优先 + 工业克制风格。  
 > **参考来源**: [REASONIX 综合集成报告](references/REASONIX/comprehensive-integration-report.md) §4  
-> **当前形态**: AppShell 布局（TitleBar + Sidebar + 主内容区 + StatusBar），7 分区方案渐进演进。
+> **当前形态**: ActivityBar 垂直导航 + Workbench 多模块布局（ActivityBar + TitleBar + Sidebar + WorkbenchArea + RightPanel + BottomPanel + StatusBar），26-ui-redesign 完成全局 UI 翻新。
+> 
+> **2026-07-21 (26-ui-redesign)**: ActivityBar 图标导航替代 TitleBar 模块标签；Sidebar 树形目录实现；RightPanel 属性面板全新实现；设计 Token 从 OKLCH 迁移到 Tailwind v4 @theme CSS 变量；Tasks/Tags/AI-Services 模块从 C 级占位升级为 B 级完整 UI；全局字体 Inter + JetBrains Mono。
 
 AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token 体系，适配 AIGC 资产管理场景。核心原则：**分区独立订阅、暗色优先、工业克制、内联交互**。
 
 ### 3.1 目标 7 分区布局方案
 
 ```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│ TitleBar                                                           [─] [□] [×]│
-│ [🏠资产] [🤖AI服务] [📋任务] [🏷标签] [🔌插件] [⚙设置]        [DeepSeek-V3 ▼] │
-├──────────┬────────────────────────┬────────────────────┬──────────────────────┤
-│AssetPanel│   PreviewPanel (flex)  │  AgentPanel (320px)│  DetailPanel (260px) │
-│(260px)   │                        │                    │                      │
-│          │                        │ [💬 Chat] [📋Todo] │ [📋属性][🏷标签][🤖AI]  │
-│ 🔍 搜索   │  ┌──────────────────┐ │                    │                      │
-│ ──────── │  │                  │ │ ────────────────── │  📋 文件属性           │
-│          │  │                  │ │                    │  文件名: gen_001.png   │
-│ 📂 本地存储│  │   资产预览区域    │ │ Agent 正在分析...   │  尺寸: 1024×1024      │
-│  ├ 📁角色 │  │   (图片/视频/3D) │ │                    │  格式: PNG            │
-│  │ ├ gen01│  │                  │ │ 这张图使用了       │  大小: 2.3MB          │
-│  │ └ gen02│  └──────────────────┘ │ SD XL 模型,        │                       │
-│  ├ 📁场景 │                        │ prompt 是...       │  🏷 标签              │
-│  └ 📁风格 │  [←] [→] [↻] [🔍]    │                    │  [角色:主角] [场景:城市]│
-│          │                        │ ────────────────── │  [风格:赛博朋克]       │
-│ 📂 SFTP  │                        │ @agent 分析这张图  │                       │
-│ ──────── │                        │ [输入...]    [发送] │  🤖 AI 元数据          │
-│ + 挂载存储│                        │                    │  Model: SD XL         │
-│          │                        │                    │  Seed: 1234567890     │
-│          │                        │                    │  Steps: 30            │
-├──────────┴────────────────────────┴────────────────────┴──────────────────────┤
-│ BottomPanel (可折叠)                                            [∧ 折叠]       │
-│ [📋任务队列] [📊进度] [📜日志] [🔍产出]                                          │
-│ ┌───────────────────────────────────────────────────────────────────────────┐ │
-│ │ 任务ID        │ 类型    │ 状态      │ 进度  │ 模型          │ 创建时间      │ │
-│ │ task_001      │ 文生图   │ ✅ 完成   │ 100%  │ SD XL        │ 2分钟前       │ │
-│ │ task_002      │ 图生视频 │ 🔄 处理中 │ 67%   │ Wan2.1       │ 5分钟前       │ │
-│ │ task_003      │ TTS     │ ⏳ 排队中 │ 0%    │ CosyVoice    │ 10分钟前      │ │
-│ └───────────────────────────────────────────────────────────────────────────┘ │
-├───────────────────────────────────────────────────────────────────────────────┤
-│ StatusBar                                                                     │
-│ 🟢 已连接 │ 资产 1,247 │ DeepSeek-V3 │ 任务队列 2/5 │ 缓存 82% │ Ln 12        │
-└───────────────────────────────────────────────────────────────────────────────┘
+┌──┬───────────────────────────────────────────────────────────────────────────────┐
+│Ａ│ TitleBar                                                        [─] [□] [×] │
+│ｃ│ [🔍 Ctrl+K 搜索资产...]                                     [右侧窗口控件]      │
+│ｔ├──────────┬────────────────────────┬────────────────────┬──────────────────────┤
+│ｉ│Sidebar   │  WorkbenchArea        │  RightPanel        │                      │
+│ｖ│(256px)   │  ┌──────────────────┐ │  (384px)           │                      │
+│ｉ│          │  │WorkbenchTabBar   │ │                    │                      │
+│ｔ│ [📂资源] │  │[🏠资产] [任务详情]│ │  📋 属性            │                      │
+│ｙ│ [🔍筛选] │  ├──────────────────┤ │  ───────────       │                      │
+│Ｂ│          │  │                  │ │  文件名: gen_01    │                      │
+│ａ│ 📂 本地   │  │   模块内容区域    │ │  尺寸: 1024×1024  │                      │
+│ｒ│  ├ 📁角色 │  │   (TabPane)     │ │  格式: PNG        │                      │
+│  │  │ ├ gen01│  │                  │ │  大小: 2.3MB     │                      │
+│  │  │ └ gen02│  │  资产卡片网格     │ │                    │                      │
+│  │  ├ 📁场景 │  │  或其他模块视图   │ │  🏷 标签            │                      │
+│  │  └ 📁风格 │  │                  │ │  [角色:主角] [场景]│                      │
+│  │          │  └──────────────────┘ │                    │                      │
+│  │ 📂 SFTP  │                       │  🤖 AI 元数据       │                      │
+│  │ + 挂载   │  [空状态]             │  Model: SD XL       │                      │
+│  └──────────┴────────────────────────┴────────────────────┴──────────────────────┤
+│ BottomPanel (可折叠)                                            [∧ 折叠]         │
+│ [📋任务队列] [📊日志] [⚠问题]                                                │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │  17:01:23 INFO  扫描完成: 发现 1247 个资产                                  │ │
+│ │  17:00:45  OK   模型 SD XL 加载成功                                         │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+├──────────────────────────────────────────────────────────────────────────────────┤
+│ StatusBar                                                                        │
+│ 🟢 已连接 │ 资产 1,247 │ DeepSeek-V3 │ 任务队列 2/5 │ Ln 12                      │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 3.2 七分区对照表
+### 3.2 六分区对照表（post-26-ui-redesign）
 
-| 分区 | 宽度 | 职责 | 对应组件 |
-|------|------|------|----------|
-| **TitleBar** | 全宽 44px | 功能模块切换（资产/AI服务/任务/标签/插件/设置）+ 模型选择 | `TitleBar.tsx` |
-| **AssetPanel** | 260px | 存储挂载树 + 标签分类筛选 + 搜索 | `AssetPanel.tsx` → `StorageTree.tsx` |
-| **PreviewPanel** | flex | 资产预览区域（图片/视频/3D），多 Tab 资产切换 | `AssetPreview.tsx` + `AssetTabBar.tsx` |
-| **AgentPanel** | 320px | AI 对话（Chat + Todo Tab）、@asset 引用、/skill 命令 | `AgentChat.tsx` + `AgentComposer.tsx` |
-| **DetailPanel** | 260px | 文件属性、标签编辑、AI 元数据（三 Tab） | `DetailPanel.tsx` → `MetadataPanel.tsx` + `TagEditor.tsx` |
-| **BottomPanel** | 200px（可折叠） | 任务队列 / 进度 / 日志 / 产出（四 Tab） | `BottomPanel.tsx` → `TaskQueuePanel.tsx` + `TaskProgressPanel.tsx` |
+| 分区 | 宽度/高度 | 职责 | 对应组件 |
+|------|----------|------|----------|
+| **ActivityBar** | 48px 全高 | 模块切换图标导航 + 竖条激活指示器 | `ActivityBar.tsx` |
+| **TitleBar** | 全宽 44px | 搜索框 + 窗口控制 | `TitleBar.tsx` |
+| **Sidebar** | 256px（可折叠） | 模块侧边栏（资源浏览器/筛选/维度树等），多 Tab 切换 | `Sidebar.tsx` + `SidebarContent.tsx` + `SidebarHeader.tsx` + `SidebarTabBar.tsx` |
+| **WorkbenchArea** | flex | 模块主内容区（TabPane），含 WorkbenchTabBar 标签页 | `WorkbenchArea.tsx` + `WorkbenchTabBar.tsx` |
+| **RightPanel** | 384px（可折叠） | 属性/详情面板（资产详情/任务详情/标签详情/Provider 配置等），随模块切换 | `RightPanel.tsx` |
+| **BottomPanel** | 200px（可折叠） | 任务队列/日志/问题（三 Tab）+ 终端/输出（预留） | `BottomPanel.tsx` + `BottomPanelContent.tsx` + `BottomPanelTabBar.tsx` |
 | **StatusBar** | 全宽 28px | 连接状态、资产数、当前模型、队列状态 | `StatusBar.tsx` |
 
-### 3.3 设计 Token — OKLCH 色彩系统 + 暗色优先
+### 3.3 设计 Token — Tailwind v4 @theme 语义体系（post-26-ui-redesign）
 
-采纳 REASONIX 的 OKLCH 色彩系统与"工业克制"风格（ADR-021）。核心原则：
-- **暗色默认 + 亮色覆盖**：创作者长时间盯屏幕，暗色减少眼疲劳
-- **面板层次靠背景色而非阴影**：`bg → bg-soft → bg-elev → bg-elev-2` 四级递进（OKLCH 260 hue）
+采纳 Tailwind v4 `@theme` 块作为设计 Token 载体，从 OKLCH 原始变量迁移到语义化 Token 体系。核心原则：
+- **暗色默认**：创作者长时间盯屏幕，暗色减少眼疲劳（基底 `#0B0E14`）
+- **面板层次靠背景色**：`background → card → sidebar → muted → elevated → subtle` 六级递进
 - **单色 Lucide 图标**：依赖 `lucide-react`，标签可半彩色区分维度
 
-**核心变量**（OKLCH 格式，hue=260 蓝灰）：`--bg` (0.15) / `--bg-soft` (0.18) / `--bg-elev` (0.22) / `--bg-elev-2` (0.26) / `--fg` (0.90) / `--fg-dim` (0.65) / `--fg-faint` (0.45) / `--accent` (0.65, 0.20) / `--accent-soft` (0.25, 0.10)。
+**核心语义 Token**（定义在 `src/index.css` `@theme` 块）：
+- 背景层级: `--color-background: #0B0E14`, `--color-card: #11151C`, `--color-sidebar: #0F1218`, `--color-muted: #161B24`
+- 表面变体: `--color-elevated: #191E28`, `--color-subtle: #1E2430`, `--color-hover: rgba(255,255,255,0.04)`, `--color-active: rgba(255,255,255,0.06)`
+- 边框: `--color-border: #1E2430`, `--color-border-subtle: #161B24`, `--color-border-strong: #2A3140`
+- 状态色: `--color-state-success: #22C55E`, `--color-state-warning: #F59E0B`, `--color-state-error: #EF4444`, `--color-state-info: #3B82F6`
+- Primary: `--color-primary: #8B5CF6`, `--color-primary-hover: #A78BFA`, `--color-primary-muted: rgba(139,92,246,0.15)`
+- 字体: `--font-sans: 'Inter'`, `--font-mono: 'JetBrains Mono'`
 
-**AIGC 专属扩展**：`--asset-card-bg` / `--tag-chip-bg` (200 hue) / `--task-processing` (220) / `--task-completed` (150 绿) / `--task-failed` (25 红)。
+**组件引用规则**: 所有颜色必须走 Tailwind 语义类（`bg-background`, `text-muted-foreground`, `border-border`），禁止在 JSX 中硬编码色值。
 
-**主题策略**: 3 套主题（Dark / Light / Aubergine），3 级字号缩放（小/标准/大）。
+### 3.4 状态管理 — Zustand Store 体系（post-26-ui-redesign）
 
-### 3.4 状态管理 — 5 Store 拆分
-
-依据 ADR-020，采用 Zustand 5 + React Query 拆分策略，避免交叉重渲染：
+采用 Zustand 5 + React Query 拆分策略，避免交叉重渲染：
 
 | Store | 职责 | 关键字段 | 技术 |
 |-------|------|----------|------|
-| `layout.ts` | 纯几何状态 | `assetPanelWidth` / `agentPanelWidth` / `detailPanelWidth` / `bottomPanelHeight` | Zustand |
-| `assetCache.ts` | 资产元数据缓存（LRU + DOM 缓存策略）| `entries: Map` / `activeAssetId` / `maxDomTabs: 3` | Zustand |
-| `panels.ts` | 面板展开/折叠 + Tab 切换 + TitleBar 模式 | `bottomPanelOpen` / `bottomPanelTab` / `detailPanelTab` / `titleBarMode` | Zustand |
-| `assetTabs.ts` | 打开的资产 Tab + 活跃 Tab + 脏标记 | `openAssets[]` / `activeAsset` / `dirtyFlags` / `previewCache` | Zustand |
-| `taskStore.ts` | 任务队列数据（SSE 实时更新 + 乐观更新）| 委托给 React Query | `@tanstack/react-query` |
-
-**DOM 缓存策略**: 活跃 Tab `display:block` 完整渲染；后台 Tab（最多 2 个）`display:none` 保留 DOM；冷 Tab（其余）卸载 DOM 保留元数据，切换时重建。
+| `layoutStore.ts` | 工作台几何状态 + 面板可控性 | `sidebarOpen` / `rightPanelOpen` / `bottomPanelOpen` / `bottomPanelHeight` / `sidebarWidth` / `rightPanelWidth` / `sidebarTabs` / `rightPanelComponent` | Zustand (persist) |
+| `moduleRegistryStore.ts` | 模块注册与路由 | `modules: Map<id, ModuleDef>` / `activeModuleId` / `openTabIds` / `activeTabId` | Zustand |
+| `useAiServiceStore.ts` | AI 服务 Provider 管理（26 新建） | Provider 列表 / 状态 / 密钥管理 | Zustand |
+| `useTagStore.ts` | 标签维度与标签数据（26 新建） | 维度树 / 标签列表 / 自动规则 | Zustand |
+| `useTaskStore.ts` | 任务队列数据（26 新建） | 任务列表 / SSE 进度 / 筛选/排序 | Zustand |
+| `usePluginStore.ts` | 插件启用/禁用状态 | 插件列表 / 启用状态 | Zustand |
+| `useAppConfigStore.ts` | 应用级配置（主题/字体/模块开关） | 主题 / 字体 / 业务设置 | Zustand (persist → localStorage) |
+| `useAssetStore.ts` | 资产列表/扫描状态 | 资产缓存 / 扫描进度 | Zustand + React Query |
+| `useModelStore.ts` | 模型管理数据 | 模型列表 / 评分 / 依赖 | Zustand + React Query |
+| `useDiagnosticStore.ts` | 诊断数据与健康检查 | 健康项 / 指标 / 历史 | Zustand + React Query |
 
 ### 3.5 关键决策
 
 | ADR | 决策 | 说明 |
 |-----|------|------|
-| **ADR-019** | UI 布局参考 REASONIX 7 分区方案 | AssetPanel \| PreviewPanel \| AgentPanel \| DetailPanel \| BottomPanel \| TitleBar \| StatusBar；替代方案为传统两栏（sidebar + content）或单页全屏；理由：同时展示资产、AI 对话、属性，无需切换视图 |
-| **ADR-020** | 状态管理 5 Store 拆分策略 | layout / assetCache / panels / assetTabs / taskStore（react-query）；理由：避免交叉重渲染，精确订阅 |
-| **ADR-021** | 设计 Token 采用 OKLCH 暗色优先 + 工业克制风格 | 从 REASONIX UI_UX_DESIGN_PURE.md 迁移核心变量，3 套主题（Dark/Light/Aubergine） |
+| **ADR-019** | UI 布局 ActivityBar 垂直导航 + 6 分区方案 | ActivityBar(48px) \| Sidebar(256px) \| WorkbenchArea \| RightPanel(384px) \| BottomPanel(200px) \| TitleBar(44px) \| StatusBar(28px)；模块通过 module-registry.tsx 注册，ActivityBar 图标切换模块，Sidebar 随模块 Tab 切换 |
+| **ADR-020** | 状态管理 10 Store 拆分策略 | layoutStore / moduleRegistryStore / useAiServiceStore / useTagStore / useTaskStore / usePluginStore / useAppConfigStore / useAssetStore / useModelStore / useDiagnosticStore；理由：避免交叉重渲染，精确订阅 |
+| **ADR-021** | 设计 Token 采用 Tailwind v4 @theme 语义体系 | 从 REASONIX OKLCH 迁移到 @theme CSS 变量，32 个 Token（背景 6 + 表面 4 + 边框 3 + 状态 4 + Primary 3 + 字体 2 + 其他），26-ui-redesign 执行 |
 
 ---
 
@@ -373,18 +379,19 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 | 编号 | 模块 | 文档 | 核心业务流 |
 |------|------|------|------------|
 | 0 | 插件系统 | — | 详见 §4.1：扫描→注册→启用→路由挂载→事件通知 |
-| 1 | 资产管理 | [01-asset-management.md](modules/01-asset-management.md) | 挂载存储→扫描文件→提取元数据/缩略图→写入 assets/aigc_meta→SSE 进度推送；[ADDITIVE 03] 含默认挂载点保护（is_default 字段 + 启动自动创建 + 不可删除） | ✅ 已完成 (02-asset-management 4.71/5.0 A级 + 03-default-asset-mount 4.43/5.0 B级，双 change 全部实现) |
-| 2 | AI 服务配置 | [02-ai-services.md](modules/02-ai-services.md) | 配置 OpenAI 兼容端点→加密存储 API Key→Key 轮询策略→模型自动发现→供任务队列消费 |
-| 3 | 任务队列 | [03-task-queue.md](modules/03-task-queue.md) | 插件提交→入队→Worker 消费→状态变更 SSE 广播→完成/失败→产出自动入库 |
-| 4 | 标签系统 | [04-tag-system.md](modules/04-tag-system.md) | 平台预置 system 维度 + 插件注册 app:{id} 维度→多维打标（手动/自动/AI）→筛选资产 |
+| 1 | 资产管理 | [01-asset-management.md](modules/01-asset-management.md) | 挂载存储→扫描文件→提取元数据/缩略图→写入 assets/aigc_meta→SSE 进度推送；[ADDITIVE 03] 含默认挂载点保护（is_default 字段 + 启动自动创建 + 不可删除）；[26-ui-redesign] AssetDetailRightPanel + AssetCard Badge + Sidebar 增强 | ✅ 已完成 (02-asset-management 4.71/5.0 A级 + 03-default-asset-mount 4.43/5.0 B级 + 26-ui-redesign 前端增强) |
+| 2 | AI 服务配置 | [02-ai-services.md](modules/02-ai-services.md) | 配置 OpenAI 兼容端点→加密存储 API Key→Key 轮询策略→模型自动发现→供任务队列消费；[26-ui-redesign] ProviderListSidebar + KeyManagementSidebar + ProviderDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 04-ai-services |
+| 3 | 任务队列 | [03-task-queue.md](modules/03-task-queue.md) | 插件提交→入队→Worker 消费→状态变更 SSE 广播→完成/失败→产出自动入库；[26-ui-redesign] CategoryListSidebar + FilterSidebar + TaskDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 05-task-queue |
+| 4 | 标签系统 | [04-tag-system.md](modules/04-tag-system.md) | 平台预置 system 维度 + 插件注册 app:{id} 维度→多维打标（手动/自动/AI）→筛选资产；[26-ui-redesign] DimensionTreeSidebar + AutoRulesSidebar + TagDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 06-tag-system |
 | 5 | 共享模块 | — | 详见 §4.2：@shared/ 作为插件唯一入口，api-client + hooks + events 事件总线 |
 | 6 | AIGC 能力集成 | [06-aigc-capabilities.md](modules/06-aigc-capabilities.md) | 能力枚举(Chat/Image/TTS/ASR/Vision/Embedding)→端点路由→输出适配→任务队列执行 |
 | 7 | ComfyUI 集成 | [07-comfyui-integration.md](modules/07-comfyui-integration.md) | WebSocket 连接→提交工作流→轮询进度→多类型输出解析→自动入库 |
-| 8 | 诊断问题 API | [08-diagnostic.md](modules/08-diagnostic.md) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（18 提供方，15 消费方 UI） | 🟢 已实现 (18-diagnostic-issues-api 4.43/5.0 APPROVE) |
-| 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载 | 📐 Plan 完成（35 task，7 capability，~14-19 天） |
+| 8 | 诊断问题 API | [08-diagnostic.md](modules/08-diagnostic.md) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（18 提供方，15 消费方 UI）；[26-ui-redesign] DiagnosticSidebar + DiagnosticDetailPanel 独立模块 UI（B 级） | 🟢 已实现 (18-diagnostic-issues-api 4.43/5.0 APPROVE + 26-ui-redesign 前端增强) |
+| 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载；[26-ui-redesign] ModelDetailRightPanel + ModelSidebar 增强 | 📐 Plan 完成 + 🟢 前端 UI 增强（26-ui-redesign） |
 | 15 | 问题面板 | [15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 18 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
 | 16 | 任务队列面板 | [16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) (新建 2026-07-12) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 05-task-queue 端点，零后端/零 schema）| ✅ 已实现 (批次 A, **Review APPROVE 4.27/5.0**, commit 93b7268, 2026-07-12, 20/20 [NOW] 任务 + 76 测试新增 + L1 编译门 0 errors + tsconfig.json paths 同步 F1 修复 + 4 [BLOCKED-05] 任务等 05 Accept) |
 | 21 | 队列平台（多模块基座）| [21-queue-platform](modules/21-queue-platform.md) | BottomPanel Queue Tab 多模块升级 — `GenericTask<TaskKind,TaskPayload>` 联合类型（4 Kind 判别）+ 32 SSE 事件命名空间（task.* / model.* / asset.* / diagnostic.* + EVENT_ALIAS 桥接）+ `useTaskPlatformStore` 17 actions（11 沿用 + 6 跨 module）+ `TaskPlatformView` 3 视图模式（grouped/switcher/mixed）+ 持久化 v1→v2 迁移 + 09/18/02 接入示例；项目级标准见 [standards/queue-integration.md](standards/queue-integration.md) 5 段必含 | ✅ **Accept 4.04/5.00 CONDITIONAL PASS**（2026-07-13，22 [NOW] 任务 100% + 178/178 单元测试 + 0 硬门禁触发 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 archive，**6 已知遗留 V1 阶段补**）|
+| 25 | 资产去重 | [01-asset-management.md](modules/01-asset-management.md) §25 增量 | 基于 SHA256 `file_hash` 分组去重：3 端点（GET /duplicates + POST /dedupe + GET /assets?duplicates_only）+ `dedupe_lock` try_lock 与扫描互斥 + 单事务整批 + 缩略图 best-effort 清理 + 跨盘保护 + 3 策略（keep_newest/oldest/all）| 🟢 **Code 阶段完成**（2026-07-19，Phase A 后端 2.0d + Phase B 前端 1.8d + Phase C E2E+DocSync 0.5d = 4.3d；12 contract + 8 unit + 5 E2E 场景骨架 + 38 截图代码；待 dev-service 启动后跑通 E2E）|
 
 ### 4.4 模块间依赖关系
 
@@ -433,7 +440,7 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 | 章节 | 内容 | 关键决策 |
 |------|------|----------|
 | §2 Agent 层 | 主 Agent + SubAgent 两级架构、插件 Agent 融合、通信层设计 | ADR-018 (DeepAgents) |
-| §3 UI 布局 | 7 分区布局、OKLCH 设计 Token、**6 Store 状态管理**（layout / workbench / panel / moduleRegistry / **appConfig** / 已废弃的 assetCache） | ADR-019~021 |
+| §3 UI 布局 | 6 分区布局（ActivityBar + Sidebar + WorkbenchArea + RightPanel + BottomPanel + StatusBar）、Tailwind v4 @theme 设计 Token、**10 Store 状态管理** | ADR-019~021 |
 
 ---
 

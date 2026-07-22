@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>标签管理 — AIGC Media Hub</title>
+    <style id="theme-vars">
+/* AIGC Media Hub — Desktop UI Theme */
+/* Inspired by Trae IDE: dark, professional, high-contrast layers */
+
+:root {
+  /* ── Brand Primary: Emerald Green ── */
+  --aigc-primary: #22C55E;
+  --aigc-primary-foreground: #020617;
+  --aigc-primary-hover: #16A34A;
+  --aigc-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* ── Surface Layers (3-tier depth) ── */
+  --aigc-background: #0B0E14;
+  --aigc-foreground: #E2E8F0;
+  --aigc-card: #11151C;
+  --aigc-card-foreground: #E2E8F0;
+  --aigc-elevated: #191E28;
+  --aigc-elevated-foreground: #E2E8F0;
+
+  /* ── Neutral Surface / Text ── */
+  --aigc-muted: #161B24;
+  --aigc-muted-foreground: #7C8495;
+  --aigc-subtle: #1E2430;
+  --aigc-subtle-foreground: #A0A8B8;
+
+  /* ── Border & Input ── */
+  --aigc-border: #1E2430;
+  --aigc-border-subtle: #161B24;
+  --aigc-border-strong: #2A3040;
+  --aigc-input: #161B24;
+
+  /* ── Interactive ── */
+  --aigc-accent: #1A2030;
+  --aigc-accent-foreground: #E2E8F0;
+  --aigc-ring: #22C55E;
+  --aigc-hover: rgba(255, 255, 255, 0.04);
+  --aigc-active: rgba(255, 255, 255, 0.06);
+
+  /* ── Popover / Overlay ── */
+  --aigc-popover: #191E28;
+  --aigc-popover-foreground: #E2E8F0;
+  --aigc-overlay: rgba(0, 0, 0, 0.6);
+
+  /* ── Semantic States ── */
+  --aigc-state-success: #22C55E;
+  --aigc-state-warning: #F59E0B;
+  --aigc-state-error: #EF4444;
+  --aigc-state-info: #3B82F6;
+
+  /* ── Sidebar Specific ── */
+  --aigc-sidebar: #0F1218;
+  --aigc-sidebar-foreground: #7C8495;
+  --aigc-sidebar-accent: #1A2030;
+  --aigc-sidebar-border: #1E2430;
+
+  /* ── Radius Scale ── */
+  --aigc-radius-sm: 4px;
+  --aigc-radius-md: 6px;
+  --aigc-radius-lg: 8px;
+  --aigc-radius-xl: 12px;
+
+  /* ── Typography ── */
+  --aigc-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --aigc-font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Shadows (only for floating layers) ── */
+  --aigc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --aigc-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --aigc-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --aigc-shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--aigc-background);
+    --color-foreground: var(--aigc-foreground);
+    --color-card: var(--aigc-card);
+    --color-card-foreground: var(--aigc-card-foreground);
+    --color-popover: var(--aigc-popover);
+    --color-popover-foreground: var(--aigc-popover-foreground);
+    --color-primary: var(--aigc-primary);
+    --color-primary-foreground: var(--aigc-primary-foreground);
+    --color-muted: var(--aigc-muted);
+    --color-muted-foreground: var(--aigc-muted-foreground);
+    --color-accent: var(--aigc-accent);
+    --color-accent-foreground: var(--aigc-accent-foreground);
+    --color-border: var(--aigc-border);
+    --color-input: var(--aigc-input);
+    --color-ring: var(--aigc-ring);
+    --color-sidebar: var(--aigc-sidebar);
+    --color-sidebar-foreground: var(--aigc-sidebar-foreground);
+    --color-sidebar-accent: var(--aigc-sidebar-accent);
+    --radius-sm: var(--aigc-radius-sm);
+    --radius-md: var(--aigc-radius-md);
+    --radius-lg: var(--aigc-radius-lg);
+    --radius-xl: var(--aigc-radius-xl);
+  }
+  @layer base {
+    body { background: var(--aigc-background); color: var(--aigc-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--aigc-background); }
+      .text-background { color: var(--aigc-background); }
+      .border-background { border-color: var(--aigc-background); }
+      .ring-background { --tw-ring-color: var(--aigc-background); }
+      .bg-foreground { background-color: var(--aigc-foreground); }
+      .text-foreground { color: var(--aigc-foreground); }
+      .border-foreground { border-color: var(--aigc-foreground); }
+      .ring-foreground { --tw-ring-color: var(--aigc-foreground); }
+      .bg-card { background-color: var(--aigc-card); }
+      .text-card { color: var(--aigc-card); }
+      .border-card { border-color: var(--aigc-card); }
+      .ring-card { --tw-ring-color: var(--aigc-card); }
+      .bg-card-foreground { background-color: var(--aigc-card-foreground); }
+      .text-card-foreground { color: var(--aigc-card-foreground); }
+      .border-card-foreground { border-color: var(--aigc-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--aigc-card-foreground); }
+      .bg-popover { background-color: var(--aigc-popover); }
+      .text-popover { color: var(--aigc-popover); }
+      .border-popover { border-color: var(--aigc-popover); }
+      .ring-popover { --tw-ring-color: var(--aigc-popover); }
+      .bg-popover-foreground { background-color: var(--aigc-popover-foreground); }
+      .text-popover-foreground { color: var(--aigc-popover-foreground); }
+      .border-popover-foreground { border-color: var(--aigc-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--aigc-popover-foreground); }
+      .bg-primary { background-color: var(--aigc-primary); }
+      .text-primary { color: var(--aigc-primary); }
+      .border-primary { border-color: var(--aigc-primary); }
+      .ring-primary { --tw-ring-color: var(--aigc-primary); }
+      .bg-primary-foreground { background-color: var(--aigc-primary-foreground); }
+      .text-primary-foreground { color: var(--aigc-primary-foreground); }
+      .border-primary-foreground { border-color: var(--aigc-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--aigc-primary-foreground); }
+      .bg-muted { background-color: var(--aigc-muted); }
+      .text-muted { color: var(--aigc-muted); }
+      .border-muted { border-color: var(--aigc-muted); }
+      .ring-muted { --tw-ring-color: var(--aigc-muted); }
+      .bg-muted-foreground { background-color: var(--aigc-muted-foreground); }
+      .text-muted-foreground { color: var(--aigc-muted-foreground); }
+      .border-muted-foreground { border-color: var(--aigc-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--aigc-muted-foreground); }
+      .bg-accent { background-color: var(--aigc-accent); }
+      .text-accent { color: var(--aigc-accent); }
+      .border-accent { border-color: var(--aigc-accent); }
+      .ring-accent { --tw-ring-color: var(--aigc-accent); }
+      .bg-accent-foreground { background-color: var(--aigc-accent-foreground); }
+      .text-accent-foreground { color: var(--aigc-accent-foreground); }
+      .border-accent-foreground { border-color: var(--aigc-accent-foreground); }
+      .ring-accent-foreground { --tw-ring-color: var(--aigc-accent-foreground); }
+      .bg-border { background-color: var(--aigc-border); }
+      .text-border { color: var(--aigc-border); }
+      .border-border { border-color: var(--aigc-border); }
+      .ring-border { --tw-ring-color: var(--aigc-border); }
+      .bg-input { background-color: var(--aigc-input); }
+      .text-input { color: var(--aigc-input); }
+      .border-input { border-color: var(--aigc-input); }
+      .ring-input { --tw-ring-color: var(--aigc-input); }
+      .bg-ring { background-color: var(--aigc-ring); }
+      .text-ring { color: var(--aigc-ring); }
+      .border-ring { border-color: var(--aigc-ring); }
+      .ring-ring { --tw-ring-color: var(--aigc-ring); }
+      .bg-sidebar { background-color: var(--aigc-sidebar); }
+      .text-sidebar { color: var(--aigc-sidebar); }
+      .border-sidebar { border-color: var(--aigc-sidebar); }
+      .ring-sidebar { --tw-ring-color: var(--aigc-sidebar); }
+      .bg-sidebar-foreground { background-color: var(--aigc-sidebar-foreground); }
+      .text-sidebar-foreground { color: var(--aigc-sidebar-foreground); }
+      .border-sidebar-foreground { border-color: var(--aigc-sidebar-foreground); }
+      .ring-sidebar-foreground { --tw-ring-color: var(--aigc-sidebar-foreground); }
+      .bg-sidebar-accent { background-color: var(--aigc-sidebar-accent); }
+      .text-sidebar-accent { color: var(--aigc-sidebar-accent); }
+      .border-sidebar-accent { border-color: var(--aigc-sidebar-accent); }
+      .ring-sidebar-accent { --tw-ring-color: var(--aigc-sidebar-accent); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="h-screen overflow-hidden font-sans antialiased">
+    <main class="h-screen overflow-hidden min-h-0 flex flex-col" data-viewport-mode="app-shell">
+        <!-- ═══ TitleBar ═══ -->
+        <div class="h-11 flex items-center px-4 gap-3 shrink-0 border-b" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+            <i data-lucide="layers" class="w-5 h-5" style="color:var(--aigc-primary)"></i>
+            <span class="text-sm font-semibold truncate" style="color:var(--aigc-foreground)">AIGC Media Hub</span>
+            <div class="flex-1 max-w-xs mx-auto">
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+                    <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                    <span class="text-xs truncate" style="color:var(--aigc-muted-foreground)">搜索...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Main Area ═══ -->
+        <div class="flex-1 flex min-h-0">
+            <!-- ── ActivityBar ── -->
+            <div class="w-12 shrink-0 flex flex-col items-center py-2 gap-1 border-r" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+                <div class="w-full flex justify-center">
+                    <button class="w-9 h-9 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)">
+                        <i data-lucide="folder-grid" class="w-4.5 h-4.5"></i>
+                    </button>
+                </div>
+                <button class="w-9 h-9 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)">
+                    <i data-lucide="wand-sparkles" class="w-4.5 h-4.5"></i>
+                </button>
+                <button class="w-9 h-9 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)">
+                    <i data-lucide="list-checks" class="w-4.5 h-4.5"></i>
+                </button>
+                <div class="relative w-full flex justify-center">
+                    <div class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-6 rounded-r-full" style="background:var(--aigc-primary)"></div>
+                    <button class="w-9 h-9 flex items-center justify-center rounded-md" style="background:var(--aigc-primary-muted)">
+                        <i data-lucide="tags" class="w-4.5 h-4.5" style="color:var(--aigc-primary)"></i>
+                    </button>
+                </div>
+                <div class="flex-1"></div>
+                <button class="w-9 h-9 flex items-center justify-center rounded-md" style="color:var(--aigc-muted-foreground)">
+                    <i data-lucide="settings" class="w-4.5 h-4.5"></i>
+                </button>
+            </div>
+
+            <!-- ── Sidebar ── -->
+            <div class="w-64 shrink-0 flex flex-col border-r" style="background:var(--aigc-sidebar);border-color:var(--aigc-border)">
+                <div class="h-9 flex items-center px-3 shrink-0 border-b" style="border-color:var(--aigc-border)">
+                    <i data-lucide="tags" class="w-3.5 h-3.5 mr-1.5" style="color:var(--aigc-primary)"></i>
+                    <span class="text-xs font-semibold tracking-wide" style="color:var(--aigc-foreground)">标签管理</span>
+                </div>
+                <!-- Sidebar Tabs -->
+                <div class="flex border-b shrink-0" style="border-color:var(--aigc-border)">
+                    <button class="flex-1 h-7 text-xs font-medium border-b-2 flex items-center justify-center gap-1" style="color:var(--aigc-foreground);border-color:var(--aigc-primary)">
+                        <i data-lucide="folder-tree" class="w-3 h-3"></i>
+                        维度树
+                    </button>
+                    <button class="flex-1 h-7 text-xs flex items-center justify-center gap-1" style="color:var(--aigc-muted-foreground)">
+                        <i data-lucide="zap" class="w-3 h-3"></i>
+                        自动规则
+                    </button>
+                </div>
+                <!-- Dimension Tree -->
+                <div id="tags-dimension-tree" class="flex-1 overflow-y-auto py-1">
+                    <!-- 风格 (expanded) -->
+                    <div class="flex items-center gap-1 px-2 py-1 cursor-pointer" data-nav-key="dim-style" style="color:var(--aigc-foreground)">
+                        <i data-lucide="chevron-down" class="w-3 h-3 shrink-0"></i>
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-state-info)"></i>
+                        <span class="text-xs truncate flex-1">风格</span>
+                        <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">23 标签</span>
+                    </div>
+                    <!-- 写实 (active) -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-realistic" style="background:var(--aigc-accent);color:var(--aigc-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:var(--aigc-state-info)"></i>
+                        <span class="text-xs truncate flex-1">写实</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(59,130,246,0.1);color:#60A5FA">45 资产</span>
+                    </div>
+                    <!-- 动漫 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-anime" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:#A855F7"></i>
+                        <span class="text-xs truncate flex-1">动漫</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(168,85,247,0.1);color:#C084FC">32 资产</span>
+                    </div>
+                    <!-- 油画 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-oil" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:#F59E0B"></i>
+                        <span class="text-xs truncate flex-1">油画</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(245,158,11,0.1);color:#FBBF24">12 资产</span>
+                    </div>
+                    <!-- 水彩 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-watercolor" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:#14B8A6"></i>
+                        <span class="text-xs truncate flex-1">水彩</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(20,184,166,0.1);color:#2DD4BF">8 资产</span>
+                    </div>
+
+                    <!-- 主题 (expanded) -->
+                    <div class="flex items-center gap-1 px-2 py-1 cursor-pointer" data-nav-key="dim-theme" style="color:var(--aigc-foreground)">
+                        <i data-lucide="chevron-down" class="w-3 h-3 shrink-0"></i>
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-state-success)"></i>
+                        <span class="text-xs truncate flex-1">主题</span>
+                        <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">18 标签</span>
+                    </div>
+                    <!-- 风景 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-landscape" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:var(--aigc-state-success)"></i>
+                        <span class="text-xs truncate flex-1">风景</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(34,197,94,0.1);color:#4ADE80">67 资产</span>
+                    </div>
+                    <!-- 人物 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-portrait" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:#F43F5E"></i>
+                        <span class="text-xs truncate flex-1">人物</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(244,63,94,0.1);color:#FB7185">34 资产</span>
+                    </div>
+                    <!-- 建筑 -->
+                    <div class="flex items-center gap-1 py-1 pl-8 pr-2 cursor-pointer rounded-sm mx-1" data-nav-key="tag-architecture" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="tag" class="w-3 h-3 shrink-0" style="color:#F97316"></i>
+                        <span class="text-xs truncate flex-1">建筑</span>
+                        <span class="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] whitespace-nowrap" style="background:rgba(249,115,22,0.1);color:#FB923C">15 资产</span>
+                    </div>
+
+                    <!-- 质量 (collapsed) -->
+                    <div class="flex items-center gap-1 px-2 py-1 cursor-pointer rounded-sm mx-1" data-nav-key="dim-quality" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="chevron-right" class="w-3 h-3 shrink-0"></i>
+                        <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                        <span class="text-xs truncate flex-1">质量</span>
+                        <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">8 标签</span>
+                    </div>
+
+                    <!-- 来源 (collapsed) -->
+                    <div class="flex items-center gap-1 px-2 py-1 cursor-pointer rounded-sm mx-1" data-nav-key="dim-source" style="color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="chevron-right" class="w-3 h-3 shrink-0"></i>
+                        <i data-lucide="folder" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                        <span class="text-xs truncate flex-1">来源</span>
+                        <span class="text-[10px] shrink-0" style="color:var(--aigc-muted-foreground)">5 标签</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Center Area ── -->
+            <div class="flex-1 flex flex-col min-w-0 min-h-0">
+                <!-- TabBar -->
+                <div class="h-9 flex items-end shrink-0 border-b" style="background:var(--aigc-muted);border-color:var(--aigc-border)">
+                    <div class="h-full flex items-center px-3 gap-1.5 border-r text-xs border-b-2 -mb-px" style="background:var(--aigc-background);border-color:var(--aigc-border);color:var(--aigc-foreground);border-bottom-color:var(--aigc-primary)">
+                        <i data-lucide="tags" class="w-3 h-3"></i>
+                        标签管理
+                    </div>
+                    <div class="h-full flex items-center px-3 gap-1.5 text-xs border-r" style="color:var(--aigc-muted-foreground);border-color:var(--aigc-border)">
+                        <i data-lucide="zap" class="w-3 h-3"></i>
+                        自动规则
+                    </div>
+                </div>
+
+                <!-- Toolbar -->
+                <div class="h-10 flex items-center px-3 gap-2 shrink-0 border-b" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+                    <!-- Search -->
+                    <div class="flex items-center gap-1.5 px-2 rounded-md h-7 flex-1 max-w-64" style="background:var(--aigc-input);border:1px solid var(--aigc-border)">
+                        <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" style="color:var(--aigc-muted-foreground)"></i>
+                        <span class="text-xs" style="color:var(--aigc-muted-foreground)">搜索标签...</span>
+                    </div>
+                    <!-- New Tag button -->
+                    <button class="h-7 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground)">
+                        <i data-lucide="plus" class="w-3 h-3"></i>
+                        新建标签
+                    </button>
+                    <!-- Batch tag button -->
+                    <button class="h-7 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5 border" style="border-color:var(--aigc-border);color:var(--aigc-foreground)">
+                        <i data-lucide="list-checks" class="w-3 h-3"></i>
+                        批量标记
+                    </button>
+                    <div class="flex-1"></div>
+                    <!-- Dimension filter -->
+                    <button class="h-7 px-2.5 rounded-md text-xs inline-flex items-center gap-1.5 border" style="border-color:var(--aigc-border);color:var(--aigc-subtle-foreground)">
+                        <i data-lucide="filter" class="w-3 h-3"></i>
+                        全部维度
+                        <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                    </button>
+                </div>
+
+                <!-- Tags Table -->
+                <div id="tags-content-table" class="flex-1 overflow-y-auto min-h-0" data-scroll-region="primary" style="background:var(--aigc-background)">
+                    <table class="w-full text-xs">
+                        <thead class="sticky top-0 z-10" style="background:var(--aigc-muted)">
+                            <tr class="border-b" style="border-color:var(--aigc-border)">
+                                <th class="text-left px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:20%">标签名</th>
+                                <th class="text-left px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:12%">维度</th>
+                                <th class="text-right px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:12%">关联资产</th>
+                                <th class="text-center px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:14%">自动规则</th>
+                                <th class="text-left px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:18%">创建时间</th>
+                                <th class="text-center px-3 py-2 font-medium whitespace-nowrap" style="color:var(--aigc-muted-foreground);width:12%">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Row 1: 写实 — selected/active -->
+                            <tr class="border-b cursor-pointer" style="border-color:var(--aigc-border);background:var(--aigc-accent)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(59,130,246,0.1);color:#60A5FA">写实</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">风格</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">45</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">2 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-06-15</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 2: 风景 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(34,197,94,0.1);color:#4ADE80">风景</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">主题</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">67</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">3 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-06-10</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 3: 4K -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">4K</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">质量</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">89</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">1 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-05-20</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 4: 动漫 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(168,85,247,0.1);color:#C084FC">动漫</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">风格</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">32</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">2 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-05-18</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 5: 人物 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(244,63,94,0.1);color:#FB7185">人物</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">主题</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">34</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">1 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-05-12</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 6: CivitAI -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(239,68,68,0.1);color:#F87171">CivitAI</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">来源</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">78</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">1 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-05-08</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 7: 高清 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:var(--aigc-primary-muted);color:var(--aigc-primary)">高清</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">质量</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">156</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">1 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-04-28</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 8: 油画 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(245,158,11,0.1);color:#FBBF24">油画</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">风格</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">12</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span style="color:var(--aigc-muted-foreground)">--</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-04-22</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 9: 本地生成 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(249,115,22,0.1);color:#FB923C">本地生成</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">来源</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">112</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">2 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-04-15</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <!-- Row 10: 赛博朋克 -->
+                            <tr class="border-b cursor-pointer hover:bg-accent/50 transition-colors" style="border-color:var(--aigc-border)">
+                                <td class="px-3 py-2">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap" style="background:rgba(168,85,247,0.1);color:#C084FC">赛博朋克</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-subtle-foreground)">主题</td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap" style="color:var(--aigc-foreground)">21</td>
+                                <td class="px-3 py-2 text-center">
+                                    <span class="underline cursor-pointer" style="color:var(--aigc-state-info)">1 条规则</span>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap" style="color:var(--aigc-muted-foreground)">2026-04-12</td>
+                                <td class="px-3 py-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-muted-foreground)"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                        <button class="p-1 rounded hover:bg-accent/50 transition-colors" style="color:var(--aigc-state-error)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── Right Panel: Tag Detail ── -->
+            <div id="tags-detail-panel" class="w-96 shrink-0 flex flex-col border-l" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+                <!-- Header -->
+                <div class="h-9 flex items-center px-3 shrink-0 border-b" style="border-color:var(--aigc-border)">
+                    <span class="text-xs font-semibold" style="color:var(--aigc-foreground)">标签详情</span>
+                    <div class="flex-1"></div>
+                    <button class="p-1 rounded transition-colors" style="color:var(--aigc-muted-foreground)">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button class="p-1 rounded transition-colors" style="color:var(--aigc-muted-foreground)">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <!-- Tag Preview -->
+                <div class="px-3 py-4 shrink-0 flex items-center justify-center border-b" style="border-color:var(--aigc-border)">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-lg font-medium whitespace-nowrap" style="background:rgba(59,130,246,0.1);color:#60A5FA">写实</span>
+                </div>
+                <!-- Properties -->
+                <div class="flex-1 overflow-y-auto">
+                    <div class="divide-y" style="border-color:var(--aigc-border)">
+                        <div class="flex items-start px-3 py-2 gap-2">
+                            <span class="w-20 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">维度</span>
+                            <span class="text-xs flex-1" style="color:var(--aigc-foreground)">风格</span>
+                        </div>
+                        <div class="flex items-start px-3 py-2 gap-2">
+                            <span class="w-20 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">关联资产</span>
+                            <span class="text-xs flex-1" style="color:var(--aigc-foreground)">45 个</span>
+                        </div>
+                        <div class="flex items-start px-3 py-2 gap-2">
+                            <span class="w-20 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">自动规则</span>
+                            <span class="text-xs flex-1" style="color:var(--aigc-foreground)">2 条</span>
+                        </div>
+                        <div class="flex items-start px-3 py-2 gap-2">
+                            <span class="w-20 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">创建时间</span>
+                            <span class="text-xs flex-1" style="color:var(--aigc-foreground)">2026-06-15</span>
+                        </div>
+                        <div class="flex items-start px-3 py-2 gap-2">
+                            <span class="w-20 shrink-0 text-[11px]" style="color:var(--aigc-muted-foreground)">描述</span>
+                            <span class="text-xs flex-1" style="color:var(--aigc-foreground)">写实风格的图像标签</span>
+                        </div>
+                    </div>
+                    <!-- Related Assets Preview -->
+                    <div class="px-3 py-3 border-t" style="border-color:var(--aigc-border)">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-medium" style="color:var(--aigc-muted-foreground)">关联资产预览</span>
+                            <span class="text-[10px] cursor-pointer" style="color:var(--aigc-state-info)">查看全部</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div class="aspect-square rounded-md flex items-center justify-center" style="background:var(--aigc-muted)">
+                                <i data-lucide="image" class="w-4 h-4" style="color:var(--aigc-muted-foreground)"></i>
+                            </div>
+                            <div class="aspect-square rounded-md flex items-center justify-center" style="background:var(--aigc-muted)">
+                                <i data-lucide="image" class="w-4 h-4" style="color:var(--aigc-muted-foreground)"></i>
+                            </div>
+                            <div class="aspect-square rounded-md flex items-center justify-center" style="background:var(--aigc-muted)">
+                                <i data-lucide="image" class="w-4 h-4" style="color:var(--aigc-muted-foreground)"></i>
+                            </div>
+                            <div class="aspect-square rounded-md flex items-center justify-center relative" style="background:var(--aigc-muted)">
+                                <i data-lucide="image" class="w-4 h-4" style="color:var(--aigc-muted-foreground)"></i>
+                                <span class="absolute inset-0 flex items-center justify-center text-[10px] font-medium rounded-md" style="background:rgba(0,0,0,0.5);color:var(--aigc-foreground)">+42</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Auto Rules -->
+                    <div class="px-3 py-3 border-t" style="border-color:var(--aigc-border)">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-medium" style="color:var(--aigc-muted-foreground)">自动规则</span>
+                            <button class="text-[10px] inline-flex items-center gap-0.5 cursor-pointer" style="color:var(--aigc-state-info)">
+                                <i data-lucide="plus" class="w-3 h-3"></i>
+                                添加
+                            </button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <!-- Rule 1 -->
+                            <div class="flex items-start gap-2 px-2 py-1.5 rounded-md" style="background:var(--aigc-muted)">
+                                <i data-lucide="zap" class="w-3 h-3 shrink-0 mt-0.5" style="color:var(--aigc-state-warning)"></i>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[11px] truncate" style="color:var(--aigc-foreground)">文件名包含 'realistic' → 自动标记</div>
+                                    <div class="text-[10px] mt-0.5" style="color:var(--aigc-muted-foreground)">匹配 28 个资产</div>
+                                </div>
+                            </div>
+                            <!-- Rule 2 -->
+                            <div class="flex items-start gap-2 px-2 py-1.5 rounded-md" style="background:var(--aigc-muted)">
+                                <i data-lucide="zap" class="w-3 h-3 shrink-0 mt-0.5" style="color:var(--aigc-state-warning)"></i>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[11px] truncate" style="color:var(--aigc-foreground)">AIGC 元数据含 'photorealistic' → 自动标记</div>
+                                    <div class="text-[10px] mt-0.5" style="color:var(--aigc-muted-foreground)">匹配 17 个资产</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Actions -->
+                    <div class="px-3 py-3 border-t flex gap-2" style="border-color:var(--aigc-border)">
+                        <button class="flex-1 h-7 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5" style="background:var(--aigc-primary);color:var(--aigc-primary-foreground)">
+                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                            编辑标签
+                        </button>
+                        <button class="flex-1 h-7 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 border" style="border-color:var(--aigc-border);color:var(--aigc-foreground)">
+                            <i data-lucide="settings-2" class="w-3 h-3"></i>
+                            管理规则
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Bottom Panel ═══ -->
+        <div class="h-28 shrink-0 flex flex-col border-t" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+            <!-- Tabs -->
+            <div class="flex items-end h-7 shrink-0 border-b px-2 gap-0" style="border-color:var(--aigc-border)">
+                <div class="h-full flex items-center px-2.5 text-xs border-b-2 -mb-px" style="color:var(--aigc-foreground);border-color:var(--aigc-primary)">
+                    <i data-lucide="scroll-text" class="w-3 h-3 mr-1"></i>
+                    日志
+                </div>
+                <div class="h-full flex items-center px-2.5 text-xs" style="color:var(--aigc-muted-foreground)">
+                    <i data-lucide="terminal" class="w-3 h-3 mr-1"></i>
+                    终端
+                </div>
+            </div>
+            <!-- Log Content -->
+            <div class="flex-1 overflow-y-auto px-3 py-1.5 font-mono text-[11px] space-y-0.5" style="background:var(--aigc-background)">
+                <div class="flex gap-2">
+                    <span class="shrink-0" style="color:var(--aigc-muted-foreground)">15:42:08</span>
+                    <span style="color:var(--aigc-state-success)">[TAG]</span>
+                    <span style="color:var(--aigc-subtle-foreground)">批量标记完成: 12 个资产 → "写实" 标签</span>
+                </div>
+                <div class="flex gap-2">
+                    <span class="shrink-0" style="color:var(--aigc-muted-foreground)">15:41:55</span>
+                    <span style="color:var(--aigc-state-info)">[RULE]</span>
+                    <span style="color:var(--aigc-subtle-foreground)">自动规则触发: 文件名匹配 'realistic' → 标记 "写实" (3 个资产)</span>
+                </div>
+                <div class="flex gap-2">
+                    <span class="shrink-0" style="color:var(--aigc-muted-foreground)">15:40:30</span>
+                    <span style="color:var(--aigc-state-success)">[TAG]</span>
+                    <span style="color:var(--aigc-subtle-foreground)">新建标签: "赛博朋克" → 维度: 主题</span>
+                </div>
+                <div class="flex gap-2">
+                    <span class="shrink-0" style="color:var(--aigc-muted-foreground)">15:38:12</span>
+                    <span style="color:var(--aigc-state-warning)">[WARN]</span>
+                    <span style="color:var(--aigc-subtle-foreground)">规则冲突: "动漫" 与 "赛博朋克" 同时匹配 asset_0842.png — 已按优先级保留 "动漫"</span>
+                </div>
+                <div class="flex gap-2">
+                    <span class="shrink-0" style="color:var(--aigc-muted-foreground)">15:35:01</span>
+                    <span style="color:var(--aigc-state-info)">[RULE]</span>
+                    <span style="color:var(--aigc-subtle-foreground)">自动规则引擎启动 — 扫描 156 个资产...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ StatusBar ═══ -->
+        <div class="h-7 flex items-center px-3 gap-4 shrink-0 border-t text-[11px]" style="background:var(--aigc-card);border-color:var(--aigc-border)">
+            <div class="flex items-center gap-1.5">
+                <div class="w-1.5 h-1.5 rounded-full" style="background:var(--aigc-state-success)"></div>
+                <span style="color:var(--aigc-muted-foreground)">已连接</span>
+            </div>
+            <span style="color:var(--aigc-muted-foreground)">54 个标签 · 4 个维度</span>
+            <div class="flex-1"></div>
+            <span style="color:var(--aigc-muted-foreground)">v0.9.0</span>
+        </div>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

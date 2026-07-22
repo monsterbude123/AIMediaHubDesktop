@@ -406,4 +406,105 @@ Git Push
 
 ---
 
+## 七、25-asset-deduplication 资产去重门禁（增量 — 2026-07-19）
+
+> **来源**: [docs/specs/changes/25-asset-deduplication/spec.md](../specs/changes/25-asset-deduplication/spec.md) §2-4 + [docs/plans/25-asset-deduplication/design.md](../plans/25-asset-deduplication/design.md) §6
+> **实施状态**: 🟢 **Code 阶段完成**（Phase A 后端 2.0d + Phase B 前端 1.8d + Phase C E2E+DocSync 0.5d = 4.3d）— 12 contract test 100% 通过 + 8 unit test 100% 通过 + 5 E2E 场景 test.skip 待 dev-service 启动后跑通 + 38 截图骨架就位 + Doc-Sync #2 完成
+> **验收路径**: src-tauri/src/services/dedup.rs + src-tauri/src/api/assets.rs + src/shared/api/asset/dedupe.ts + e2e/dedup.spec.ts
+
+### 7.1 L1 合约测试门 — 12 个 `#[tokio::test]`（src-tauri/tests/asset_dedup_contract_test.rs）
+
+> 全部跑通 + 0 errors。**RED-first**：先看测试失败，再写实现。
+
+| # | 测试函数 | 引用规则 | 验证点 |
+|---|---------|---------|--------|
+| CT-DEDUP-01 | `get_duplicates_returns_grouped_assets` | BDD-1 | `GET /duplicates` 返回 groups 数组，items 按 modified_time ASC |
+| CT-DEDUP-02 | `get_duplicates_filters_by_file_type` | BR-2 | `?file_type=image` 排除 video/audio/text/model |
+| CT-DEDUP-03 | `get_duplicates_excludes_unique_hashes` | BR-10 | `HAVING COUNT(*) > 1`，unique 不返回 |
+| CT-DEDUP-04 | `get_duplicates_paginates_correctly` | BR-4 | `?page=&page_size=` 分页 + total_groups 正确 |
+| CT-DEDUP-05 | `list_assets_duplicates_only_filters` | 2.2 向后兼容 | `?duplicates_only=1` 仅返回有重复的资产 |
+| CT-DEDUP-06 | `post_dedupe_keep_newest_deletes_older` | BDD-2 | `strategy=keep_newest` 保留各组最新，删除其余 |
+| CT-DEDUP-07 | `post_dedupe_keep_oldest_deletes_newer` | BDD-2 反向 | `strategy=keep_oldest` 保留各组最旧 |
+| CT-DEDUP-08 | `post_dedupe_keep_all_is_noop` | BDD-7 | `strategy=keep_all` 不删任何记录，note 字段说明 |
+| CT-DEDUP-09 | `post_dedupe_preview_mode_doesnt_modify` | BR-9 | `preview=true` 不修改 DB，返回 DedupeResponse 同结构 |
+| CT-DEDUP-10 | `post_dedupe_skips_cross_mount` | BDD-3 + INV-4 | 跨盘组全进 skipped[]，无 deleted_ids |
+| CT-DEDUP-11 | `post_dedupe_returns_409_when_scanning` | BDD-5 | 扫描持锁期间 POST /dedupe → 102001 + 409 |
+| CT-DEDUP-12 | `post_dedupe_rolls_back_on_failure` | BDD-6 | 任意 DELETE 失败 → ROLLBACK + 500，DB 无变化 |
+
+**L1 验收标准**: 12 个 contract test 100% 通过 + 0 errors + 0 warnings
+
+### 7.2 L3 集成门 — 5 个 E2E 场景（e2e/dedup.spec.ts）
+
+> **来源**: spec.md §4 E2E-1 ~ E2E-5 + prototypes/ 共 4 文件（sidebar-filter / assets-module-view / dedupe-confirm-dialog / dedupe-result-dialog）
+> **实施状态**: 🟡 骨架完成（5 场景 + 38 截图代码就位），`test.skip` 待 dev-service 启动后切到 `test()` 跑通
+
+| # | 场景 | 引用 | 验收产出 |
+|---|------|------|---------|
+| E2E-DEDUP-1 | Sidebar 复选框 → URL 同步 → 主视图过滤 | c6, c7 | 7 截图 + URL 状态机日志 |
+| E2E-DEDUP-2 | 完整去重流程（keep_newest） | c8, c9, c10, c11 | 13 截图 + DB 状态验证 |
+| E2E-DEDUP-3 | 跨挂载点保护可视化 | c9（跨盘 badge） | 6 截图 + DB 状态验证 |
+| E2E-DEDUP-4 | 文件被占用（事务回滚） | BDD-6 | 8 截图 + DB + 文件系统状态 |
+| E2E-DEDUP-5 | 无重复时 UI 状态（disabled） | c7 | 4 截图 + 接口日志 |
+| **辅助** | `e2e/helpers/seedDedupData.{js,d.ts}` + `scripts/seed_dedup_assets.py` | T17 | Python sqlite3 直写 + 6 资产 + 2 mount fixtures |
+
+**L3 验收标准**: 5 个 E2E 场景 100% 通过 + 38 截图全产出 + 0 严重 DRIFT + URL 状态机日志可追踪
+
+**已知环境依赖**（待 dev-service 启动后跑通）:
+- Vite dev (127.0.0.1:1420) + Axum (127.0.0.1:18080)
+- DB 路径: `app_data.db`（config.toml `[database].path`）
+- Python 3.10+（执行 `scripts/seed_dedup_assets.py`）
+- Playwright `pnpm playwright install chromium`
+
+### 7.3 L2 单元测试门 — 服务层（src-tauri/src/services/dedup.rs）
+
+> 8 个单元测试覆盖：3 策略 + preview + 跨盘 + 互斥 + 回滚 + 缩略图幂等
+> **实施状态**: 🟢 Code 完成，8/8 通过
+
+| # | 测试函数 | 覆盖规则 |
+|---|---------|---------|
+| UT-DEDUP-01 | `test_preview_keeps_newest_strategy` | BDD-2, BR-1 |
+| UT-DEDUP-02 | `test_preview_keeps_oldest_strategy` | BDD-2 反向, BR-1 |
+| UT-DEDUP-03 | `test_cross_mount_protected` | INV-4, BR-6 |
+| UT-DEDUP-04 | `test_empty_db_returns_no_groups` | BR-10 |
+| UT-DEDUP-05 | `test_thumbnail_cleanup_idempotent` | INV-3, BR-7 |
+| UT-DEDUP-06 | `test_keep_all_is_noop` | BDD-7, BR-8 |
+| UT-DEDUP-07 | `test_preview_does_not_modify_db` | BR-9 |
+| UT-DEDUP-08 | `test_transaction_rollback_on_failure` | BDD-6 |
+
+### 7.4 性能门禁
+
+| 场景 | 数据量 | 目标 | 验证方式 |
+|------|--------|------|---------|
+| `GET /duplicates` 10k 资产 | ~500 组 | **< 500ms (p95)** | `cargo bench`（可选）/ 集成测试 |
+| `POST /dedupe` 1k 资产 | 1000 条 DELETE | < 5s | 集成测试 |
+| 缩略图清理 100 个 | — | < 2s（含 IO） | 集成测试 |
+| 单次操作上限 | — | ≤ 1000 group | 超出 → 102003 + 400 |
+
+**SQL 性能关键**: `idx_assets_file_hash` 索引（schema.sql:32 验证存在）保证 `GROUP BY file_hash HAVING COUNT(*) > 1` 走索引，O(groups × items)。
+
+### 7.5 DRIFT 守门检查
+
+- [ ] `list_assets` 签名变更 = `Option<bool>` + `unwrap_or(false)` → 旧 query 不传时**行为不变**（向后兼容）
+- [ ] `POST /dedupe` 响应结构 = `DedupeResponse { deleted_ids, kept_ids, skipped, failed, freed_bytes, warnings }` 与 `api-contracts.md §1.3` 字面一致
+- [ ] `BatchDeleteFailure` 复用（ponytail）— `DedupeResponse.failed` 字段类型来自 `models/asset.rs:229`
+- [ ] 错误码 `102001 / 102002 / 102003` 与 modules/01 §8 错误处理表字面一致
+- [ ] 跨盘保护优先级 = `cross_mount_filter → strategy → DELETE`（ADR-5 决策路径不漂移）
+
+**L3 验收总标准**: 12 contract + 8 unit + 5 E2E 全部通过 + 性能门禁达标 + 5 项 DRIFT 守门通过
+
+**Code 阶段交付清单（2026-07-19 实现完成）**:
+
+| Phase | 任务 | 状态 | 关键产出 |
+|-------|------|------|---------|
+| A 后端 | T1-T8（8 tasks） | 🟢 100% | `services/dedup.rs` + `models/asset.rs` 加 `DedupeGroup/DedupeResponse/DedupeStrategy/AssetListQuery.duplicates_only` + `AppState.dedupe_lock: Arc<Mutex<()>>` + `api/assets.rs` 加 2 handler + 路由注册 + 12 contract test + 8 unit test |
+| B 前端 | T9-T16.5（8 tasks） | 🟢 100% | `src/shared/api/asset/dedupe.ts` + `src/shared/hooks/useUrlSearchParams` 扩展 `duplicates` 键 + `assetStore.duplicatesOnly` + `SidebarFilter.tsx` 复选框 + `AssetsModuleView` 集成 + 3 Dialog（Preview/Confirm/Result） |
+| C E2E+Doc | T17 + T18 | 🟡 骨架完成 | `e2e/dedup.spec.ts` 5 场景 + 38 截图 + `e2e/helpers/seedDedupData.{js,d.ts}` + `scripts/seed_dedup_assets.py` + Doc-Sync #2（本节更新）|
+
+**红旗 / 开放问题（Code 阶段后）**:
+- ⚠️ 红旗-3：10k 资产性能基线在 E2E 阶段通过 mock 或真实数据验证 → **环境受限（dev-service 未启动），记录限制 + 建议 E2E 环境完整化后再跑**
+- ⚠️ E2E-4 事务回滚需 OS 级锁文件（Windows `fsutil file`），当前仅 seed 资产，回滚验证逻辑已在 BDD-6 单元测试中覆盖
+- ⚠️ `e2e-15-*` 等历史 E2E 文件与本测试无共享 fixture，需各自 setup/teardown
+
+---
+
 > **核心原则**: 质量不是"检查出来的"，而是"设计出来的"。缰绳工程的目标是让问题在产生的那一刻就被发现，而不是积累到发布前一天。

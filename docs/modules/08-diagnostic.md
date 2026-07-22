@@ -2,9 +2,9 @@
 
 > **版本**: v1.0.0
 > **日期**: 2026-07-10
-> **状态**: 🟢 **已实现**（18-diagnostic-issues-api 实施 + Review 4.43/5.0 APPROVE + DOC SYNC #2 完成）
+> **状态**: 🟢 **已实现**（18-diagnostic-issues-api 实施 + Review 4.43/5.0 APPROVE + DOC SYNC #2 完成 + 26-ui-redesign 前端增强）
 > **提供方**: 18-diagnostic-issues-api（Rust/Axum/SQLite + emit 公共 API）
-> **消费方**: 15-bottom-panel-problems（React UI，ProblemListView/FilterBar/Item/Detail）
+> **消费方**: 15-bottom-panel-problems（React UI，ProblemListView/FilterBar/Item/Detail）+ 26-ui-redesign DiagnosticSidebar + DiagnosticDetailPanel（独立模块 UI，B 级）
 > **父变更**: 07-diagnostic-feedback（已归档，仅前端 toast/clipboard，无后端 issue 存储；本 change 填补后端空缺）
 
 ---
@@ -22,7 +22,7 @@
 
 - **功能**: 诊断问题 API（4 端点 + 1 公共 API + SQLite 持久化 + ZIP 导出）
 - **职责**: 错误捕获 + 诊断包导出（meta + incidents + logs）；供 15/16 消费
-- **状态**: 🟢 已实现（18-diagnostic-issues-api, Review 4.43/5, 18 contract test 100% PASS, M1 迁移 /api/diagnostics/*）
+- **状态**: 🟢 已实现（18-diagnostic-issues-api, Review 4.43/5, 18 contract test 100% PASS, M1 迁移 /api/diagnostics/* + 26-ui-redesign DiagnosticSidebar/DiagnosticDetailPanel B 级 UI）
 - **DoD**: 4 端点 + emit 公共 API + diagnostic_issues 表 + ZIP 导出
 
 > **何时读**: 实现 15/16 消费方 / 写诊断问题捕获 / 写诊断包导出
@@ -207,3 +207,112 @@ CREATE INDEX idx_diag_created  ON diagnostic_issues(created_at DESC);
 | **INV-DIAG-05** | 4 端点 + 1 emit 公共 API 不修改 15 消费方契约（消费方零回流） | 18 端点路由/字段/错误码 100% 对齐 15 字面契约 |
 
 ---
+
+## 10. UI 设计规格
+
+> **原型来源**: `docs/prototypes/07-error-fallback.md` / `docs/prototypes/07-toast-feedback.md`
+> **关联 Spec**: BDD S1（API 错误自动通知 + 复制诊断）、S5（React ErrorBoundary 捕获组件渲染错误）
+> **实现组件**: `src/components/ErrorBoundary.tsx` / `src/support/feedbackNotifier.ts`
+> **状态**: 🟢 已实现（07-diagnostic-feedback 前端，26-ui-redesign 增强）
+
+### 10.1 ErrorBoundary 错误回退
+
+#### 10.1.1 两层架构
+
+| 层级 | 包裹范围 | 崩溃场景 | 交互差异 |
+|------|---------|---------|---------|
+| **路由级 ErrorBoundary** | 当前 `<Route>` 组件 | 页面内容渲染异常 | Sidebar/TitleBar 正常，用户可导航到其他路由；按钮文字"重试"（reset key 重新挂载路由组件） |
+| **全局兜底 ErrorBoundary** | 整个 `<App>` 组件 | Layout 层（AppShell/TitleBar/Sidebar）崩溃 | 全屏居中显示（`min-h-screen`），无导航栏；按钮文字"重新加载"（`window.location.reload()`） |
+
+> **Invariant I5**: 路由级 ErrorBoundary 只包裹当前 Route，Sidebar 和 TitleBar 不受影响。
+
+#### 10.1.2 4 状态变化表
+
+| 状态 | 触发条件 | UI 差异 | 数据需求 |
+|------|----------|--------|----------|
+| **默认（崩溃）** | `getDerivedStateFromError()` 返回 `{hasError:true}` | 警告图标 + 标题"页面遇到问题" + 描述文字 + "复制诊断"(outline) + "重试"(default) | `error.message` + `error.stack` |
+| **复制中** | 用户点击"复制诊断" → `buildFeedbackBundle()` 执行中 | "复制诊断"按钮 → "⏳ 正在生成诊断包..."（disabled） | `FeedbackIncident[]`（从 recentIncidents 读取） |
+| **复制成功** | `clipboard.writeText()` resolve | 按钮 → "✓ 已复制到剪贴板"（1.5s 后恢复） | 无额外数据 |
+| **复制失败** | `clipboard.writeText()` reject | 按钮恢复原状 + 下方展开 `<pre>` 文本区域展示诊断包全文（`max-h-48 overflow-auto`），供手动选择复制 | 诊断包序列化文本 |
+
+#### 10.1.3 路由级 vs 全局兜底样式对比
+
+| 属性 | 路由级 Fallback | 全局兜底 Fallback |
+|------|----------------|-------------------|
+| 布局 | `flex` 居中（在 `<main>` 区域） | `flex` 全屏居中（`min-h-screen`） |
+| 内容宽度 | `max-w-md`（~448px） | `max-w-md`（~448px） |
+| 图标 | `TriangleAlert` (lucide-react), `text-amber-500` | 同，尺寸 `w-16 h-16`（路由级 `w-12 h-12`） |
+| 标题 | `text-lg font-semibold` | `text-xl font-semibold` |
+| 描述 | `text-sm text-muted-foreground` | 同 |
+| 按钮间距 | `flex gap-3 justify-center mt-4` | `flex gap-3 justify-center mt-6` |
+| "复制诊断"按钮 | `variant="outline"` | 同 |
+| "重试/重新加载"按钮 | `variant="default"`，文字"重试" | `variant="default"`，文字"重新加载" |
+| 降级文本区 | `<pre>` `bg-card` `border border-border` | 同 |
+| 背景色 | 继承页面 | `bg-background` |
+
+#### 10.1.4 交互按钮行为
+
+| 按钮 | 行为 |
+|------|------|
+| **"复制诊断"** | ① `buildFeedbackBundle()` 生成诊断包 → ② `serializeBundleToText()` 序列化 → ③ `navigator.clipboard.writeText()` 写入剪贴板 → ④ 1.5s 反馈后恢复；clipboard API 不可用时降级展开 `<pre>` 区域 |
+| **"重试"（路由级）** | `ErrorBoundary.setState({hasError:false})` 或 key prop 变化触发 React 重新挂载路由组件 |
+| **"重新加载"（全局）** | `window.location.reload()`（语义更准确：全局崩溃无法局部恢复） |
+
+---
+
+### 10.2 Toast 通知反馈
+
+#### 10.2.1 3 种 Toast 类型差异
+
+| 属性 | toast.error | toast.warning | toast.error（网络不可达） |
+|------|-------------|---------------|--------------------------|
+| 图标 | ✕ / `XCircle` (lucide) | △ / `AlertTriangle` (lucide) | ✕（同 error） |
+| 标题 | "请求失败" | "操作未完成" | "请求失败" |
+| 标题色 | `text-red-400` | `text-amber-400` | `text-red-400` |
+| 触发条件 | status ≥ 500 或网络不可达（level="error"） | 超时（status=0 + requestId="timeout"）或 4xx（level="warning"） | 网络不可达（status=0） |
+| 内容行 | HTTP方法 + URL + 状态码 + 错误码 + 消息 | URL + 归一化消息（无状态码行） | URL + 归一化消息（无状态码行，提示"无法连接后端服务"） |
+| 去重 key | `method:url:status` | `method:url:status` | `method:url:status` |
+
+#### 10.2.2 4 状态变化表
+
+| 状态 | 触发条件 | UI 差异 | 数据需求 |
+|------|----------|--------|----------|
+| **toast 默认** | `reportApiError()` + 去重通过 | error/warning 按类型显示对应图标/标题/内容 + "复制诊断"链接 | `FeedbackIncident`（method/url/status/code/message） |
+| **复制中** | 用户点击"复制诊断" | action 文字 → "⏳ 正在复制..." | `FeedbackBundle`（从 recentIncidents 构建） |
+| **复制成功** | `clipboard.writeText()` resolve | action 文字 → "✓ 已复制到剪贴板"（toast 保持显示） | 无额外数据 |
+| **复制失败** | `clipboard.writeText()` reject | action 恢复"复制诊断" + toast 下方"⚠ 复制失败，请手动复制" + `console.warn` 输出诊断包文本 | 无额外数据 |
+
+#### 10.2.3 去重策略
+
+| 参数 | 值 | 说明 |
+|------|-----|------|
+| 去重 key | `method:url:status` | 相同请求 + 相同状态码视为重复 |
+| 去重窗口 | 3000ms | 相同 key 在 3 秒内只弹一次 toast（事故仍写入 recentIncidents） |
+| 去重存储 | `recentShown: Map<string, number>` | key → 最后弹出时间戳 |
+| GC 策略 | 异步清理距今 > 5000ms 的条目；Map 超过 50 条删除最旧 | 每次弹出后触发 |
+| silent 模式 | `reportApiError(error, {silent:true})` | 事故写入 recentIncidents，不弹 toast，不更新 recentShown |
+
+#### 10.2.4 sonner Toaster 全局配置
+
+```tsx
+<Toaster
+  position="bottom-right"
+  toastOptions={{
+    duration: 4500,
+    classNames: {
+      toast: 'bg-card border border-border text-foreground',
+      title: 'text-sm font-semibold',
+      description: 'text-xs text-muted-foreground',
+    },
+  }}
+/>
+```
+
+> 样式要点：宽度 `min-w-[356px] max-w-[420px]`；动画 sonner 默认 slide-in-from-bottom + fade；移动端 `bottom:0 left:0 right:0`；z-index `z-50`；分割线 `border-t border-border`；"复制诊断" action 文字 `text-sm text-blue-400 cursor-pointer hover:text-blue-300`。
+
+#### 10.2.5 交互按钮行为
+
+| 元素 | 行为 |
+|------|------|
+| **"复制诊断" action** | ① `buildFeedbackBundle()` → ② `serializeBundleToText()` → ③ `navigator.clipboard.writeText()` → ④ toast action 文字更新为"已复制到剪贴板" |
+| **toast 自动消失** | sonner `duration: 4500`（4.5 秒），用户点击"复制诊断"时暂停计时 |

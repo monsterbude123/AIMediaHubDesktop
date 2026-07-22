@@ -278,3 +278,96 @@ error    → useQueueData.error !== null
 详见 [closure-checklist.md](../archive/done/16-bottom-panel-queue/closure-checklist.md)（本次 Closure-Define 新建 2026-07-12）。
 
 ---
+
+## 8. UI 设计规格
+
+### 8.1 LogViewer 日志查看器
+
+> **注意**：LogViewer 是 BottomPanel 的「日志」Tab，与 Queue Tab 共享 BottomPanel 容器（5 Tab 并列：日志 / 终端 / 输出 / 问题 / 队列）。此处仅记录 UI 设计决策摘要，详细设计见 `docs/archive/done/12-bottom-panel-logs/`。
+
+#### 8.1.1 组件树
+
+```
+LogsView (flex-col, h-full, bg-background)
+├── FilterBar (flex, h-9, gap-2, px-3, border-b)
+│   ├── LevelSelect (w-28)         — shadcn <Select>，选项: 全部/INFO/DEBUG/WARN/ERROR
+│   ├── SourceMultiSelect (w-40)   — shadcn <Popover> + <Command>，多选 9 个 source
+│   ├── SearchInput (flex-1, max-w-md) — shadcn <Input> + 200ms debounce
+│   └── AutoScrollToggle (ml-auto) — 自定义 Toggle，🔄 开 / ⏸ 关
+├── LogList (flex-1, overflow-hidden) — react-virtuoso Virtuoso 虚拟滚动
+│   └── LogRow (flex, h-6, font-mono, text-xs)
+│       ├── Time    (text-muted-foreground, w-16)
+│       ├── Level   (w-12, font-bold, 颜色见 §8.1.5)
+│       ├── Source  (w-16, text-muted-foreground)
+│       └── Message (flex-1, truncate)
+└── ToolBar (flex, h-9, justify-between, gap-2, px-3, border-t)
+    ├── Actions (flex, gap-2): [🗑 清空] [📋 复制选中] [⬇ 导出 JSON ▼] [⬇ 导出 Text]
+    └── Count (text-xs, text-muted-foreground): "10,000 条 | 已加载 8,432"
+```
+
+#### 8.1.2 5 状态矩阵
+
+| 状态 | 列表区 | 工具栏 | SSE 横幅 | StatusBar |
+|------|--------|--------|---------|-----------|
+| **加载中** | 骨架占位 + 「⏳ 正在连接 /api/logs/stream ...」 | 全部 disabled，计数「连接中...」 | 无 | 🟢 已连接（🔴 — 个问题） |
+| **空数据** | 「📋 暂无日志记录」居中占位 | 全部 disabled | 无 | 🟢 已连接（🔴 0 个问题） |
+| **默认（实时流）** | 虚拟滚动，自动跟踪新日志 | 全部可用 | 无 | 🟢 已连接（🔴 N 个问题） |
+| **SSE 断线** | 历史日志保留，新日志停止流入 | 复制/导出可用，计数「离线」 | ⚠️ 重连横幅（见 §8.1.3） | 🔴 离线 |
+| **错误（5xx）** | 「⚠️ 无法加载日志」+ 状态码 + [🔄 重试] [📋 复制诊断] | 全部 disabled | 无 | 🟢 已连接（🔴 — 个问题） |
+
+> 状态机：加载中 →(200 OK)→ 默认态/空数据 →(EventSource.onerror)→ SSE 断线 →(重连成功)→ 默认态；断线 3 次失败 → 错误态 →([重试])→ 默认态。
+
+#### 8.1.3 SSE 重连横幅 4 变体
+
+| 变体 | 触发条件 | 文案 | 操作按钮 |
+|------|---------|------|---------|
+| **A: 首次断开** | EventSource.onerror，attempt 1/3 | `⚠️ SSE 连接断开，正在重连 (attempt 1/3) ...` | [✕ 隐藏] |
+| **B: 第 2 次重试** | attempt 2/3 | `⚠️ SSE 连接断开，正在重连 (attempt 2/3) ... 3 秒后重试` | [✕ 隐藏] |
+| **C: 重连成功** | EventSource.onopen | `✓ SSE 已重新连接（错过 N 条日志，点击刷新加载）` | [✕ 关闭]，2 秒后自动消失 |
+| **D: 3 次失败** | attempt > 3 | `❌ SSE 重连失败 (3/3)` | [🔄 手动重试] [⏸ 停止重连] [✕ 隐藏] |
+
+- 横幅样式：`bg-red-500/10 text-red-400`，高度 h-8，z-25
+- 「✕ 隐藏」仅隐藏横幅，EventSource 后台继续重连
+- 「停止重连」调用 `EventSource.close()`
+- 重试策略：backoff 1s → 2s → 4s（最大 3 次）
+
+#### 8.1.4 过滤栏设计
+
+- **过滤逻辑**：AND 组合（level AND source AND text），全前端过滤（zundo + useMemo），10,000 条 < 16ms
+- **级别下拉**：选中态 chip 使用对应级别颜色背景（如 ERROR → `bg-red-500/10 text-red-400 border-red-500/30`）
+- **源多选**：每个已选源显示为可关闭 chip（shadcn Badge），点击 ✕ 从过滤集合移除
+- **关键字输入**：200ms debounce + 「✕」清除按钮，case-insensitive 子串匹配
+- **过滤后 0 条**：列表区显示「(无匹配日志)」占位，工具栏计数切换为 `10,000 条 | 过滤后 0`
+- **无「重置过滤」按钮**（Out of Scope，避免 UI 复杂度）
+
+#### 8.1.5 级别颜色规范
+
+| 级别 | CSS 类 | 说明 |
+|------|--------|------|
+| INFO | `text-green-400` | 正常操作日志 |
+| DEBUG | `text-muted-foreground` | 调试信息 |
+| WARN | `text-yellow-400` | 警告（超时/重连/降级） |
+| ERROR | `text-red-400` | 错误（与 07 诊断模块同色系） |
+
+选中行高亮：`bg-accent/20` + 左边框 `2px solid hsl(var(--accent))`
+
+#### 8.1.6 交互流摘要
+
+| 操作 | 行为 |
+|------|------|
+| 单击日志行 | 选中高亮，工具栏「复制选中 (N)」启用 |
+| 双击日志行 | 复制该行完整 JSON 到剪贴板 → Toast: 已复制 |
+| 自动滚动 | 默认开（新日志到达自动滚到底）；用户向上滚动时出现「⏸ 暂停」横幅，点击恢复 |
+| 清空日志 | 确认弹窗 → `DELETE /api/logs` → 列表清空 |
+| 导出 JSON/Text | 调 `GET /api/logs/export?format=json\|text` → 浏览器下载 |
+| 复制诊断（错误态） | 复用 07 诊断包构建器 `buildFeedbackBundle` |
+
+#### 8.1.7 快捷键
+
+| 快捷键 | 行为 |
+|--------|------|
+| `Ctrl+F` | 聚焦搜索输入框 |
+| `Escape` | 清除过滤 + 取消选中 |
+| `Ctrl+A` | 全选当前可见行（仅前端） |
+
+---

@@ -136,6 +136,11 @@ test*.txt
 cargo*.txt
 build*.txt
 screenshots/
+# Bug 报告截图白名单（机械验证 Step 4 修正：BUG-20260720-001 screenshots/ 被通配规则屏蔽）
+!docs/specs/changes/.buglist/
+!docs/specs/changes/.buglist/**
+!docs/specs/changes/.buglist/**/screenshots/
+!docs/specs/changes/.buglist/**/screenshots/**
 .agents
 .trae/
 .trae*
