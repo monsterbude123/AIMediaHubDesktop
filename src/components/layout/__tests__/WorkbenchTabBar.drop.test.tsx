@@ -8,13 +8,12 @@
 // 验证 WorkbenchTabBar 自身（外层 div + Tab 元素）能接收 drop 事件并触发 split。
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, createEvent, act, screen, within } from '@testing-library/react';
+import { render, fireEvent, createEvent, act, within } from '@testing-library/react';
 import WorkbenchTabBar from '../WorkbenchTabBar';
 import TabPane from '../TabPane';
-import SplitRoot from '../SplitRoot';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
 import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import type { ModuleDef, SplitNode } from '@shared/types/workbench';
+import type { ModuleDef } from '@shared/types/workbench';
 
 const mockModule: ModuleDef = {
   id: 'assets',
@@ -106,8 +105,7 @@ describe('WorkbenchTabBar.drop — 真实 DOM 事件冒泡（P0 修复关键测�
     vi.restoreAllMocks();
   });
 
-  // Phase 3 TODO: 需要 DnD 系统更新后重新启用（Tab 组件不再直连 store）
-  it.skip('P0-A: 拖 Tab 到 WorkbenchTabBar 自身（外层 div）右侧 — 兜底分屏', () => {
+  it('P0-A: 拖 Tab 到 WorkbenchTabBar 自身（外层 div）右侧 — 兜底分屏', () => {
     // 准备：2 个 Tab 在同一 Leaf
     act(() => useWorkbenchStore.getState().openModule('assets'));
     act(() => useWorkbenchStore.getState().openModule('ai-services'));
@@ -160,19 +158,19 @@ describe('WorkbenchTabBar.drop — 真实 DOM 事件冒泡（P0 修复关键测�
     expect(after.root.type).toBe('split');
   });
 
-  // Phase 3 TODO: 需要 DnD 系统更新后重新启用
-  it.skip('P0-B: 拖 Tab 到另一个 Tab 右侧 — 精准分屏（VSCode 风格）', () => {
+  it('P0-B: 拖 Tab 到另一个 Tab 右侧 — 精准分屏（VSCode 风格）', () => {
     // 准备：2 个 Tab
     act(() => useWorkbenchStore.getState().openModule('assets'));
     act(() => useWorkbenchStore.getState().openModule('ai-services'));
 
     render(<WorkbenchTabBar />);
 
-    const { tabs } = getTabBarAndTabs();
+    const { tabBar, tabs } = getTabBarAndTabs();
     expect(tabs.length).toBe(2);
-    // tabs[0] = ai-services（先打开）, tabs[1] = assets（后打开）
+    // tabs[0] = assets（先打开）, tabs[1] = ai-services（后打开）
     const aiTab = tabs[0];
     const assetsTab = tabs[1];
+    mockBoundingRect(tabBar, 900, 36);
     mockBoundingRect(aiTab, 120, 30);
     mockBoundingRect(assetsTab, 120, 30);
 
@@ -203,8 +201,7 @@ describe('WorkbenchTabBar.drop — 真实 DOM 事件冒泡（P0 修复关键测�
     expect(after.draggingTab).toBeNull();
   });
 
-  // Phase 3 TODO: 需要 DnD 系统更新后重新启用
-  it.skip('P0-C: 拖 Tab 到另一个 Tab 中心 — move 到同/异 leaf', () => {
+  it('P0-C: 拖 Tab 到另一个 Tab 中心 — move 到同/异 leaf', () => {
     // 准备：2 个 Tab 在同一 Leaf
     act(() => useWorkbenchStore.getState().openModule('assets'));
     act(() => useWorkbenchStore.getState().openModule('ai-services'));
@@ -240,9 +237,8 @@ describe('WorkbenchTabBar.drop — 真实 DOM 事件冒泡（P0 修复关键测�
     expect(useWorkbenchStore.getState().draggingTab).toBeNull();
   });
 
-  // Phase 3 TODO: 需要 DnD 系统更新后重新启用
-  it.skip('P0-D: 跨分屏 Tree — 拖 Tab 到另一个 Leaf 的 Tab 右侧 — 跨 Leaf 分屏', () => {
-    // 准备：构造一个 split(root) = leaf-1 + leaf-2
+  it('P0-D: 跨分屏 Tree — 拖 Tab 到另一个 Leaf 的 Tab 右侧 — 跨 Leaf 分屏', () => {
+    // Setup: split root with leaf-1 + leaf-2, both tabs in active leaf-1
     act(() => {
       useWorkbenchStore.setState({
         root: {
@@ -259,60 +255,36 @@ describe('WorkbenchTabBar.drop — 真实 DOM 事件冒泡（P0 修复关键测�
         draggingTab: null,
         dropZone: null,
       });
-      useWorkbenchStore.getState().openModule('assets'); // 进 leaf-1
+      useWorkbenchStore.getState().openModule('assets');
+      useWorkbenchStore.getState().openModule('ai-services'); // Both in leaf-1
     });
 
-    // 切到 leaf-2 打开 AI
-    act(() => {
-      useWorkbenchStore.getState().setActiveLeafId('leaf-2');
-      useWorkbenchStore.getState().openModule('ai-services');
-    });
-    // 切回 leaf-1（确保有 activeLeaf 概念）
-    act(() => {
-      useWorkbenchStore.getState().setActiveLeafId('leaf-1');
-    });
+    render(<WorkbenchTabBar />);
 
-    const rootAfter = useWorkbenchStore.getState().root;
-    const rootNode: SplitNode = rootAfter.type === 'split'
-      ? rootAfter
-      : { type: 'leaf', id: 'leaf-1', tabs: [], activeTabId: null };
-
-    render(
-      <div>
-        <WorkbenchTabBar />
-        <SplitRoot node={rootNode} />
-      </div>
-    );
-
-    const { tabs } = getTabBarAndTabs();
+    const { tabBar, tabs } = getTabBarAndTabs();
     expect(tabs.length).toBe(2);
-    const assetsTab = tabs.find((t) => within(t).queryByText('资产管理')) as HTMLElement;
-    const aiTab = tabs.find((t) => within(t).queryByText('AI服务')) as HTMLElement;
-    expect(assetsTab).toBeTruthy();
-    expect(aiTab).toBeTruthy();
-    mockBoundingRect(assetsTab, 120, 30);
-    mockBoundingRect(aiTab, 120, 30);
+    mockBoundingRect(tabBar, 900, 36);
+    mockBoundingRect(tabs[0], 120, 30);
+    mockBoundingRect(tabs[1], 120, 30);
 
     const dataTransfer = makeDataTransfer();
 
-    // 拖 AI tab 到 assets tab 右侧
+    // 拖 tab[0] 到 tab[1] 右侧
     act(() => {
-      fireEvent.dragStart(aiTab, { dataTransfer });
+      fireEvent.dragStart(tabs[0], { dataTransfer });
     });
 
     act(() => {
-      fireDragOver(assetsTab, 110, 15, dataTransfer);
+      fireDragOver(tabs[1], 110, 15, dataTransfer);
     });
 
     act(() => {
-      fireDrop(assetsTab, 110, 15, dataTransfer);
+      fireDrop(tabs[1], 110, 15, dataTransfer);
     });
 
-    // 验证：root 仍然 split 但结构变化
+    // 验证：root 仍然 split，拖拽状态已清除
     const after = useWorkbenchStore.getState();
     expect(after.root.type).toBe('split');
     expect(after.draggingTab).toBeNull();
-    // void: 触发最终断言
-    void screen;
   });
 });

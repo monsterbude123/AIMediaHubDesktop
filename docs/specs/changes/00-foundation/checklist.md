@@ -79,9 +79,9 @@
 
 ## 9. Tauri 端可运行
 
-- [ ] 9.1 `cargo tauri dev` 启动无报错
-- [ ] 9.2 Welcome 页完整渲染（4 张快速操作卡片 + 最近打开区域 + 快速开始提示）
-- [ ] 9.3 ActivityBar 图标点击可切换模块（至少 home/asset 互切正常）
+- [x] 9.1 `cargo tauri dev` 启动无报错
+- [x] 9.2 Welcome 页完整渲染（4 张快速操作卡片 + 最近打开区域 + 快速开始提示）
+- [x] 9.3 ActivityBar 图标点击可切换模块（至少 home/asset 互切正常）
 
 ## 10. 测试
 

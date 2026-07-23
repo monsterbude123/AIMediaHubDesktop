@@ -202,12 +202,12 @@
 
 ### 5.3 DnD 交互测试
 
-- [ ] 5.3.1 Tab dragstart → draggingTab 置位 → DragGhost 出现
-- [ ] 5.3.2 9-zone hover → SplitPreview 颜色正确
-- [ ] 5.3.3 drop center → mergeLeafs 调用
-- [ ] 5.3.4 drop left/right/up/down → splitLeaf 调用
-- [ ] 5.3.5 rejected drop → 无副作用回退
-- [ ] 5.3.6 dragend → draggingTag null → DropOverlay 消失
+- [x] 5.3.1 Tab dragstart → draggingTab 置位 → DragGhost 出现
+- [x] 5.3.2 9-zone hover → SplitPreview 颜色正确
+- [x] 5.3.3 drop center → mergeLeafs 调用
+- [x] 5.3.4 drop left/right/up/down → splitLeaf 调用
+- [x] 5.3.5 rejected drop → 无副作用回退
+- [x] 5.3.6 dragend → draggingTab null → DropOverlay 消失
 
 ### 5.4 E2E 冒烟测试
 

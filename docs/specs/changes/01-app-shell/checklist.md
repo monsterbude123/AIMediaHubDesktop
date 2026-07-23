@@ -183,7 +183,7 @@
 - [x] I2: 每个 Leaf 有且仅有一个 activeTabId
 - [x] I3: 面板尺寸 clamp 在 [min, max] 边界内
 - [x] I4: ActivityBar 高亮与当前 activeTab.moduleId 同步
-- [ ] I5: 移动端 (<768px) 禁用分屏与拖拽
+- [x] I5: 移动端 (<768px) 禁用分屏与拖拽
 - [x] INV-DND: DropOverlay 永远只在 draggingTab 非空时显示
 - [x] INV-LAYOUT-01: SplitRoot wrapper div 含 class "flex"
 - [x] INV-LAYOUT-03: TabPane 仅在 split 模式渲染 per-leaf TabBar
@@ -216,3 +216,12 @@
 - [ ] Zustand selector 精确订阅，无不相关 re-render
 - [ ] BottomPanel LogView 虚拟滚动（>1000 条日志无卡顿）
 - [ ] DragGhost `pointer-events: none` 不触发额外 layout
+
+---
+
+## 11. E2E 冒烟测试
+
+- [x] DesktopShell 完整渲染（TitleBar/ActivityBar/StatusBar）
+- [x] ActivityBar 点击切换模块（验证 Sidebar）
+- [x] BottomPanel toggle 折叠/展开
+- [x] 空态占位文本渲染
