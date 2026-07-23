@@ -374,6 +374,63 @@ src/components/{NN}-{name}/     ← 新建模块组件放此
 | 交互状态契约 | `docs/specs/contracts/interaction-states.md` | 5 态矩阵 + 空态矩阵 |
 | 设计令牌契约 | `docs/specs/contracts/design-tokens.md` | CSS 令牌 + Tailwind 映射 |
 | Store 契约 | `docs/specs/contracts/store-contracts.md` | Zustand Store 接口 |
-| 组件模式标准 | `docs/standards/component-patterns.md` | 编码规范（本次新建） |
+| 组件模式标准 | `docs/standards/component-patterns.md` | 编码规范（§6 DesktopShell 单一注入点 / §7 Portal 浮层 / §8 ErrorBoundary / §9 可选 Props） |
+
+### 9.5 ActivityBar 图标注册 / SidebarTab 注册
+
+> **来源**: 01-app-shell 实现，DesktopShell Props 注入链路
+
+#### 9.5.1 模块注册入口
+
+每个业务模块在 `moduleRegistryStore` 中注册 `ModuleDef`，由 `DesktopShell` 统一读取后注入给 `ActivityBar` 和 `Sidebar`：
+
+```typescript
+// moduleRegistryStore 中注册模块示例
+moduleRegistryStore.registerModule({
+  id: 'queue-manager',
+  name: '队列管理',
+  icon: 'ListOrdered',          // ← lucide 图标名，ActivityBar 渲染
+  order: 3,
+  sidebarTabs: [                 // ← SidebarTab 定义，注入给 Sidebar
+    { id: 'all-queues', label: '所有队列', icon: 'List' },
+    { id: 'completed', label: '已完成', icon: 'CheckCircle' },
+    { id: 'failed', label: '失败', icon: 'XCircle' },
+  ],
+  mainComponent: lazy(() => import('./QueueModule')),
+});
+```
+
+#### 9.5.2 注入链路
+
+```
+moduleRegistryStore.registerModule(ModuleDef)
+  ↓
+DesktopShell.tsx
+  ├── useModuleRegistryStore → modules (ModuleDef[])
+  │     ├── ActivityBar ← Props: modules, activeModuleId, onActivate
+  │     │   └── 渲染: modules.map(m → ActivityBarIcon({ icon: m.icon, label: m.name, ... }))
+  │     │
+  │     └── activeModuleId → moduleDef
+  │           └── Sidebar ← Props: sidebarTabs (= moduleDef.sidebarTabs), moduleName, ...
+  │               └── 渲染: sidebarTabs.map(t → NavLink(t))
+```
+
+#### 9.5.3 关键约束
+
+| 约束 | 说明 |
+|------|------|
+| `icon` 字段 | 必须为 `lucide-react` 图标名（字符串），`DesktopShell` 通过 `getIcon()` 解析 → `LucideIcon` 组件 |
+| `sidebarTabs` | 可选，模块无侧边栏时不定义 |
+| Props 唯一来源 | `ActivityBar` / `Sidebar` 不直接 import `moduleRegistryStore`，所有数据来自 `DesktopShell` Props 注入（符合 §9.2 单一注入点模式） |
+| 纯展示组件 | `ActivityBarIcon` / `NavLink` 本身不 import 任何 Store，纯 Props 驱动（见 §9.1） |
+
+#### 9.5.4 与 pluginStore 的区别
+
+| 维度 | `moduleRegistryStore` | `pluginStore` |
+|------|----------------------|---------------|
+| 职责 | 业务模块向 Workbench 注册 | 插件生命周期（启用/禁用/扫描） |
+| 数据 | `ModuleDef`（icon/sidebarTabs/mainComponent） | `PluginManifest`（permissions/tag_dimensions/ui_contributions） |
+| 注入点 | DesktopShell → ActivityBar/Sidebar | PluginManager → PluginOutlet |
+| 关系 | 无直接依赖，独立运行 | 无直接依赖，独立运行 |
 
 ---

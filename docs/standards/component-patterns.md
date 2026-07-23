@@ -227,7 +227,210 @@ Hover 状态: 如无法用 jsdom 模拟，至少验证 className 包含对应 Ta
 
 ---
 
-## §6 关联文档
+## §6 → DesktopShell 单一注入点
+
+### 6.1 核心原则
+
+`DesktopShell.tsx` 是整个应用的**唯一 Store 读取点**。所有 4 个 Store（`layoutStore` / `workbenchStore` / `moduleRegistryStore` / `panelStore`）只在此组件内读取，通过 Props 显式注入给所有子组件。任何子组件文件内**禁止**出现 `import { useXxxStore }`。
+
+> 源码验证: `DesktopShell.tsx` 第 10-13 行集中 import 4 个 Store，第 36-63 行集中读取全部所需字段。
+
+### 6.2 注入链路
+
+```
+DesktopShell.tsx               ← 唯一 Store 读取点
+  ├── useLayoutStore()         ← breakpoint/sidebar/sizes/...
+  ├── useWorkbenchStore()      ← root/activeModuleId/...
+  ├── useModuleRegistryStore() ← modules/def
+  ├── usePanelStore()          ← selectedAsset/bottomPanelTab
+  │
+  ├── TitleBar    ← Props: version, onSearchFocus
+  ├── ActivityBar ← Props: modules, activeModuleId, breakpoint, onActivate
+  ├── Sidebar     ← Props: moduleId, moduleName, sidebarTabs, width, onResize
+  ├── BottomPanel ← Props: expanded, height, activeTab, tabs, onToggle, onSetHeight, onSetActiveTab
+  ├── RightPanel  ← Props: asset, visible, width, onClose, onResize
+  └── StatusBar   ← Props: connectionStatus, mountPoints, version
+```
+
+### 6.3 违反示例
+
+```typescript
+// ❌ 禁止 — 子组件直接 import Store
+import { useLayoutStore } from '@shared/stores/layoutStore';
+
+function MyChild() {
+  const breakpoint = useLayoutStore((s) => s.breakpoint); // 绕过 Props 注入
+}
+
+// ✅ 正确 — Props 驱动
+interface MyChildProps {
+  breakpoint: string;
+}
+function MyChild({ breakpoint }: MyChildProps) {
+  // 不 import 任何 Store
+}
+```
+
+### 6.4 例外
+
+如果子组件已有可选 Props（§9），允许内部使用 `useXxxStore()` 作为 fallback，但这是**渐进迁移期**的特例——最终目标仍是 Props-only。
+
+---
+
+## §7 → Portal 浮层模式
+
+### 7.1 核心原则
+
+所有固定定位的覆盖层（浮层/命令面板/菜单/拖拽幽灵）统一使用 `createPortal` 挂载到 `document.body`。不在父容器的 DOM 层级内渲染，避免 z-index 层叠和 `overflow:hidden` 裁剪问题。
+
+### 7.2 已应用 Portal 的组件
+
+| 组件 | 文件 | 用途 |
+|------|------|------|
+| `CommandPalette` | `layout/CommandPalette.tsx` | ⌘K 命令面板，全屏半透明遮罩 + 居中搜索面板 |
+| `DropOverlay` | `layout/DropOverlay.tsx` | 拖拽全屏透明层，承载 `SplitPreview` + `DragGhost` |
+| `ContextMenu` | `layout/ContextMenu.tsx` | 右键上下文菜单（使用 `fixed` 定位，未用 Portal 但遵从外层 Portal 挂载约定） |
+| `DragGhost` | `layout/DragGhost.tsx` | 拖拽幽灵元素，由 `DropOverlay` 内部渲染到 Portal |
+
+### 7.3 代码模板
+
+```typescript
+import { createPortal } from 'react-dom';
+
+export function MyOverlay({ open, onClose, children }: MyOverlayProps) {
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      data-component="my-overlay"
+      className="fixed inset-0 z-[100]"
+    >
+      {/* 半透明遮罩 */}
+      <div
+        className="absolute inset-0 bg-black/50"
+        onClick={onClose}
+      />
+      {/* 内容面板 */}
+      <div className="absolute top-[20%] left-1/2 -translate-x-1/2 ...">
+        {children}
+      </div>
+    </div>,
+    document.body,  // ← 挂载到 body
+  );
+}
+```
+
+> 参考: `CommandPalette.tsx` 第 89-154 行，完整 Portal 实现。
+
+### 7.4 约束
+
+| 约束 | 说明 |
+|------|------|
+| `z-index` ≥ 50 | 高于 Workbench 默认层级，防止被 TabPane 遮挡 |
+| `fixed inset-0` | 覆盖全视口，不再依赖父容器尺寸 |
+| 遮罩背景 `bg-black/50` | 统一半透明遮罩，点击关闭 |
+| `document.body` 挂载 | 不挂载到父容器，彻底规避 overflow/z-index 问题 |
+
+---
+
+## §8 → ErrorBoundary 崩溃隔离
+
+### 8.1 核心原则
+
+每个业务模块包裹 `ErrorBoundary`，单个模块崩溃不扩散到整个应用。使用 **类组件** `componentDidCatch`（React 19 仍需要），提供红色边框告警 + 错误信息 + 重试/关闭按钮。
+
+### 8.2 Props 接口
+
+```typescript
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+  fallback?: React.ReactNode;   // 自定义回退 UI
+  moduleName?: string;          // 模块名，用于错误标题
+  onRetry?: () => void;         // 重试回调
+  onClose?: () => void;         // 关闭回调
+}
+```
+
+### 8.3 视觉规范
+
+| 元素 | 样式 |
+|------|------|
+| 边框 | `border-2 border-red-500 rounded-md` — 红色醒目标识 |
+| 图标 | `TriangleAlert` (lucide) `text-red-500` |
+| 标题 | `{moduleName} 渲染异常` / `组件渲染异常` |
+| 错误消息 | 显示 `error.message`，小字居中 |
+| 堆栈 | `<pre>` 滚动容器，`text-xs text-slate-500`，可选 |
+| 重试按钮 | `bg-slate-700 hover:bg-slate-600` |
+| 关闭按钮 | `border border-slate-600` + X 图标 |
+
+### 8.4 使用示例
+
+```typescript
+// DesktopShell 环绕式包裹
+<ErrorBoundary moduleName="队列管理" onRetry={() => reload()} onClose={() => closeTab()}>
+  <QueueModule />
+</ErrorBoundary>
+```
+
+> 源码: `layout/ErrorBoundary.tsx` (100 行)。类组件，`getDerivedStateFromError` + `componentDidCatch` 双钩子。
+
+### 8.5 与全局 ErrorBoundary 的关系
+
+| 层级 | 文件 | 用途 |
+|------|------|------|
+| **全局** | `src/components/ErrorBoundary.tsx` | 应用顶层兜底，拦截未被模块级捕获的错误 |
+| **模块级** | `layout/ErrorBoundary.tsx` | 每个 TabPane 包裹，隔离单个模块崩溃 |
+
+全局 ErrorBoundary 捕获后使用同样的红色边框告警，但不提供"关闭"按钮（无法关闭根应用）。
+
+---
+
+## §9 → 可选 Props 兼容迁移
+
+### 9.1 核心原则
+
+所有 Props 设为**可选**（`?` 标记），未传入时组件内部 fallback 到 `useXxxStore()`。允许**渐进式迁移**：新代码走 Props 注入，旧代码继续用 Store 直读，无需一次性全部改造。
+
+### 9.2 已应用可选 Props 的组件
+
+| 组件 | Props 可选字段 | 未传入时 fallback |
+|------|--------------|-------------------|
+| `WorkbenchTabBar` | `tabs?`, `activeTabId?`, `leafScope?`, `onSelectTab?`, ... | `useWorkbenchStore()` 直读 |
+| `WorkbenchArea` | `moduleComponents?` | `useModuleRegistryStore()` 直读 |
+| `SplitRoot` | `moduleComponents?`, `isSplitMode?`, `allLeafCount?`, 全部回调 `?` | 旧接口：`node.type === 'leaf'` → 直接渲染 `TabPane` |
+
+### 9.3 代码模板
+
+```typescript
+// ── Step 1: Props 全部可选 ──
+interface MyComponentProps {
+  data?: MyData[];
+  onAction?: (id: string) => void;
+}
+
+// ── Step 2: fallback 到 Store ──
+function MyComponent(props: MyComponentProps) {
+  const storeData = useMyStore((s) => s.data);
+  const storeAction = useMyStore((s) => s.action);
+  const data = props.data ?? storeData;
+  const onAction = props.onAction ?? storeAction;
+
+  // ... 渲染逻辑不变
+}
+```
+
+### 9.4 迁移阶段
+
+| 阶段 | Props 状态 | Store 直接调用 |
+|------|-----------|:---:|
+| **Phase 1（当前）** | 全部 `?` 可选 | ✅ 允许 fallback |
+| **Phase 2（目标）** | 全部必填（去掉 `?`） | ❌ 禁止（Props-only） |
+
+> 参考: `WorkbenchTabBar.tsx` 第 17-30 行 Props 全可选 + 第 4 行 Store import 作 fallback。`SplitRoot.tsx` 第 37 行 `if (!useNewInterface)` 向后兼容旧调用。
+
+---
+
+## §10 关联文档
 
 | 文档 | 路径 | 关系 |
 |------|------|------|
@@ -236,18 +439,20 @@ Hover 状态: 如无法用 jsdom 模拟，至少验证 className 包含对应 Ta
 | 设计令牌契约 | `docs/specs/contracts/design-tokens.md` | CSS 令牌权威源 |
 | Store 契约 | `docs/specs/contracts/store-contracts.md` | Store 接口权威源 |
 | 模块接入标准 | `docs/standards/module-integration.md` | 同目录平行标准 |
-| 00-插件系统模块 | `docs/modules/00-plugin-system.md` §9 | 组件接入模式（本次新增） |
+| 00-插件系统模块 | `docs/modules/00-plugin-system.md` §9 | 组件接入模式 |
 
 ---
 
-## §7 禁止行为
+## §11 禁止行为
 
 | 禁止 | 替代 |
 |------|------|
-| 组件内 import Store | Props 注入（由父组件 DesktopShell 统一读取） |
+| 组件内 import Store | Props 注入（由父组件 DesktopShell 统一读取）；渐进迁移期用 §9 可选 Props fallback |
 | Props 类型不导出 | `export interface XxxProps` |
 | 硬编码颜色在 className | Tailwind 语义 class（`bg-card` / `text-muted-foreground`） |
 | 组件目录无 contract.test.tsx | 按 §3 模板创建 |
 | 测试只覆盖 default 状态 | 覆盖 5 态: default/hover/active/empty/error |
 | Store 测试不验证 persist | 加 persist 序列化一致性测试 |
 | 多个组件写在同一文件 | 一个文件一个组件 |
+| 浮层/覆盖层不挂 Portal | 用 `createPortal(..., document.body)`，见 §7 |
+| 模块不包裹 ErrorBoundary | 每个业务模块包裹 `ErrorBoundary`，见 §8 |
