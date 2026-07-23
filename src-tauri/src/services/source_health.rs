@@ -111,16 +111,21 @@ mod tests {
     async fn make_state(pool: sqlx::SqlitePool) -> AppState {
         let config = AppConfig::default();
         let (scan_event_tx, _) = broadcast::channel(256);
-        AppState {
+        let (task_service, scheduler, sse_broadcaster) =
+            crate::make_task_queue_components(pool.clone());
+        AppState::new(
             pool,
             config,
-            plugin_registry: Arc::new(RwLock::new(PluginRegistry::new(
+            Arc::new(RwLock::new(PluginRegistry::new(
                 sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap(),
             ))),
             scan_event_tx,
-            logs_buffer: create_shared_buffer(),
-            logs_broadcaster: create_shared_broadcaster(),
-        }
+            create_shared_buffer(),
+            create_shared_broadcaster(),
+            task_service,
+            scheduler,
+            sse_broadcaster,
+        )
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -166,16 +171,21 @@ mod tests {
 
         let config = AppConfig::default();
         let (scan_event_tx, _) = broadcast::channel(256);
-        let state = AppState {
-            pool: closed_pool,
+        let (task_service, scheduler, sse_broadcaster) =
+            crate::make_task_queue_components(closed_pool.clone());
+        let state = AppState::new(
+            closed_pool,
             config,
-            plugin_registry: Arc::new(RwLock::new(PluginRegistry::new(
+            Arc::new(RwLock::new(PluginRegistry::new(
                 sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap(),
             ))),
             scan_event_tx,
-            logs_buffer: create_shared_buffer(),
-            logs_broadcaster: create_shared_broadcaster(),
-        };
+            create_shared_buffer(),
+            create_shared_broadcaster(),
+            task_service,
+            scheduler,
+            sse_broadcaster,
+        );
 
         let report = readiness_report(&state).await;
 

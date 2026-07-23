@@ -203,18 +203,23 @@ mod tests {
     #[test]
     fn validate_missing_source_returns_error() {
         let mut sources = BTreeMap::new();
-        // 只插入 9 个（缺 "db"）
+        // 只插入 9 个（缺 "workbench"）
         for &s in &ALL_SOURCES[..9] {
             sources.insert(s.to_string(), SourceReadiness::healthy(100));
         }
         let report = ConnectivityReport::new("2026-07-11T12:00:00.000Z".to_string(), sources);
         assert!(report.validate().is_err());
-        assert!(report.validate().unwrap_err().contains("missing source: db"));
+        assert!(report.validate().unwrap_err().contains("missing source: workbench"));
     }
 
     #[test]
     fn validate_error_length_over_200_returns_error() {
-        let r = SourceReadiness::unhealthy("x".repeat(201));
+        // 直接构造，绕过 unhealthy() 的截断逻辑，让 validate() 看到 >200 char
+        let r = SourceReadiness {
+            status: ReadinessStatus::Unhealthy,
+            ready_ms: None,
+            error: Some("x".repeat(201)),
+        };
         assert!(r.validate().is_err());
     }
 

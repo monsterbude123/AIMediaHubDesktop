@@ -71,3 +71,11 @@
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
 }
+
+/* ── Sonner Toast 左边框色 (Phase B B5.4) ── */
+.sonner-toast-error {
+  border-left: 3px solid #EF4444;
+}
+.sonner-toast-warning {
+  border-left: 3px solid #F59E0B;
+}

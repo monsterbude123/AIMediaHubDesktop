@@ -196,9 +196,9 @@ class ApiRequestError extends Error {
 
 **types/** (7 文件): `common.ts` (ApiResponse) + `plugin.ts` (PluginInfo/Manifest/ToggleRequest) + `index.ts` (导出) + `workbench.ts` (ModuleDef/Tab/SplitNode/DropZone) + `workbench-events.ts` + 后续资产/任务/标签类型
 
-**stores/** (5 文件, Zustand 5): `layoutStore` (布局几何 + 响应式断点) + `pluginStore` (列表/菜单/actions) + `workbenchStore` (Tab/分屏树/DnD) + `panelStore` (面板内 Tab) + `moduleRegistryStore` (Map-based)
+**stores/** (6 文件, Zustand 5): `layoutStore` (布局几何 + 响应式断点) + `pluginStore` (列表/菜单/actions) + `workbenchStore` (Tab/分屏树/DnD) + `panelStore` (面板内 Tab) + `moduleRegistryStore` (Map-based) + `diagnosticStore` (诊断反馈环形缓冲 + 去重 + 问题管理 + 源健康配置, **02-diagnostic 新增**)
 
-**hooks/** (6 文件): `useHealth` (轮询) + `usePlugin` (列表/详情/toggle/rescan) + `useResponsive` (matchMedia) + `useDragTab` (拖拽) + `useWorkbenchShortcuts` (快捷键) + 后续 `useAssets/useTasks/useTags`
+**hooks/** (8 文件): `useHealth` (轮询) + `usePlugin` (列表/详情/toggle/rescan) + `useResponsive` (matchMedia) + `useDragTab` (拖拽) + `useWorkbenchShortcuts` (快捷键) + `useSourceHealth` (10-source 定时扫描 + SSE 联动, **02-diagnostic 新增**) + `useDiagnosticIssues` (诊断问题 CRUD + 乐观删除, **02-diagnostic 新增**) + 后续 `useAssets/useTasks/useTags`
 
 **核心**: `api-client.ts` (ApiClient 门面: fetch + EventSource + 超时 + 错误处理) + `events.ts` (EventBus) + `utils/dropZone.ts` (九宫格落点)
 
@@ -217,9 +217,10 @@ class ApiRequestError extends Error {
 **ErrorBoundary 双层**: 路由级隔离 + 全局兜底。
 
 > **完整文件清单 + 5 项 Invariants**: 见 07-diagnostic-feedback 变更的 `patch.md` / `specs/diagnostic-feedback.md` / `contracts/api-contracts.md`。
+> **组件模式沉淀**: `diagnosticStore` / `useSourceHealth` / `useDiagnosticIssues` 的模式已沉淀至 `docs/standards/component-patterns.md` §12（ErrorBoundary 两层 / HealthCard 4 色变体 / persist+fallback / SH-CONFIG 约束 / 定时扫描+SSE 联动）。
 
 ## 13. Phase 范围
 
-**Phase 1 ✅**: api-client 核心 + events 总线 + 类型定义 + 4 hooks + 5 Zustand stores + 3 共享组件 (AssetPicker/TagSelector/TaskProgressCard)
+**Phase 1 ✅**: api-client 核心 + events 总线 + 类型定义 + 8 hooks + 6 Zustand stores + 3 共享组件 (AssetPicker/TagSelector/TaskProgressCard) + 诊断反馈模块 (feedback.ts + feedbackNotifier.ts + ErrorBoundary, **02-diagnostic**) + 源健康监控 (useSourceHealth + useDiagnosticIssues + diagnosticStore, **02-diagnostic**)
 
 **Phase 2**: 扩展 UI 组件 (TaskForm/ModelSelector/ProviderConfigForm) + SDK 文档生成 (TypeDoc)

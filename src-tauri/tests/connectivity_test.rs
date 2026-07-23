@@ -44,16 +44,21 @@ async fn test_app() -> axum::Router {
 
     let config = AppConfig::default();
     let (scan_event_tx, _) = tokio::sync::broadcast::channel(256);
-    let state = AppState {
-        pool: pool.clone(),
+    let (task_service, scheduler, sse_broadcaster) =
+        aigc_media_hub_lib::make_task_queue_components(pool.clone());
+    let state = AppState::new(
+        pool.clone(),
         config,
-        plugin_registry: std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
+        std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
             pool.clone(),
         ))),
         scan_event_tx,
-        logs_buffer: create_shared_buffer(),
-        logs_broadcaster: create_shared_broadcaster(),
-    };
+        create_shared_buffer(),
+        create_shared_broadcaster(),
+        task_service,
+        scheduler,
+        sse_broadcaster,
+    );
 
     api::build_router(state)
 }
@@ -391,5 +396,53 @@ async fn test_new_path_export_directly_returns_200() {
         StatusCode::OK,
         "新路径 export 应 200, 实际: {}",
         response.status()
+    );
+}
+
+// ─────────────────────────────────────────────────
+// A5: OnceCell 缓存验证
+// ─────────────────────────────────────────────────
+
+/// A5-C1: connectivity 使用 OnceCell 缓存 — 两次调用返回相同 checked_at
+/// 证明首次请求构建报告 + 后续请求命中缓存（不再重新生成时间戳）
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn test_connectivity_once_cell_cache_same_checked_at() {
+    let app = test_app().await;
+
+    // 第一次调用（触发 OnceCell 初始化）
+    let r1 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/diagnostics/connectivity")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r1.status(), StatusCode::OK);
+    let b1 = body_to_json(r1.into_body()).await;
+    let checked_at_1 = b1["checked_at"].as_str().unwrap().to_string();
+
+    // 第二次调用（应命中 OnceCell 缓存）
+    let r2 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/diagnostics/connectivity")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r2.status(), StatusCode::OK);
+    let b2 = body_to_json(r2.into_body()).await;
+    let checked_at_2 = b2["checked_at"].as_str().unwrap().to_string();
+
+    // OnceCell 缓存: checked_at 相同（证明未重新构建报告）
+    assert_eq!(
+        checked_at_1, checked_at_2,
+        "OnceCell 缓存: 两次调用的 checked_at 应相同，实际: {} vs {}",
+        checked_at_1, checked_at_2
     );
 }

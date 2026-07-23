@@ -456,3 +456,157 @@ function MyComponent(props: MyComponentProps) {
 | 多个组件写在同一文件 | 一个文件一个组件 |
 | 浮层/覆盖层不挂 Portal | 用 `createPortal(..., document.body)`，见 §7 |
 | 模块不包裹 ErrorBoundary | 每个业务模块包裹 `ErrorBoundary`，见 §8 |
+
+---
+
+## §12 诊断模块专属模式
+
+> **来源**: 02-diagnostic 模块实现（2026-07-23）— 诊断子系统沉淀的模式，可复用于其他监控/运维类模块。
+> **适用场景**: 健康检测面板、配置管理、SSE 实时监控、错误反馈
+
+### 12.1 ErrorBoundary 两层模式
+
+诊断模块在两个层级包裹 ErrorBoundary：
+
+| 层级 | 位置 | 用途 |
+|------|------|------|
+| **路由级** | `DiagnosticView` 内包裹 Center 区 | 隔离单个面板崩溃，提供 [复制诊断] + [重试] |
+| **全局兜底** | `App.tsx` 根级别 | 拦截未被路由级捕获的致命错误，提供 [复制诊断] + [重新加载] |
+
+```
+App.tsx
+├── ErrorBoundary (global)          ← 全局兜底
+│   ├── DesktopShell
+│   │   ├── TabPane (诊断)
+│   │   │   └── ErrorBoundary (route) ← 路由级隔离
+│   │   │       └── DiagnosticView
+```
+
+**复制诊断状态机**（`idle` → `loading` → `success`/`failed` → `idle`）：
+
+```typescript
+type CopyState = 'idle' | 'loading' | 'success' | 'failed';
+// idle: "复制诊断" 按钮可用
+// loading: 按钮 disabled, opacity-70
+// success: "已复制" 1.5s 后自动恢复 idle
+// failed: 展开 <pre> 文本区，用户手动复制
+```
+
+> 源码: `src/components/diagnostic/ErrorBoundary.tsx` (class 组件, ~170 行)
+> 测试: `src/components/diagnostic/__tests__/ErrorBoundary.test.tsx`
+
+### 12.2 HealthCard 4 色变体模式
+
+状态驱动卡片，4 种颜色语义（green/amber/red/gray），每种对应特定的视觉组合：
+
+```typescript
+type HealthCardStatus = 'green' | 'amber' | 'red' | 'gray';
+
+// DOT_COLOR_MAP: dot 色（硬编码语义色）
+// STATUS_TEXT_MAP: "正常"/"警告"/"异常"/"未知"
+// BORDER_MAP: 仅 red 加 `rgba(239,68,68,0.3)` 边框加重
+```
+
+| 状态 | Dot | 文字 | 边框 | 语义 |
+|------|-----|------|------|------|
+| `green` | `#22C55E` | 正常 | border-border (默认) | 服务健康 |
+| `amber` | `#F59E0B` | 警告 | border-border (默认) | 性能降级/接近阈值 |
+| `red` | `#EF4444` | 异常 | `rgba(239,68,68,0.3)` | 服务不可用 |
+| `gray` | muted-foreground | 未知 | border-border (默认) | 未检测/API 不可达 |
+
+**关键约束**：状态 dot 颜色使用硬编码色值（非 Tailwind @theme），原因：这些是**语义色标**（Success/Warning/Error），在组件层直接映射，无需走 Token 间接层。其他元素使用 Tailwind 语义 class（`bg-card` / `text-muted-foreground`）。
+
+> 源码: `src/components/diagnostic/HealthCard.tsx` (80 行)
+> 测试: `src/components/diagnostic/__tests__/HealthCard.test.tsx` — 4 种变体 + 点击回调
+
+### 12.3 Zustand persist + localStorage fallback 降级模式
+
+诊断 Store 需要持久化配置（阈值/扫描周期/防抖），但 localStorage 可能不可用（隐私模式/配额满/Safari ITP）：
+
+```typescript
+// diagnosticStore.ts
+persist(state, {
+  name: 'aigc-diagnostic-store-v1',
+  storage: createJSONStorage(() => {
+    try {
+      return localStorage;
+    } catch {
+      // 降级：纯内存存储
+      return {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      };
+    }
+  }),
+  partialize: (state) => ({
+    // 仅持久化配置字段，环形缓冲和问题列表不持久化
+    sourceHealthThresholdMs: state.sourceHealthThresholdMs,
+    sourceHealthCheckIntervalMs: state.sourceHealthCheckIntervalMs,
+    sourceHealthDiagCooldownMs: state.sourceHealthDiagCooldownMs,
+  }),
+})
+```
+
+**模式要点**：
+1. `try/catch localStorage` — 降级为纯内存，不抛异常
+2. `partialize` — 只持久化配置，不持久化运行时数据（环形缓冲/问题列表）
+3. `merge` — 合并持久化配置到当前状态，其余保留默认值
+
+> 源码: `src/shared/stores/diagnosticStore.ts:324-350`
+> 测试: `src/__tests__/integration/appConfig.persist.test.ts`
+
+### 12.4 SH-CONFIG 约束校验模式
+
+多字段联动校验 + Draft/Save 两阶段提交：
+
+```typescript
+// 约束定义（3 条 SH-CONFIG-001）:
+// 1. checkIntervalMs < thresholdMs
+// 2. diagCooldownMs >= thresholdMs
+// 3. thresholdMs / checkIntervalMs >= 2
+
+// Draft 阶段: 实时校验，违规 → 滑块红色 + 保存 disabled + tooltip
+// Save 阶段: validateShConfig() + validateSourceHealthConfig() 双重校验
+
+// 批量设置（避免逐字段过渡状态被误拒绝）
+setAllHealthConfig(thresholdMs, checkIntervalMs, diagCooldownMs)
+```
+
+**模式要点**：
+1. 单字段 setter 也校验与其他字段的组合（不独立校验）
+2. `setAllHealthConfig()` 批量 API 允许过渡状态
+3. 前端 Store 校验（非后端校验）— 用户即时反馈
+4. 保留 `console.warn` 日志用于调试被拒绝的校验
+
+> 源码: `src/shared/stores/diagnosticStore.ts:28-46` (validateShConfig)
+> 测试: `DiagnosticSettings.test.tsx` — 合法组合/约束违反/保存后恢复
+
+### 12.5 useSourceHealth 定时扫描 + SSE 联动模式
+
+混合模式健康监控 Hook：主动轮询 + 被动事件 + 沉寂判定 + emit 幂等：
+
+```
+Timer (可配间隔)           SSE EventSource
+     │                          │
+     ├─ 扫描 10 source ─────────┤
+     │  ├─ lastSeenAt vs thresholdMs → gray dot
+     │  ├─ cooldown Map → 幂等 emit
+     │  └─ 更新 sourceStates
+     │                          │
+     ├─ SSE 断开 ───────────────┤
+     │  └─ isPaused=true, timer 暂停, all gray
+     │                          │
+     └─ SSE 重连 ───────────────┘
+        └─ isPaused=false, timer 恢复, 全量扫描
+```
+
+**模式要点**：
+1. Timer 间隔从 Store 读取（可运行时热更新）
+2. 沉寂判定：`now - lastSeenAt >= thresholdMs` → gray dot
+3. emit 幂等：`cooldowns: Map<LogSource, number>` 同 source 冷却窗口仅 emit 1 次
+4. SSE 断连保护：`isPaused` + `isPausedRef` 双变量防闭包陷阱
+5. 启动失败检测：init 阶段 error → red dot
+
+> 源码: `src/shared/hooks/useSourceHealth.ts` (~150 行)
+> 测试: `src/shared/hooks/__tests__/useSourceHealth.test.ts`

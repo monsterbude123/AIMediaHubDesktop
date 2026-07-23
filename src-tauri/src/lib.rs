@@ -5,6 +5,7 @@ pub mod config;
 pub mod db;
 pub mod middleware;
 pub mod models;
+pub mod modules;  // 09-model-management: 新增子模块命名空间
 pub mod services;
 pub mod utils;
 
@@ -14,10 +15,15 @@ pub use config::AppConfig;
 pub use services::logs::{SharedLogBroadcaster, SharedLogsBuffer};
 pub use services::plugin_registry::PluginRegistry;
 
+use crate::models::connectivity::ConnectivityReport;
 use crate::models::scanner::ScanEvent;
+use crate::modules::task_queue::services::retry::RetryConfig;
+use crate::modules::task_queue::services::scheduler::Scheduler;
+use crate::modules::task_queue::services::sse_broadcaster::SseBroadcaster;
+use crate::modules::task_queue::services::task_service::TaskService;
 use sqlx::SqlitePool;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{broadcast, OnceCell, RwLock};
 
 /// 应用全局状态，注入到 Axum Router 和 Tauri 状态管理
 #[derive(Clone)]
@@ -30,6 +36,68 @@ pub struct AppState {
     pub logs_buffer: SharedLogsBuffer,
     /// 12-bottom-panel-logs: SSE 广播器
     pub logs_broadcaster: SharedLogBroadcaster,
+    /// 03-task-queue (T22-A): 任务服务 (CRUD + 状态机)
+    pub task_service: Arc<TaskService>,
+    /// 03-task-queue (T22-A): 任务调度器
+    pub scheduler: Arc<Scheduler>,
+    /// 03-task-queue (T22-A): 任务事件 SSE 广播器
+    pub sse_broadcaster: Arc<SseBroadcaster>,
+    /// 25-asset-deduplication (T8): 与扫描互斥的 advisory lock
+    /// POST /dedupe 与扫描启动共享此锁; try_lock 立即返回 409 + 102001
+    pub dedupe_lock: Arc<tokio::sync::Mutex<()>>,
+    /// 19-source-health-monitor (A5): connectivity 报告 OnceCell 缓存
+    /// 首次请求强制刷新构建，后续请求直接返回缓存
+    pub connectivity_cache: Arc<OnceCell<ConnectivityReport>>,
+}
+
+impl AppState {
+    /// 统一构造函数 — 一处创建所有字段，避免 20+ test 文件连锁修改
+    /// ponytail: tasks.md T8 红旗-1 解决方案 | 添加日期: 2026-07-19
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        pool: SqlitePool,
+        config: AppConfig,
+        plugin_registry: Arc<RwLock<PluginRegistry>>,
+        scan_event_tx: broadcast::Sender<ScanEvent>,
+        logs_buffer: SharedLogsBuffer,
+        logs_broadcaster: SharedLogBroadcaster,
+        task_service: Arc<TaskService>,
+        scheduler: Arc<Scheduler>,
+        sse_broadcaster: Arc<SseBroadcaster>,
+    ) -> Self {
+        Self {
+            pool,
+            config,
+            plugin_registry,
+            scan_event_tx,
+            logs_buffer,
+            logs_broadcaster,
+            task_service,
+            scheduler,
+            sse_broadcaster,
+            dedupe_lock: Arc::new(tokio::sync::Mutex::new(())),
+            connectivity_cache: Arc::new(OnceCell::new()),
+        }
+    }
+}
+
+#[doc(hidden)]
+/// 内部辅助:为测试构造 task_queue 三件套 (TaskService / Scheduler / SseBroadcaster)
+///
+/// Scheduler 共享同一个 SseBroadcaster,所以 SSE 事件会自动路由。
+pub fn make_task_queue_components(
+    pool: SqlitePool,
+) -> (Arc<TaskService>, Arc<Scheduler>, Arc<SseBroadcaster>) {
+    let sse = Arc::new(SseBroadcaster::new(64));
+    let svc = Arc::new(TaskService::new(pool.clone()).with_sse_broadcaster(sse.clone()));
+    let sch = Arc::new(Scheduler::new(
+        pool,
+        svc.clone(),
+        sse.clone(),
+        std::time::Duration::from_millis(500),
+        RetryConfig::default(),
+    ));
+    (svc, sch, sse)
 }
 
 /// 初始化默认挂载点（公开版本，供测试使用）
@@ -217,20 +285,76 @@ pub fn run(logs_buffer: SharedLogsBuffer, logs_broadcaster: SharedLogBroadcaster
                 }
 
                 // 步骤 5.5: 创建扫描事件广播通道
-                let (scan_event_tx, _rx) = broadcast::channel::<ScanEvent>(256);
+                // V4-A 修复 (2026-07-15): 第二个变量从 _rx 改为 _subscriber_placeholder。
+                //   broadcast::Sender 自身不依赖 Receiver 保活,所有订阅者 (包括 events_sse.rs 通过
+                //   state.scan_event_tx.subscribe() 拿到的) 各自持有 Receiver。scan_event_tx 已注入
+                //   AppState,供 events_sse::model_events 等 SSE handler 实时订阅 ScanEvent 推送。
+                let (scan_event_tx, _subscriber_placeholder) =
+                    broadcast::channel::<ScanEvent>(256);
+
+                // 步骤 5.6 (T22-A): 03-task-queue 任务队列初始化
+                //  - TaskService: 状态机 + CRUD
+                //  - SseBroadcaster: 单任务 SSE 推送
+                //  - Scheduler: 启动恢复 + 后台轮询
+                let sse_broadcaster = Arc::new(SseBroadcaster::new(1024));
+                let task_service = Arc::new(
+                    TaskService::new(pool.clone())
+                        .with_sse_broadcaster(sse_broadcaster.clone()),
+                );
+                // 启动恢复:把上次崩溃时仍 processing 的任务重置为 pending
+                match TaskService::recover_processing(&pool).await {
+                    Ok(n) if n > 0 => {
+                        tracing::info!(
+                            "Task queue startup recovery: reset {} 'processing' tasks to 'pending'",
+                            n
+                        );
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        tracing::warn!("Task queue startup recovery failed: {:?}", e);
+                    }
+                }
+                let scheduler = Arc::new(Scheduler::new(
+                    pool.clone(),
+                    task_service.clone(),
+                    sse_broadcaster.clone(),
+                    std::time::Duration::from_millis(500),
+                    RetryConfig::default(),
+                ));
+                // 启动调度器后台循环
+                let scheduler_clone = scheduler.clone();
+                tokio::spawn(async move {
+                    scheduler_clone.run().await;
+                });
+
+                // T22-C: 注册 ModelDownloadHandler → 09-model-management 模型下载
+                // - capability = 'model-download'
+                // - 双模式 url / hash
+                // - 真实 HTTP 下载 + 流式 hash + 原子 rename + INSERT models
+                //   (D-3 强制 BLAKE3,D-5 附属文件,D-11 model_type 单值)
+                use crate::modules::models::workers::model_download_handler::ModelDownloadHandler;
+                let model_dl_handler = Arc::new(ModelDownloadHandler::new(
+                    pool.clone(),
+                    Arc::new(config.models.clone()),
+                    sse_broadcaster.clone(),
+                ));
+                scheduler.register_handler(model_dl_handler).await;
 
                 // 步骤 8 前置: 提取地址（在 config move 之前）
                 let addr = format!("{}:{}", config.server.host, config.server.port);
 
-                // 步骤 6: 构建 AppState
-                let state = AppState {
+                // 步骤 6: 构建 AppState (T8 改造: 使用 AppState::new 统一构造函数)
+                let state = AppState::new(
                     pool,
                     config,
-                    plugin_registry: Arc::new(RwLock::new(registry)),
+                    Arc::new(RwLock::new(registry)),
                     scan_event_tx,
                     logs_buffer,
                     logs_broadcaster,
-                };
+                    task_service,
+                    scheduler,
+                    sse_broadcaster,
+                );
 
                 // 步骤 7: 构建 Axum Router
                 let router = api::build_router(state);

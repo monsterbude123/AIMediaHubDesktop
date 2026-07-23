@@ -40,11 +40,17 @@ use uuid::Uuid;
 ///
 /// 19 新增 handler, 返回 10 source × {status, ready_ms | error}
 /// 设计: 19 design.md D1 + 19 api-contracts.md §2.1
-/// 性能: < 200ms (实际 ~ 1ms 内存状态检查 + DB SELECT 1)
+/// 性能: < 200ms (OnceCell 缓存，首次 DB SELECT 1 探活，后续零开销返回)
+/// A5: OnceCell 缓存 — 首次请求强制刷新构建，后续请求直接返回缓存
 pub async fn connectivity(
     State(state): State<AppState>,
 ) -> Result<Json<ConnectivityReport>, AppError> {
-    let report = build_connectivity_report(&state).await;
+    let cache = state.connectivity_cache.clone();
+    let report = cache
+        .get_or_init(|| async {
+            build_connectivity_report(&state).await
+        })
+        .await;
     // 防御性校验: 缺一即 500 (INV-CR-01)
     report
         .validate()
@@ -53,7 +59,7 @@ pub async fn connectivity(
             message: format!("ConnectivityReport 校验失败: {e}"),
             source: anyhow::anyhow!(e),
         })?;
-    Ok(Json(report))
+    Ok(Json(report.clone()))
 }
 
 /// GET /api/diagnostic/issues — 列出问题
