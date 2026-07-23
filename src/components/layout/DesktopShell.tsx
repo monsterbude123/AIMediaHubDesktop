@@ -1,17 +1,15 @@
-// src/components/layout/DesktopShell.tsx
-// 桌面端 Workbench 壳 (≥ 768px)
-// Design §2 — DesktopShell 布局: TitleBar + WorkbenchLayout + BottomPanel + StatusBar
-// 回归修复 (2026-07-09): 条件渲染顶部 global WorkbenchTabBar
-//   - root.type === 'leaf'  → 显示顶部 global bar (无 leafScope, 跨 leaf 渲染)
-//   - root.type === 'split' → 隐藏顶部 global bar, 每个 TabPane 自带 per-leaf bar
+// DesktopShell — 桌面端 Workbench 壳
+// 00-foundation: Store 读取集中于此，Props 注入子组件
+// 原型对齐: ui-ux-logic.md §1
 
 import { Suspense, lazy } from 'react';
 import TitleBar from './TitleBar';
 import StatusBar from './StatusBar';
+import RightPanel from './RightPanel';
 import { useLayoutStore } from '@shared/stores/layoutStore';
-import { useWorkbenchStore } from '@shared/stores/workbenchStore';
+import { useWorkbenchStore, selectActiveTabModuleId } from '@shared/stores/workbenchStore';
+import { hasBottomPanelForModule } from './BottomPanel';
 
-// 懒加载重型组件
 const ActivityBar = lazy(() => import('./ActivityBar'));
 const Sidebar = lazy(() => import('./Sidebar'));
 const WorkbenchArea = lazy(() => import('./WorkbenchArea'));
@@ -19,37 +17,45 @@ const WorkbenchTabBar = lazy(() => import('./WorkbenchTabBar'));
 const BottomPanel = lazy(() => import('./BottomPanel'));
 const ResizeHandle = lazy(() => import('./ResizeHandle'));
 
+// ── 全局常量 ──
+
+declare const __APP_VERSION__: string;
+const APP_VERSION = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0').replace(
+  /^v/,
+  '',
+);
+
 function DesktopShell() {
-  const sidebarCollapsed = useLayoutStore((s) => s.sidebarCollapsed);
-  const bottomPanelOpen = useLayoutStore((s) => s.bottomPanelOpen);
-  const rightPanelOpen = useLayoutStore((s) => s.rightPanelOpen);
-  const rightPanelWidth = useLayoutStore((s) => s.rightPanelWidth);
+  // ── Store 读取集中于此 ──
+  const sidebarExpanded = useLayoutStore((s) => s.sidebarExpanded);
+  const bottomPanelExpanded = useLayoutStore((s) => s.bottomPanelExpanded);
   const setSidebarWidth = useLayoutStore((s) => s.setSidebarWidth);
   const setBottomPanelHeight = useLayoutStore((s) => s.setBottomPanelHeight);
-  // 回归修复 (2026-07-09): 订阅 root.type, 用于条件渲染顶部 global TabBar
+  const openCommandPalette = useLayoutStore((s) => s.openCommandPalette);
   const rootType = useWorkbenchStore((s) => s.root.type);
+  const activeModuleId = useWorkbenchStore(selectActiveTabModuleId);
+  const hasBottomPanel = hasBottomPanelForModule(activeModuleId);
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden">
-      {/* TitleBar */}
-      <TitleBar />
+      {/* TitleBar — Props 注入 */}
+      <TitleBar version={APP_VERSION} onSearchFocus={openCommandPalette} />
 
-      {/* 主内容区 */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* ActivityBar — 固定 48px */}
+      {/* Main Area */}
+      <div className="flex-1 flex min-h-0">
+        {/* ActivityBar */}
         <Suspense fallback={<div className="w-12 border-r border-border bg-card" />}>
           <ActivityBar />
         </Suspense>
 
-        {/* Sidebar + ResizeHandle */}
+        {/* Sidebar */}
         <Suspense fallback={null}>
           <Sidebar />
         </Suspense>
-        {!sidebarCollapsed && (
+        {sidebarExpanded && (
           <ResizeHandle
             direction="horizontal"
             onResize={(delta) => {
-              // 实时从 store 获取最新宽度，避免闭包捕获旧值导致抖动
               const currentWidth = useLayoutStore.getState().sidebarWidth;
               setSidebarWidth(currentWidth + delta);
             }}
@@ -58,12 +64,8 @@ function DesktopShell() {
           />
         )}
 
-        {/* CenterArea: TabBar + WorkbenchArea */}
-        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-          {/* 回归修复 (2026-07-09): 条件渲染顶部 global TabBar
-              - root.type === 'leaf'  → 顶部 global bar 跨所有 tabs 渲染
-              - root.type === 'split' → 隐藏, 改由每个 TabPane 内部 per-leaf bar
-              - 避免: split 模式下顶部 global bar + per-leaf bar 重复显示 */}
+        {/* Center Area */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {rootType === 'leaf' && (
             <Suspense fallback={<div className="h-9 border-b border-border bg-card" />}>
               <WorkbenchTabBar />
@@ -86,36 +88,17 @@ function DesktopShell() {
           </Suspense>
         </div>
 
-        {/* RightPanel + ResizeHandle (占位) */}
-        {rightPanelOpen && (
-          <>
-            <ResizeHandle
-              direction="horizontal"
-              onResize={(delta) => {
-                const store = useLayoutStore.getState();
-                store.setRightPanelWidth(store.rightPanelWidth - delta);
-              }}
-              minSize={200}
-              maxSize={400}
-            />
-            <div
-              className="border-l border-border bg-card overflow-hidden"
-              style={{ width: rightPanelWidth }}
-            >
-              <div className="flex items-center justify-center h-full text-xs text-muted-foreground">
-                RightPanel (Phase 1 占位)
-              </div>
-            </div>
-          </>
-        )}
+        {/* RightPanel */}
+        <Suspense fallback={null}>
+          <RightPanel />
+        </Suspense>
       </div>
 
-      {/* BottomPanel ResizeHandle */}
-      {bottomPanelOpen && (
+      {/* BottomPanel — 按模块动态显示/隐藏 */}
+      {bottomPanelExpanded && hasBottomPanel && (
         <ResizeHandle
           direction="vertical"
           onResize={(delta) => {
-            // 实时从 store 获取最新高度，避免闭包捕获旧值导致抖动
             const currentHeight = useLayoutStore.getState().bottomPanelHeight;
             setBottomPanelHeight(currentHeight - delta);
           }}
@@ -123,11 +106,11 @@ function DesktopShell() {
           maxSize={600}
         />
       )}
-
-      {/* BottomPanel */}
-      <Suspense fallback={null}>
-        <BottomPanel />
-      </Suspense>
+      {hasBottomPanel && (
+        <Suspense fallback={null}>
+          <BottomPanel />
+        </Suspense>
+      )}
 
       {/* StatusBar */}
       <StatusBar />

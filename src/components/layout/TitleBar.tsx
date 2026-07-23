@@ -1,33 +1,43 @@
-// src/components/layout/TitleBar.tsx
-// 标题栏 — 重构：移除路由导航 Tab，保留应用标题 + 搜索入口
-// Design §2 — 纯展示 + 全局搜索入口 + 命令面板入口
+// TitleBar — 标题栏 (h-11)
+// 00-foundation: Props 化 version + onSearchFocus, CommandPaletteTrigger
+// 原型对齐: ui-ux-logic.md §1 TitleBar
 
 import { Search } from 'lucide-react';
 
-export default function TitleBar() {
-  return (
-    <header className="h-11 border-b border-border bg-card flex items-center px-4 gap-2 shrink-0">
-      {/* 应用标题 */}
-      <span className="font-semibold text-sm mr-2">AIGC Media Hub</span>
+export interface TitleBarProps {
+  version: string;
+  onSearchFocus: () => void;
+}
 
-      {/* 分隔 */}
+export default function TitleBar({ version, onSearchFocus }: TitleBarProps) {
+  return (
+    <header className="h-11 shrink-0 flex items-center px-4 gap-3 bg-card border-b border-border">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-semibold text-foreground">AIGC Media Hub</span>
+      </div>
+
       <div className="flex-1" />
 
-      {/* 全局搜索入口 (占位) */}
+      {/* CommandPaletteTrigger — 点击打开搜索/命令面板 */}
       <button
-        disabled
-        className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-muted-foreground bg-accent/50 rounded opacity-50 cursor-not-allowed"
-        aria-label="全局搜索"
+        type="button"
+        onClick={onSearchFocus}
+        className="flex items-center gap-2 px-3 py-1 rounded-md text-xs bg-muted text-muted-foreground border border-border-subtle hover:bg-accent transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        title="搜索 (⌘K)"
+        aria-label="打开搜索面板"
       >
-        <Search className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">搜索</span>
-        <kbd className="hidden sm:inline text-[10px] px-1 py-0.5 bg-background border border-border rounded ml-1">
+        <Search className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>搜索...</span>
+        <kbd className="px-1 py-0.5 rounded text-[10px] bg-subtle text-muted-foreground">
           ⌘K
         </kbd>
       </button>
 
-      {/* 窗口控制占位 (Tauri 拖拽区域) */}
-      <div className="w-20" data-tauri-drag-region />
+      <div className="flex items-center gap-1">
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-muted text-primary">
+          v{version}
+        </span>
+      </div>
     </header>
   );
 }

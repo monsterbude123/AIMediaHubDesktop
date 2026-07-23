@@ -14,10 +14,10 @@ export function useWorkbenchShortcuts() {
   const root = useWorkbenchStore((s) => s.root);
   const activeLeafId = useWorkbenchStore((s) => s.activeLeafId);
   const openModule = useWorkbenchStore((s) => s.openModule);
-  const isMobile = useLayoutStore((s) => s.isMobile);
+  const breakpoint = useLayoutStore((s) => s.breakpoint);
 
   useEffect(() => {
-    if (isMobile) return; // 移动端不触发快捷键
+    if (breakpoint === 'mobile') return; // 移动端不触发快捷键
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -29,8 +29,8 @@ export function useWorkbenchShortcuts() {
         return;
       }
 
-      // ⌘+J — 切换 BottomPanel
-      if (mod && e.key === 'j') {
+      // Ctrl+` — 切换 BottomPanel (对齐 §6.1 规格)
+      if (mod && e.key === '`') {
         e.preventDefault();
         toggleBottomPanel();
         return;
@@ -83,5 +83,5 @@ export function useWorkbenchShortcuts() {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [toggleSidebar, toggleBottomPanel, closeTab, root, activeLeafId, openModule, isMobile]);
+  }, [toggleSidebar, toggleBottomPanel, closeTab, root, activeLeafId, openModule, breakpoint]);
 }

@@ -1,36 +1,69 @@
-@import "@fontsource/fira-code";
-@import "@fontsource/fira-sans";
+@import "@fontsource/inter";
+@import "@fontsource/jetbrains-mono";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Fira Sans', sans-serif;
-  --font-mono: 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 
-  /* Dark theme color palette */
-  --color-background: #020617;
-  --color-foreground: #F8FAFC;
-  --color-card: #0F172A;
-  --color-card-foreground: #F8FAFC;
+  /* Dark theme color palette — BREAKING: 14 values aligned to ui-component-guide.md §4 */
+  --color-background: #0B0E14;
+  --color-foreground: #E2E8F0;
+  --color-card: #11151C;
+  --color-card-foreground: #E2E8F0;
   --color-primary: #22C55E;
   --color-primary-foreground: #020617;
   --color-secondary: #1E293B;
   --color-secondary-foreground: #F8FAFC;
-  --color-muted: #1E293B;
-  --color-muted-foreground: #94A3B8;
-  --color-accent: #1E293B;
-  --color-accent-foreground: #F8FAFC;
+  --color-muted: #161B24;
+  --color-muted-foreground: #7C8495;
+  --color-accent: #1A2332;
+  --color-accent-foreground: #E2E8F0;
   --color-destructive: #EF4444;
   --color-destructive-foreground: #F8FAFC;
-  --color-border: #1E293B;
-  --color-input: #1E293B;
+  --color-border: #1E2430;
+  --color-input: #161B24;
   --color-ring: #22C55E;
-  --color-popover: #0F172A;
+  --color-popover: #191E28;
   --color-popover-foreground: #F8FAFC;
-  --color-sidebar: #0F172A;
-  --color-sidebar-foreground: #94A3B8;
-  --color-sidebar-accent: #1E293B;
+  --color-sidebar: #0F1218;
+  --color-sidebar-foreground: #7C8495;
+  --color-sidebar-accent: #1A2332;
   --color-sidebar-accent-foreground: #F8FAFC;
   --color-sidebar-border: #1E293B;
+
+  /* ADDITIVE: 19 new variables (ui-component-guide.md §4.2) */
+
+  /* Semantic state colors */
+  --color-state-success: #22C55E;
+  --color-state-warning: #F59E0B;
+  --color-state-error: #EF4444;
+  --color-state-info: #3B82F6;
+
+  /* Auxiliary surface colors */
+  --color-elevated: #191E28;
+  --color-elevated-foreground: #E2E8F0;
+  --color-subtle: #1E2430;
+  --color-subtle-foreground: #A0A8B8;
+
+  /* Interaction colors */
+  --color-hover: rgba(255, 255, 255, 0.04);
+  --color-active: rgba(255, 255, 255, 0.06);
+
+  /* Primary variants */
+  --color-primary-hover: #16A34A;
+  --color-primary-muted: rgba(34, 197, 94, 0.15);
+
+  /* Border variants */
+  --color-border-subtle: #161B24;
+  --color-border-strong: #2A3040;
+
+  /* Overlay + shadows */
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.6);
 
   --radius: 0.5rem;
   --radius-sm: 0.25rem;

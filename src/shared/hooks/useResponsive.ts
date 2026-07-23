@@ -6,17 +6,16 @@ import { useEffect, useRef } from 'react';
 import { useLayoutStore } from '@shared/stores/layoutStore';
 
 export function useResponsive() {
-  const setResponsive = useLayoutStore((s) => s.setResponsive);
+  const setBreakpoint = useLayoutStore((s) => s.setBreakpoint);
   const prevModeRef = useRef<'desktop' | 'tablet' | 'mobile'>('desktop');
 
   useEffect(() => {
     const check = () => {
       const w = window.innerWidth;
-      setResponsive(w);
-
-      // 跨断点检测
       const currentMode: 'desktop' | 'tablet' | 'mobile' =
         w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop';
+
+      setBreakpoint(currentMode);
 
       if (prevModeRef.current !== currentMode) {
         const prevMode = prevModeRef.current;
@@ -57,5 +56,5 @@ export function useResponsive() {
       mqMobile.removeEventListener('change', check);
       mqTablet.removeEventListener('change', check);
     };
-  }, [setResponsive]);
+  }, [setBreakpoint]);
 }

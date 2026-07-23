@@ -34,12 +34,12 @@ function makeAsset(overrides: Partial<AssetSummary> = {}): AssetSummary {
 describe('AssetGrid (v4.1 增量 D4/D7)', () => {
   beforeEach(() => {
     // 重置 layoutStore 断点状态 (避免测试间污染)
-    useLayoutStore.setState({ isMobile: false, isTablet: false });
+    useLayoutStore.setState({ breakpoint: 'desktop' });
   });
 
   describe('S1: 桌面断点 (desktop) — 4/5 列阶梯（D4 修复后）', () => {
     it('desktop 断点时网格根容器含 md:grid-cols-4 + xl:grid-cols-5 + sm:grid-cols-3 + grid-cols-2（无 lg:grid-cols-5）', () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'desktop' });
 
       const assets = [makeAsset({ id: 1, file_name: 'a.png' })];
       const { container } = render(
@@ -61,7 +61,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
     });
 
     it('desktop 断点时 data-breakpoint="desktop"', () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'desktop' });
 
       const assets = [makeAsset({ id: 1 })];
       const { container } = render(
@@ -75,7 +75,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
 
   describe('S2: 平板断点 (tablet) — 3 列', () => {
     it('tablet 断点时网格根容器含 grid-cols-3 + 无 md:grid-cols-4', () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: true });
+      useLayoutStore.setState({ breakpoint: 'tablet' });
 
       const assets = [makeAsset({ id: 1 })];
       const { container } = render(
@@ -92,7 +92,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
     });
 
     it('tablet 断点时 data-breakpoint="tablet"', () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: true });
+      useLayoutStore.setState({ breakpoint: 'tablet' });
 
       const assets = [makeAsset({ id: 1 })];
       const { container } = render(
@@ -106,7 +106,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
 
   describe('S3: 移动断点 (mobile) — 2 列', () => {
     it('mobile 断点时网格根容器仅含 grid-cols-2', () => {
-      useLayoutStore.setState({ isMobile: true, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'mobile' });
 
       const assets = [makeAsset({ id: 1 })];
       const { container } = render(
@@ -124,7 +124,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
     });
 
     it('mobile 断点时 data-breakpoint="mobile"', () => {
-      useLayoutStore.setState({ isMobile: true, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'mobile' });
 
       const assets = [makeAsset({ id: 1 })];
       const { container } = render(
@@ -138,7 +138,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
 
   describe('S4: useResponsive hook 集成 (D7)', () => {
     it('渲染时调用 useResponsive 激活响应式监听', async () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'desktop' });
       const useResponsiveMock = await import('@/shared/hooks/useResponsive');
 
       render(<AssetGrid assets={[makeAsset()]} onCardClick={vi.fn()} onFavorite={vi.fn()} />);
@@ -147,9 +147,9 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
       expect(useResponsiveMock.useResponsive).toHaveBeenCalled();
     });
 
-    it('消费 useLayoutStore 断点状态 (isMobile/isTablet)', () => {
+    it('消费 useLayoutStore 断点状态 (breakpoint)', () => {
       // 切换断点
-      useLayoutStore.setState({ isMobile: true, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'mobile' });
 
       const assets = [makeAsset({ id: 1, file_name: 'mobile.png' })];
       const { container, rerender } = render(
@@ -160,7 +160,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
       expect(grid?.getAttribute('data-breakpoint')).toBe('mobile');
 
       // 切换到 desktop
-      useLayoutStore.setState({ isMobile: false, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'desktop' });
       rerender(
         <AssetGrid assets={assets} onCardClick={vi.fn()} onFavorite={vi.fn()} />,
       );
@@ -172,7 +172,7 @@ describe('AssetGrid (v4.1 增量 D4/D7)', () => {
 
   describe('S5: 网格渲染符合 aspect-ratio 1:1 (集成)', () => {
     it('AssetCard 网格项缩略图保持 1:1 比例 (aspect-square)', () => {
-      useLayoutStore.setState({ isMobile: false, isTablet: false });
+      useLayoutStore.setState({ breakpoint: 'desktop' });
 
       const assets = [
         makeAsset({ id: 1, file_name: 'a.png' }),

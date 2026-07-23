@@ -29,7 +29,7 @@ function makeTask(id: string): Task {
 
 describe('StatusBar (16 联动)', () => {
   beforeEach(() => {
-    useLayoutStore.setState({ bottomPanelOpen: false });
+    useLayoutStore.setState({ bottomPanelExpanded: false });
     usePanelStore.setState({ activeBottomPanelTab: 'logs' });
     useQueueStore.setState({ tasks: new Map() });
   });
@@ -53,16 +53,16 @@ describe('StatusBar (16 联动)', () => {
   it('V-SB-03: 点击 [📋 任务] 调 toggleBottomPanel + setActiveBottomPanelTab("queue")', () => {
     render(<StatusBar />);
     fireEvent.click(screen.getByTestId('statusbar-queue-button'));
-    expect(useLayoutStore.getState().bottomPanelOpen).toBe(true);
+    expect(useLayoutStore.getState().bottomPanelExpanded).toBe(true);
     expect(usePanelStore.getState().activeBottomPanelTab).toBe('queue');
   });
 
-  it('V-SB-04: bottomPanelOpen=true 时只切 Tab, 不再次 toggle', () => {
-    useLayoutStore.setState({ bottomPanelOpen: true });
+  it('V-SB-04: bottomPanelExpanded=true 时只切 Tab, 不再次 toggle', () => {
+    useLayoutStore.setState({ bottomPanelExpanded: true });
     render(<StatusBar />);
-    const before = useLayoutStore.getState().bottomPanelOpen;
+    const before = useLayoutStore.getState().bottomPanelExpanded;
     fireEvent.click(screen.getByTestId('statusbar-queue-button'));
-    expect(useLayoutStore.getState().bottomPanelOpen).toBe(before);
+    expect(useLayoutStore.getState().bottomPanelExpanded).toBe(before);
     expect(usePanelStore.getState().activeBottomPanelTab).toBe('queue');
   });
 

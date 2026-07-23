@@ -276,3 +276,104 @@ Phase 1 的插件隔离是基于**约定**的，不是沙箱级别的：
 | 501006 | 重复启用/禁用 | 409 |
 
 ---
+
+## §9. 组件接入模式（00-foundation 沉淀）
+
+> **来源**: 01-scaffold-foundation 实现 + 26-ui-redesign 布局重构  
+> **沉淀日期**: 2026-07-23  
+> **适用范围**: 所有业务模块的 UI 组件开发
+
+### 9.1 纯展示组件模式
+
+所有 00-foundation 组件遵循**纯展示组件**约定：只接收 `Props`，禁止直接 import Store。
+
+| 规则 | 说明 | 正确示例 |
+|------|------|---------|
+| Props 驱动 | 组件只通过 Props 接口接收数据 | `ActivityBarIcon(Props)`, `NavLink(Props)` |
+| 禁止 Store | 组件文件内禁止 `import { useXxxStore }` | 所有 00-foundation 组件 0 Store import |
+| Props 对齐契约 | Props 类型必须与 `docs/specs/contracts/component-props.md` 定义一致 | `ActivityBarIconProps` 字段名/类型完全对齐契约 |
+
+**示例 — ActivityBarIcon / NavLink 纯 Props 模式**：
+
+```typescript
+// src/components/00-foundation/ActivityBarIcon.tsx
+export interface ActivityBarIconProps {
+  icon: LucideIcon;         // ← 来自父组件传入，不读 Store
+  label: string;
+  moduleId: string;
+  isActive: boolean;        // ← layoutStore 数据由父组件注入
+  onClick: (moduleId: string) => void;
+}
+```
+
+> 代码见 `src/components/00-foundation/ActivityBarIcon.tsx` (43 行) 和 `NavLink.tsx` (49 行)。两者文件内无任何 Store import。
+
+### 9.2 DesktopShell 单一数据注入点
+
+只有 `DesktopShell.tsx` 读取全部 Store，所有子组件通过 Props 接收数据。
+
+**Props 链示例**: DesktopShell → WelcomeContent → QuickActionCard：
+
+```
+DesktopShell.tsx          ← 唯一 Store 读取点
+  ├── useLayoutStore()    ← 读 breakpoint/sidebarExpanded/...
+  ├── useWorkbenchStore() ← 读 root/activeModuleId/...
+  └── Props 注入子组件
+
+WelcomeContent.tsx         ← 纯 Props 组件
+  └── WelcomeContentProps
+      ├── modules: ModuleDef[]         ← 来自 moduleRegistryStore
+      ├── version: string              ← 来自 appConfigStore
+      ├── recentItems: RecentItem[]    ← 来自 recentItemsStore
+      └── onXxx callbacks              ← 回调不穿透 Store
+
+QuickActionCard.tsx        ← 纯 Props 组件（最深叶子）
+  └── QuickActionCardProps
+      ├── icon: LucideIcon
+      ├── title: string
+      ├── description: string
+      └── onClick: () => void
+```
+
+> 源码验证: `DesktopShell.tsx` 第 29-37 行集中 import Store；`WelcomeContent.tsx` 第 13-23 行 Props 接口；`QuickActionCard.tsx` 第 6-11 行 Props 接口。三者均无跨层 Store 引用。
+
+**禁止模式**：
+- ❌ 子组件内部 `import { useLayoutStore }` 直接读数据 — 绕过 Props 注入
+- ❌ 跨层透传 Store 引用 — 必须逐层拆解为具体字段
+- ❌ Context 绕过 Props — 00-foundation 暂不引入 Context（保持简单）
+
+### 9.3 组件目录约定
+
+所有 UI 组件按模块分组，遵循固定目录结构：
+
+```
+src/components/{NN}-{name}/     ← 新建模块组件放此
+├── ComponentA.tsx               ← 每个组件一个文件，不内联
+├── ComponentB.tsx
+├── __tests__/                   ← 测试放在同目录
+│   ├── contract.test.tsx        ← 契约测试（必含）
+│   ├── ComponentA.test.tsx      ← 单元测试
+│   └── ComponentB.test.tsx
+└── index.ts                     ← barrel export（可选）
+```
+
+| 约定 | 说明 |
+|------|------|
+| 目录名 | `{NN}-{kebab-case}`，NN = 模块编号（00=foundation, 01=layout, ...） |
+| 一组件一文件 | 禁止将多个组件写在同一文件 |
+| 测试放 `__tests__/` | 与 Vitest 默认配置对齐 |
+| contract.test.tsx 必含 | 每个组件目录必须有此文件（见 §9.4） |
+
+> 参考: `src/components/00-foundation/` — 9 个组件 + `__tests__/` 目录含 contract.test.tsx + 8 个独立测试文件。
+
+### 9.4 关联文档
+
+| 文档 | 路径 | 说明 |
+|------|------|------|
+| 组件 Props 契约 | `docs/specs/contracts/component-props.md` | 所有组件 Props 接口定义 |
+| 交互状态契约 | `docs/specs/contracts/interaction-states.md` | 5 态矩阵 + 空态矩阵 |
+| 设计令牌契约 | `docs/specs/contracts/design-tokens.md` | CSS 令牌 + Tailwind 映射 |
+| Store 契约 | `docs/specs/contracts/store-contracts.md` | Zustand Store 接口 |
+| 组件模式标准 | `docs/standards/component-patterns.md` | 编码规范（本次新建） |
+
+---

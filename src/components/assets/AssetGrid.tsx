@@ -29,13 +29,7 @@ function getResponsiveColumnClass(breakpoint: 'mobile' | 'tablet' | 'desktop' | 
 export function AssetGrid({ assets, onCardClick, onFavorite }: AssetGridProps) {
   // v4.1 增量 (T4.2): 激活 useResponsive 监听 + 消费 useLayoutStore 断点
   useResponsive();
-  const isMobile = useLayoutStore((s) => s.isMobile);
-  const isTablet = useLayoutStore((s) => s.isTablet);
-  const breakpoint: 'mobile' | 'tablet' | 'desktop' = isMobile
-    ? 'mobile'
-    : isTablet
-    ? 'tablet'
-    : 'desktop';
+  const breakpoint = useLayoutStore((s) => s.breakpoint);
 
   const selectionMode = useAssetStore((s) => s.selectionMode);
   const selectedIds = useAssetStore((s) => s.selectedIds);
@@ -46,7 +40,7 @@ export function AssetGrid({ assets, onCardClick, onFavorite }: AssetGridProps) {
       data-testid="asset-grid"
       data-breakpoint={breakpoint}
       className={cn(
-        'grid gap-4',
+        'grid gap-2',
         getResponsiveColumnClass(breakpoint),
       )}
     >

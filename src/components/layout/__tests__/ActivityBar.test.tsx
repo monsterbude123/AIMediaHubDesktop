@@ -26,16 +26,12 @@ describe('ActivityBar', () => {
       dropZone: null,
     });
     useLayoutStore.setState({
-      sidebarCollapsed: false,
-      bottomPanelOpen: true,
-      bottomPanelTab: 'tasks',
-      detailPanelTab: 'properties',
+      sidebarExpanded: false,
+      bottomPanelExpanded: true,
       sidebarWidth: 260,
       rightPanelWidth: 260,
-      rightPanelOpen: false,
       bottomPanelHeight: 200,
-      isMobile: false,
-      isTablet: false,
+      breakpoint: 'desktop',
     });
   });
 

@@ -276,6 +276,15 @@ export interface WorkbenchState {
    */
   leafStates?: Record<string, LeafState>;
 
+  /**
+   * 已收起的 Leaf ID 列表（2026-07-20 新增）
+   * 收起后 leaf 的 size 设为 0，其他兄弟 leaf 按比例分配空间
+   * 展开时恢复收起前的 sizes 快照
+   */
+  collapsedLeafIds: string[];
+  /** 收起前的 sizes 快照：key=leafId, value={ splitId, sizes } */
+  collapsedLeafSnapshots: Record<string, { splitId: string; sizes: number[] }>;
+
   // === Actions ===
   openModule: (moduleId: string, data?: unknown) => void;
   closeTab: (tabId: string) => void;
@@ -291,6 +300,8 @@ export interface WorkbenchState {
   setSplitSizes: (splitId: string, sizes: number[]) => void;
   /** 合并所有 Leaf 为单个（移动端切换用） */
   collapseToSingleLeaf: () => void;
+  /** 切换 leaf 收起/展开状态（2026-07-20 新增） */
+  toggleLeafCollapse: (leafId: string) => void;
 }
 
 export const useWorkbenchStore = create<WorkbenchState>()(
@@ -300,6 +311,8 @@ export const useWorkbenchStore = create<WorkbenchState>()(
   activeLeafId: null,
   draggingTab: null,
   dropZone: null,
+  collapsedLeafIds: [],
+  collapsedLeafSnapshots: {},
 
   // ── openModule ──
   openModule: (moduleId, data) => {
@@ -398,10 +411,27 @@ export const useWorkbenchStore = create<WorkbenchState>()(
     if (!result) return;
 
     const newActiveLeafId = getActiveLeafId(result.newRoot);
+
+    // 2026-07-20: 清理被移除 leaf 的收起状态
+    // 若 sourceLeaf 被 collapseEmptyLeaf 移除（变为空后提升/删除），清除其收起状态避免残留
+    const sourceLeafStillExists = findLeaf(result.newRoot, result.sourceLeafId) !== null;
+    const nextCollapsedLeafIds = sourceLeafStillExists
+      ? state.collapsedLeafIds
+      : state.collapsedLeafIds.filter((id) => id !== result.sourceLeafId);
+    const nextCollapsedSnapshots = sourceLeafStillExists
+      ? state.collapsedLeafSnapshots
+      : Object.fromEntries(
+          Object.entries(state.collapsedLeafSnapshots).filter(
+            ([id]) => id !== result.sourceLeafId
+          )
+        );
+
     set({
       root: result.newRoot,
       activeLeafId: newActiveLeafId,
       draggingTab: state.draggingTab?.id === tabId ? null : state.draggingTab,
+      collapsedLeafIds: nextCollapsedLeafIds,
+      collapsedLeafSnapshots: nextCollapsedSnapshots,
     });
 
     // 检查是否还有其他同模块 Tab
@@ -664,6 +694,68 @@ export const useWorkbenchStore = create<WorkbenchState>()(
       dropZone: null,
     });
   },
+
+  // ── toggleLeafCollapse ──
+  // 收起: 保存当前 split 的 sizes 快照, 将该 leaf 的 size 设为 0, 其他兄弟按比例放大
+  // 展开: 从快照恢复 sizes
+  toggleLeafCollapse: (leafId) => {
+    const state = get();
+    const isCollapsed = state.collapsedLeafIds.includes(leafId);
+
+    if (isCollapsed) {
+      // ── 展开 ──
+      const snapshot = state.collapsedLeafSnapshots[leafId];
+      if (!snapshot) return;
+      const newRoot = cloneNode(state.root);
+      const node = findNodeById(newRoot, snapshot.splitId);
+      if (node && node.type === 'split') {
+        node.sizes = [...snapshot.sizes];
+      }
+      set({
+        root: newRoot,
+        collapsedLeafIds: state.collapsedLeafIds.filter((id) => id !== leafId),
+        collapsedLeafSnapshots: Object.fromEntries(
+          Object.entries(state.collapsedLeafSnapshots).filter(([id]) => id !== leafId)
+        ),
+      });
+      return;
+    }
+
+    // ── 收起 ──
+    const parentSplit = findParentSplit(state.root, leafId);
+    if (!parentSplit) return;
+    const { parentSplit: split, childIndex } = parentSplit;
+
+    const newRoot = cloneNode(state.root);
+    const newSplit = findNodeById(newRoot, split.id) as SplitBranch;
+    if (!newSplit || newSplit.type !== 'split') return;
+
+    // 保存收起前的 sizes 快照
+    const snapshot = { splitId: split.id, sizes: [...newSplit.sizes] };
+
+    // 将被收起的 leaf 的 size 设为 0, 其他兄弟按比例放大
+    const collapsedSize = newSplit.sizes[childIndex];
+    const remainingTotal = newSplit.sizes.reduce((sum, s, i) => (i === childIndex ? sum : sum + s), 0);
+    if (remainingTotal <= 0) return; // 兄弟全为 0 无法收起
+    for (let i = 0; i < newSplit.sizes.length; i++) {
+      if (i === childIndex) {
+        newSplit.sizes[i] = 0;
+      } else {
+        // 按原比例分配剩余空间, 补上被收起的份额
+        newSplit.sizes[i] = (newSplit.sizes[i] / remainingTotal) * 100;
+      }
+    }
+    void collapsedSize; // 仅用于阅读清晰, 不参与计算
+
+    set({
+      root: newRoot,
+      collapsedLeafIds: [...state.collapsedLeafIds, leafId],
+      collapsedLeafSnapshots: {
+        ...state.collapsedLeafSnapshots,
+        [leafId]: snapshot,
+      },
+    });
+  },
     }),
     {
       name: 'amh-workbench',
@@ -674,6 +766,8 @@ export const useWorkbenchStore = create<WorkbenchState>()(
         root: state.root,
         activeLeafId: state.activeLeafId,
         leafStates: state.leafStates,
+        collapsedLeafIds: state.collapsedLeafIds,
+        collapsedLeafSnapshots: state.collapsedLeafSnapshots,
       }),
       version: 1,
     },

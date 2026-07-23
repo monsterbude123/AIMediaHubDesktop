@@ -35,13 +35,24 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 /** 5 种设置项控件类型 */
 export type SettingControlType = 'switch' | 'select' | 'slider' | 'text' | 'number';
 
-/** 设置项分类 */
+/** 设置项分类 — 12 分类 (Change #26 ui-redesign) */
 export type SettingCategory =
+  | 'general'
   | 'appearance'
+  | 'storage'
+  | 'ai-services'
+  | 'task-queue'
+  | 'plugins'
+  | 'models'
+  | 'notifications'
+  | 'keyboard'
+  | 'security'
+  | 'diagnostics'
+  | 'about'
+  // Legacy aliases (backward compat with existing store fields)
   | 'workbench'
   | 'editor'
-  | 'extensions'
-  | 'about';
+  | 'extensions';
 
 export interface SettingItemDef<T = unknown> {
   /** 设置项唯一 ID, 格式: 'category.key' */

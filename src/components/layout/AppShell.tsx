@@ -14,9 +14,9 @@ export default function AppShell() {
   // 激活快捷键
   useWorkbenchShortcuts();
 
-  const isMobile = useLayoutStore((s) => s.isMobile);
+  const breakpoint = useLayoutStore((s) => s.breakpoint);
 
-  if (isMobile) {
+  if (breakpoint === 'mobile') {
     return <MobileShell />;
   }
 

@@ -11,20 +11,15 @@ import { usePanelStore } from '@shared/stores/panelStore';
 describe('BottomPanel', () => {
   beforeEach(() => {
     useLayoutStore.setState({
-      sidebarCollapsed: false,
-      bottomPanelOpen: true,
-      bottomPanelTab: 'tasks',
-      detailPanelTab: 'properties',
+      sidebarExpanded: false,
+      bottomPanelExpanded: true,
       sidebarWidth: 260,
       rightPanelWidth: 260,
-      rightPanelOpen: false,
       bottomPanelHeight: 200,
-      isMobile: false,
-      isTablet: false,
+      breakpoint: 'desktop',
     });
     usePanelStore.setState({
       activeSidebarTabByModule: {},
-      activeBottomPanelTab: 'logs',
       activeRightPanelTab: 'metadata',
     });
   });
@@ -39,7 +34,7 @@ describe('BottomPanel', () => {
   });
 
   it('折叠时高度为 0', () => {
-    useLayoutStore.setState({ bottomPanelOpen: false });
+    useLayoutStore.setState({ bottomPanelExpanded: false });
     render(<BottomPanel />);
     const panel = document.querySelector('.transition-\\[height\\]');
     if (panel instanceof HTMLElement) {

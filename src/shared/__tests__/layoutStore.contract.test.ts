@@ -1,51 +1,81 @@
 /**
  * 契约测试: layoutStore
- *
- * 对应 frontend-contracts.md §4.1 + contract-test-skeleton.md §5.2
+ * 对齐 contracts/store-contracts.md §1
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useLayoutStore } from '../stores/layoutStore';
 
 describe('layoutStore — Contract Tests', () => {
   beforeEach(() => {
-    // 重置 store 到初始状态
     useLayoutStore.setState({
-      sidebarCollapsed: false,
-      bottomPanelOpen: true,
-      bottomPanelTab: 'tasks',
-      detailPanelTab: 'properties',
+      sidebarExpanded: true,
+      bottomPanelExpanded: false,
+      rightPanelVisible: false,
+      breakpoint: 'desktop',
+      activeModuleId: null,
+      commandPaletteOpen: false,
     });
   });
 
-  it('初始状态 sidebarCollapsed = false, bottomPanelOpen = true', () => {
+  it('初始状态 sidebarExpanded=true, bottomPanelExpanded=false, rightPanelVisible=false', () => {
     const state = useLayoutStore.getState();
-    expect(state.sidebarCollapsed).toBe(false);
-    expect(state.bottomPanelOpen).toBe(true);
-    expect(state.bottomPanelTab).toBe('tasks');
-    expect(state.detailPanelTab).toBe('properties');
+    expect(state.sidebarExpanded).toBe(true);
+    expect(state.bottomPanelExpanded).toBe(false);
+    expect(state.rightPanelVisible).toBe(false);
+    expect(state.breakpoint).toBe('desktop');
   });
 
-  it('toggleSidebar 切换 sidebarCollapsed', () => {
+  it('toggleSidebar 切换 sidebarExpanded', () => {
     const store = useLayoutStore.getState();
     store.toggleSidebar();
-    expect(useLayoutStore.getState().sidebarCollapsed).toBe(true);
+    expect(useLayoutStore.getState().sidebarExpanded).toBe(false);
 
     store.toggleSidebar();
-    expect(useLayoutStore.getState().sidebarCollapsed).toBe(false);
+    expect(useLayoutStore.getState().sidebarExpanded).toBe(true);
   });
 
-  it('toggleBottomPanel 切换 bottomPanelOpen', () => {
+  it('toggleBottomPanel 切换 bottomPanelExpanded', () => {
     const store = useLayoutStore.getState();
     store.toggleBottomPanel();
-    expect(useLayoutStore.getState().bottomPanelOpen).toBe(false);
+    expect(useLayoutStore.getState().bottomPanelExpanded).toBe(true);
 
     store.toggleBottomPanel();
-    expect(useLayoutStore.getState().bottomPanelOpen).toBe(true);
+    expect(useLayoutStore.getState().bottomPanelExpanded).toBe(false);
   });
 
-  it('setBottomPanelTab 切换底部面板 Tab', () => {
+  it('toggleRightPanel 切换 rightPanelVisible', () => {
     const store = useLayoutStore.getState();
-    store.setBottomPanelTab('logs');
-    expect(useLayoutStore.getState().bottomPanelTab).toBe('logs');
+    store.toggleRightPanel();
+    expect(useLayoutStore.getState().rightPanelVisible).toBe(true);
+  });
+
+  it('activateModule 设置 activeModuleId 并展开 sidebar', () => {
+    useLayoutStore.setState({ sidebarExpanded: false });
+    const store = useLayoutStore.getState();
+    store.activateModule('assets');
+    expect(useLayoutStore.getState().activeModuleId).toBe('assets');
+    expect(useLayoutStore.getState().sidebarExpanded).toBe(true);
+  });
+
+  it('setBreakpoint 更新 breakpoint', () => {
+    const store = useLayoutStore.getState();
+    store.setBreakpoint('mobile');
+    expect(useLayoutStore.getState().breakpoint).toBe('mobile');
+  });
+
+  it('openCommandPalette 设置 commandPaletteOpen=true', () => {
+    const store = useLayoutStore.getState();
+    store.openCommandPalette();
+    expect(useLayoutStore.getState().commandPaletteOpen).toBe(true);
+  });
+
+  it('setSidebarWidth 限制在 200-400 范围', () => {
+    const store = useLayoutStore.getState();
+    store.setSidebarWidth(150);
+    expect(useLayoutStore.getState().sidebarWidth).toBe(200); // clamped to min
+    store.setSidebarWidth(500);
+    expect(useLayoutStore.getState().sidebarWidth).toBe(400); // clamped to max
+    store.setSidebarWidth(300);
+    expect(useLayoutStore.getState().sidebarWidth).toBe(300);
   });
 });

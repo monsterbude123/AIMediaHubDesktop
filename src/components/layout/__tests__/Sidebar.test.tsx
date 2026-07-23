@@ -25,16 +25,12 @@ const mockModule: ModuleDef = {
 describe('Sidebar', () => {
   beforeEach(() => {
     useLayoutStore.setState({
-      sidebarCollapsed: false,
-      bottomPanelOpen: true,
-      bottomPanelTab: 'tasks',
-      detailPanelTab: 'properties',
+      sidebarExpanded: false,
+      bottomPanelExpanded: true,
       sidebarWidth: 260,
       rightPanelWidth: 260,
-      rightPanelOpen: false,
       bottomPanelHeight: 200,
-      isMobile: false,
-      isTablet: false,
+      breakpoint: 'desktop',
     });
     useModuleRegistryStore.setState({ modules: new Map() });
     useWorkbenchStore.setState({
@@ -45,7 +41,6 @@ describe('Sidebar', () => {
     });
     usePanelStore.setState({
       activeSidebarTabByModule: {},
-      activeBottomPanelTab: 'logs',
       activeRightPanelTab: 'metadata',
     });
   });
@@ -56,8 +51,8 @@ describe('Sidebar', () => {
     expect(aside.style.width).toBe('260px');
   });
 
-  it('sidebarCollapsed=true 时宽度为 0', () => {
-    useLayoutStore.setState({ sidebarCollapsed: true });
+  it('sidebarExpanded=true 时宽度为 0', () => {
+    useLayoutStore.setState({ sidebarExpanded: true });
     render(<Sidebar />);
     const aside = screen.getByRole('complementary');
     expect(aside.style.width).toBe('0px');
