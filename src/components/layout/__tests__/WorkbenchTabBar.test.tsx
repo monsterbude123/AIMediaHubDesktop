@@ -1,5 +1,5 @@
 // src/components/layout/__tests__/WorkbenchTabBar.test.tsx
-// T25 — WorkbenchTabBar 组件测试 (≥4 tests)
+// T25 — WorkbenchTabBar 组件测试 (Phase 3 更新)
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -40,7 +40,6 @@ describe('WorkbenchTabBar', () => {
 
   it('无 Tab 时不渲染', () => {
     const { container } = render(<WorkbenchTabBar />);
-    // 无 Tab 时返回 null
     expect(container.innerHTML).toBe('');
   });
 
@@ -58,15 +57,14 @@ describe('WorkbenchTabBar', () => {
     expect(screen.getByText('AI服务')).toBeInTheDocument();
   });
 
-  it('点击 × 关闭 Tab', async () => {
+  it('点击 × 关闭 Tab (Phase 3: testid)', async () => {
     useWorkbenchStore.getState().openModule('assets');
     render(<WorkbenchTabBar />);
 
-    const closeBtn = screen.getByLabelText('关闭 资产管理');
+    const closeBtn = screen.getByTestId('tab-close-button');
     const user = userEvent.setup();
     await user.click(closeBtn);
 
-    // Tab 被关闭后应没有 Tab
     const state = useWorkbenchStore.getState();
     if (state.root.type === 'leaf') {
       expect(state.root.tabs.length).toBe(0);

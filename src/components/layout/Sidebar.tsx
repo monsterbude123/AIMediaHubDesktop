@@ -1,89 +1,84 @@
-// src/components/layout/Sidebar.tsx
-// Sidebar — 模块抽屉容器 (重构自导航栏)
-// Design §2 — 从 moduleRegistryStore + workbenchStore 获取活跃模块的 sidebarTabs
+// Sidebar — 模块抽屉容器
+// Phase 2: Props 化 — moduleId, moduleName, sidebarTabs, width, onResize
+// 原型对齐: contract component-props.md §1.5
 
-import { useMemo, useCallback } from 'react';
-import { useLayoutStore } from '@shared/stores/layoutStore';
-import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import { useWorkbenchStore, selectActiveTabModuleId } from '@shared/stores/workbenchStore';
-import { usePanelStore } from '@shared/stores/panelStore';
-import SidebarHeader from './SidebarHeader';
-import SidebarTabBar from './SidebarTabBar';
-import SidebarContent from './SidebarContent';
+import { useState } from 'react';
+import SidebarTabButton from './SidebarTabButton';
+import type { SidebarTabDef } from '@shared/types/workbench';
+import { X } from 'lucide-react';
 
-export default function Sidebar() {
-  const sidebarWidth = useLayoutStore((s) => s.sidebarWidth);
-  const sidebarCollapsed = useLayoutStore((s) => s.sidebarCollapsed);
-  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
+export interface SidebarProps {
+  moduleId: string | null;
+  moduleName: string;
+  sidebarTabs: SidebarTabDef[];
+  width: number;
+  onResize: (width: number) => void;
+}
 
-  const activeModuleId = useWorkbenchStore(selectActiveTabModuleId);
-  const moduleDef = useModuleRegistryStore((s) =>
-    activeModuleId ? s.modules.get(activeModuleId) : undefined
+export default function Sidebar({ moduleId, moduleName, sidebarTabs, width }: SidebarProps) {
+  const [activeTabId, setActiveTabId] = useState<string>(
+    sidebarTabs[0]?.id ?? ''
   );
 
-  const activeSidebarTabByModule = usePanelStore((s) => s.activeSidebarTabByModule);
-  const setActiveSidebarTab = usePanelStore((s) => s.setActiveSidebarTab);
-
-  // 当前模块的 sidebarTabs
-  const sidebarTabs = moduleDef?.sidebarTabs ?? [];
-
-  // 活跃 Tab ID
-  const activeTabId = useMemo(() => {
-    if (!activeModuleId) return '';
-    // 优先使用已记录的 Tab，否则取第一个
-    return (
-      activeSidebarTabByModule[activeModuleId] ?? sidebarTabs[0]?.id ?? ''
-    );
-  }, [activeModuleId, activeSidebarTabByModule, sidebarTabs]);
-
-  const handleTabChange = useCallback(
-    (tabId: string) => {
-      if (activeModuleId) {
-        setActiveSidebarTab(activeModuleId, tabId);
-      }
-    },
-    [activeModuleId, setActiveSidebarTab]
-  );
-
-  const handleCollapse = useCallback(() => {
-    toggleSidebar();
-  }, [toggleSidebar]);
-
-  // 当前活跃的 SidebarTabDef
-  const activeTabDef = sidebarTabs.find((t) => t.id === activeTabId);
-
-  // 无侧边栏 tabs 时完全隐藏
-  const hasNoSidebarTabs = sidebarTabs.length === 0;
+  const hasTabs = sidebarTabs.length > 0;
+  const showEmpty = !moduleId || !hasTabs;
 
   return (
     <aside
-      className="border-r border-border bg-card flex flex-col overflow-hidden transition-[width] duration-200 ease-out shrink-0"
-      style={{ width: sidebarCollapsed ? 0 : sidebarWidth }}
+      className="shrink-0 flex flex-col bg-sidebar border-r border-border"
+      style={{ width: `${width}px` }}
       role="complementary"
       aria-label="侧边栏"
     >
-      {!sidebarCollapsed && !hasNoSidebarTabs && (
+      {/* Header */}
+      <div className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-border-subtle">
+        <span className="text-xs font-semibold uppercase tracking-wider truncate text-muted-foreground">
+          {moduleName || '侧边栏'}
+        </span>
+        <button
+          type="button"
+          className="p-0.5 rounded transition-colors hover:bg-hover text-muted-foreground"
+          aria-label="折叠侧边栏"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {!showEmpty ? (
         <>
-          {/* 头部 */}
-          <SidebarHeader
-            title={moduleDef?.name ?? '侧边栏'}
-            onCollapse={handleCollapse}
-          />
+          {/* TabBar */}
+          <div className="flex border-b border-border-subtle" role="tablist">
+            {sidebarTabs.map((tab) => (
+              <SidebarTabButton
+                key={tab.id}
+                label={tab.label}
+                isActive={tab.id === activeTabId}
+                onClick={() => setActiveTabId(tab.id)}
+              />
+            ))}
+          </div>
 
-          {/* Tab 标签栏 */}
-          {sidebarTabs.length > 0 && (
-            <SidebarTabBar
-              tabs={sidebarTabs}
-              activeTabId={activeTabId}
-              onTabChange={handleTabChange}
-            />
-          )}
-
-          {/* 内容 */}
-          <SidebarContent
-            component={activeTabDef?.component}
-          />
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto min-h-0 py-1">
+            {(() => {
+              const activeTab = sidebarTabs.find((t) => t.id === activeTabId);
+              if (activeTab?.component) {
+                const Comp = activeTab.component;
+                return <Comp />;
+              }
+              return null;
+            })()}
+          </div>
         </>
+      ) : (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4">
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-muted">
+            <span className="text-xs text-muted-foreground">—</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {!moduleId ? '未选择模块' : '此模块没有侧边栏内容'}
+          </p>
+        </div>
       )}
     </aside>
   );

@@ -11,6 +11,35 @@ vi.mock('@/components/bottom-panel/logs', () => ({
   LogsView: () => <div data-testid="logs-view-mock">LogsViewMock</div>,
 }));
 
+// mock useProblemsData 以避免需要 QueryClient
+vi.mock('@/hooks/useProblemsData', () => ({
+  useProblemsData: () => ({
+    data: {
+      issues: [
+        {
+          id: 'mock-1',
+          level: 'error',
+          source: 'api',
+          description: 'Mock issue for test',
+          resolved: false,
+          created_at: '2026-07-17T00:00:00Z',
+        },
+      ],
+    },
+    isLoading: false,
+    error: null,
+    refetch: () => Promise.resolve(),
+  }),
+  useClearResolvedIssues: () => ({
+    mutate: () => {},
+    isLoading: false,
+  }),
+  useExportDiagnosticBundle: () => ({
+    mutate: () => {},
+    isLoading: false,
+  }),
+}));
+
 describe('BottomPanelContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();

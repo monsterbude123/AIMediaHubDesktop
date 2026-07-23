@@ -1,14 +1,16 @@
 // DesktopShell — 桌面端 Workbench 壳
-// 00-foundation: Store 读取集中于此，Props 注入子组件
-// 原型对齐: ui-ux-logic.md §1
+// Phase 2: Store 唯一注入点，所有子组件通过 Props 接收数据
+// 原型对齐: contract component-props.md §1.1
 
 import { Suspense, lazy } from 'react';
+import { useShallow } from 'zustand/shallow';
 import TitleBar from './TitleBar';
 import StatusBar from './StatusBar';
 import RightPanel from './RightPanel';
 import { useLayoutStore } from '@shared/stores/layoutStore';
-import { useWorkbenchStore, selectActiveTabModuleId } from '@shared/stores/workbenchStore';
-import { hasBottomPanelForModule } from './BottomPanel';
+import { useWorkbenchStore } from '@shared/stores/workbenchStore';
+import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
+import { usePanelStore } from '@shared/stores/panelStore';
 
 const ActivityBar = lazy(() => import('./ActivityBar'));
 const Sidebar = lazy(() => import('./Sidebar'));
@@ -19,22 +21,64 @@ const ResizeHandle = lazy(() => import('./ResizeHandle'));
 
 // ── 全局常量 ──
 
-declare const __APP_VERSION__: string;
-const APP_VERSION = (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0').replace(
-  /^v/,
-  '',
-);
+function getAppVersion(): string {
+  try {
+    if (typeof __APP_VERSION__ !== 'undefined') return __APP_VERSION__.replace(/^v/, '');
+  } catch {
+    // ponytail: vitest define 注入在严格模式下可能不触发，fallback 到默认值
+  }
+  return '0.0.0';
+}
+const APP_VERSION = getAppVersion();
 
 function DesktopShell() {
   // ── Store 读取集中于此 ──
   const sidebarExpanded = useLayoutStore((s) => s.sidebarExpanded);
+  const sidebarWidth = useLayoutStore((s) => s.sidebarWidth);
+  const rightPanelVisible = useLayoutStore((s) => s.rightPanelVisible);
+  const rightPanelWidth = useLayoutStore((s) => s.rightPanelWidth);
   const bottomPanelExpanded = useLayoutStore((s) => s.bottomPanelExpanded);
+  const bottomPanelHeight = useLayoutStore((s) => s.bottomPanelHeight);
+  const breakpoint = useLayoutStore((s) => s.breakpoint);
+  const activeModuleId = useLayoutStore((s) => s.activeModuleId);
+  const openCommandPalette = useLayoutStore((s) => s.openCommandPalette);
   const setSidebarWidth = useLayoutStore((s) => s.setSidebarWidth);
   const setBottomPanelHeight = useLayoutStore((s) => s.setBottomPanelHeight);
-  const openCommandPalette = useLayoutStore((s) => s.openCommandPalette);
+  const activateModule = useLayoutStore((s) => s.activateModule);
+  const toggleRightPanel = useLayoutStore((s) => s.toggleRightPanel);
+  const toggleBottomPanel = useLayoutStore((s) => s.toggleBottomPanel);
+
   const rootType = useWorkbenchStore((s) => s.root.type);
-  const activeModuleId = useWorkbenchStore(selectActiveTabModuleId);
-  const hasBottomPanel = hasBottomPanelForModule(activeModuleId);
+
+  // ponytail: useShallow 避免 Array.from 每次返回新引用导致无限重渲染
+  const modules = useModuleRegistryStore(
+    useShallow((s) => Array.from(s.modules.values()))
+  );
+  const moduleDef = useModuleRegistryStore((s) =>
+    activeModuleId ? s.modules.get(activeModuleId) : undefined
+  );
+
+  const selectedAsset = usePanelStore((s) => s.selectedAsset);
+  const activeBottomPanelTab = usePanelStore((s) => s.activeBottomPanelTab);
+  const setActiveBottomPanelTab = usePanelStore((s) => s.setActiveBottomPanelTab);
+
+  // ── 派生数据 ──
+  const sidebarTabs = moduleDef?.sidebarTabs ?? [];
+  const moduleName = moduleDef?.name ?? '';
+
+  const bottomTabs = [
+    { id: 'logs', label: '日志' },
+    { id: 'terminal', label: '终端' },
+    { id: 'output', label: '输出' },
+    { id: 'problems', label: '问题' },
+    { id: 'queue', label: '队列' },
+  ];
+
+  const handleActivateModule = (id: string) => {
+    activateModule(id);
+    // 同时打开 workbench Tab
+    useWorkbenchStore.getState().openModule(id);
+  };
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden">
@@ -43,15 +87,28 @@ function DesktopShell() {
 
       {/* Main Area */}
       <div className="flex-1 flex min-h-0">
-        {/* ActivityBar */}
+        {/* ActivityBar — Props 注入 */}
         <Suspense fallback={<div className="w-12 border-r border-border bg-card" />}>
-          <ActivityBar />
+          <ActivityBar
+            modules={modules}
+            activeModuleId={activeModuleId}
+            breakpoint={breakpoint}
+            onActivate={handleActivateModule}
+          />
         </Suspense>
 
-        {/* Sidebar */}
-        <Suspense fallback={null}>
-          <Sidebar />
-        </Suspense>
+        {/* Sidebar — Props 注入 */}
+        {sidebarExpanded && (
+          <Suspense fallback={null}>
+            <Sidebar
+              moduleId={activeModuleId}
+              moduleName={moduleName}
+              sidebarTabs={sidebarTabs}
+              width={sidebarWidth}
+              onResize={setSidebarWidth}
+            />
+          </Suspense>
+        )}
         {sidebarExpanded && (
           <ResizeHandle
             direction="horizontal"
@@ -88,14 +145,20 @@ function DesktopShell() {
           </Suspense>
         </div>
 
-        {/* RightPanel */}
+        {/* RightPanel — Props 注入 */}
         <Suspense fallback={null}>
-          <RightPanel />
+          <RightPanel
+            asset={selectedAsset}
+            visible={rightPanelVisible}
+            width={rightPanelWidth}
+            onClose={toggleRightPanel}
+            onResize={(w) => {}} // ponytail: resize 由 ResizeHandle 统一管理
+          />
         </Suspense>
       </div>
 
       {/* BottomPanel — 按模块动态显示/隐藏 */}
-      {bottomPanelExpanded && hasBottomPanel && (
+      {bottomPanelExpanded && (
         <ResizeHandle
           direction="vertical"
           onResize={(delta) => {
@@ -106,14 +169,24 @@ function DesktopShell() {
           maxSize={600}
         />
       )}
-      {hasBottomPanel && (
-        <Suspense fallback={null}>
-          <BottomPanel />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <BottomPanel
+          expanded={bottomPanelExpanded}
+          height={bottomPanelHeight}
+          activeTab={activeBottomPanelTab}
+          tabs={bottomTabs}
+          onToggle={toggleBottomPanel}
+          onSetHeight={setBottomPanelHeight}
+          onSetActiveTab={(tabId) => setActiveBottomPanelTab(tabId as BottomPanelTab)}
+        />
+      </Suspense>
 
-      {/* StatusBar */}
-      <StatusBar />
+      {/* StatusBar — Props 注入 */}
+      <StatusBar
+        connectionStatus="connected"
+        mountPoints={0}
+        version={APP_VERSION}
+      />
     </div>
   );
 }

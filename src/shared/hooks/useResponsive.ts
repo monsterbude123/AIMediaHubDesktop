@@ -13,7 +13,7 @@ export function useResponsive() {
     const check = () => {
       const w = window.innerWidth;
       const currentMode: 'desktop' | 'tablet' | 'mobile' =
-        w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop';
+        w < 640 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop';
 
       setBreakpoint(currentMode);
 
@@ -45,8 +45,8 @@ export function useResponsive() {
     check();
 
     // 监听 matchMedia
-    const mqMobile = window.matchMedia('(max-width: 767px)');
-    const mqTablet = window.matchMedia('(min-width: 768px) and (max-width: 1023px)');
+    const mqMobile = window.matchMedia('(max-width: 639px)');
+    const mqTablet = window.matchMedia('(min-width: 640px) and (max-width: 1023px)');
 
     // 使用 addEventListener 而非 addListener (deprecated)
     mqMobile.addEventListener('change', check);

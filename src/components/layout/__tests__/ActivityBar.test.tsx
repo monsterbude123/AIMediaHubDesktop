@@ -1,103 +1,99 @@
 // src/components/layout/__tests__/ActivityBar.test.tsx
-// T25 — ActivityBar 组件测试 (≥3 tests)
+// Phase 2: ActivityBar Props 接口测试
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ActivityBar from '../ActivityBar';
-import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import { useWorkbenchStore } from '@shared/stores/workbenchStore';
-import { useLayoutStore } from '@shared/stores/layoutStore';
 import type { ModuleDef } from '@shared/types/workbench';
 
 const mockModules: ModuleDef[] = [
   { id: 'assets', name: '资产管理', icon: 'Package', order: 10, component: () => <div>Assets</div> },
   { id: 'ai-services', name: 'AI服务', icon: 'Bot', order: 20, component: () => <div>AI</div> },
-  { id: 'tasks', name: '任务', icon: 'ListTodo', order: 30, component: () => <div>Tasks</div> },
+  { id: 'tasks', name: '任务队列', icon: 'ListTodo', order: 30, component: () => <div>Tasks</div> },
 ];
 
-describe('ActivityBar', () => {
-  beforeEach(() => {
-    useModuleRegistryStore.setState({ modules: new Map() });
-    useWorkbenchStore.setState({
-      root: { type: 'leaf', id: 'initial', tabs: [], activeTabId: null },
-      activeLeafId: null,
-      draggingTab: null,
-      dropZone: null,
-    });
-    useLayoutStore.setState({
-      sidebarExpanded: false,
-      bottomPanelExpanded: true,
-      sidebarWidth: 260,
-      rightPanelWidth: 260,
-      bottomPanelHeight: 200,
-      breakpoint: 'desktop',
-    });
-  });
-
-  it('注册 3 个模块后 ActivityBar 显示 3 个模块图标 + 1 个底部齿轮入口', () => {
-    const store = useModuleRegistryStore.getState();
-    mockModules.forEach((m) => store.registerModule(m));
-
-    render(<ActivityBar />);
+describe('ActivityBar (Phase 2 — Props)', () => {
+  it('渲染所有模块图标（按 order 排序）+ 底部 Settings 入口', () => {
+    render(
+      <ActivityBar
+        modules={mockModules}
+        activeModuleId={null}
+        breakpoint="desktop"
+        onActivate={vi.fn()}
+      />
+    );
     const buttons = screen.getAllByRole('button');
-    // 3 模块 + 1 底部齿轮入口（C13 P0-4.1）
+    // 3 modules + 1 settings
     expect(buttons.length).toBe(4);
   });
 
-  it('点击齿轮入口 → workbenchStore.openModule("system-settings")', async () => {
-    const store = useModuleRegistryStore.getState();
-    store.registerModule(mockModules[0]);
-    // 注册 system-settings 模块（C13 P0-4.1 验证齿轮入口能打开设置 Tab）
-    store.registerModule({
-      id: 'system-settings',
-      name: '系统设置',
-      icon: 'Settings',
-      order: 999,
-      component: () => null,
-    });
-
-    const user = userEvent.setup();
-    render(<ActivityBar />);
-
-    const settingsBtn = screen.getByLabelText('系统设置');
-    await user.click(settingsBtn);
-
-    const wbState = useWorkbenchStore.getState();
-    expect(wbState.root.type).toBe('leaf');
-    if (wbState.root.type === 'leaf') {
-      const settingsTab = wbState.root.tabs.find((t) => t.moduleId === 'system-settings');
-      expect(settingsTab).toBeDefined();
-    }
+  it('显示模块名作为 aria-label', () => {
+    render(
+      <ActivityBar
+        modules={mockModules}
+        activeModuleId={null}
+        breakpoint="desktop"
+        onActivate={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText('资产管理')).toBeInTheDocument();
+    expect(screen.getByLabelText('AI服务')).toBeInTheDocument();
   });
 
-  it('点击图标打开对应模块 Tab', async () => {
-    const store = useModuleRegistryStore.getState();
-    store.registerModule(mockModules[0]);
-
-    const user = userEvent.setup();
-    render(<ActivityBar />);
-
-    const btn = screen.getByLabelText('资产管理');
-    await user.click(btn);
-
-    const wbState = useWorkbenchStore.getState();
-    expect(wbState.root.type).toBe('leaf');
-    if (wbState.root.type === 'leaf') {
-      expect(wbState.root.tabs.length).toBe(1);
-      expect(wbState.root.tabs[0].moduleId).toBe('assets');
-    }
+  it('active 图标显示 active 态 (text-primary bg-hover)', () => {
+    render(
+      <ActivityBar
+        modules={mockModules}
+        activeModuleId="assets"
+        breakpoint="desktop"
+        onActivate={vi.fn()}
+      />
+    );
+    const activeBtn = screen.getByLabelText('资产管理');
+    expect(activeBtn.className).toContain('text-primary');
   });
 
-  it('活跃模块图标有 aria-current="true"', async () => {
-    const store = useModuleRegistryStore.getState();
-    store.registerModule(mockModules[0]);
+  it('点击图标调用 onActivate(moduleId)', async () => {
+    const onActivate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ActivityBar
+        modules={mockModules.slice(0, 1)}
+        activeModuleId={null}
+        breakpoint="desktop"
+        onActivate={onActivate}
+      />
+    );
+    await user.click(screen.getByLabelText('资产管理'));
+    expect(onActivate).toHaveBeenCalledWith('assets');
+  });
 
-    // 先打开模块使其活跃
-    useWorkbenchStore.getState().openModule('assets');
+  it('底部 Settings 入口调用 onActivate("system-settings")', async () => {
+    const onActivate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ActivityBar
+        modules={mockModules.slice(0, 1)}
+        activeModuleId={null}
+        breakpoint="desktop"
+        onActivate={onActivate}
+      />
+    );
+    await user.click(screen.getByLabelText('系统设置'));
+    expect(onActivate).toHaveBeenCalledWith('system-settings');
+  });
 
-    render(<ActivityBar />);
-    const btn = screen.getByLabelText('资产管理');
-    expect(btn.getAttribute('aria-current')).toBe('true');
+  it('底部有 divider 分隔线', () => {
+    render(
+      <ActivityBar
+        modules={mockModules}
+        activeModuleId={null}
+        breakpoint="desktop"
+        onActivate={vi.fn()}
+      />
+    );
+    const separators = screen.getAllByRole('separator', { hidden: true });
+    expect(separators.length).toBeGreaterThan(0);
   });
 });

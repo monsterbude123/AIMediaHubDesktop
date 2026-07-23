@@ -285,12 +285,19 @@ export interface WorkbenchState {
   /** 收起前的 sizes 快照：key=leafId, value={ splitId, sizes } */
   collapsedLeafSnapshots: Record<string, { splitId: string; sizes: number[] }>;
 
+  /**
+   * 栈式关闭历史（最多 10 个，FIFO）
+   * 不 persist — 会话临时
+   */
+  closedTabHistory: Array<{ tab: Tab; leafId: string; index: number }>;
+
   // === Actions ===
   openModule: (moduleId: string, data?: unknown) => void;
   closeTab: (tabId: string) => void;
   closeOtherTabs: (tabId: string) => void;
   closeTabsToRight: (tabId: string) => void;
   moveTab: (tabId: string, targetLeafId: string, index?: number) => void;
+  /** 旧 splitTab 兼容别名 — 调用 splitLeaf + DnD 逻辑 */
   splitTab: (tabId: string, targetLeafId: string, zone: DropZone) => void;
   setActiveTab: (leafId: string, tabId: string) => void;
   setActiveLeafId: (leafId: string | null) => void;
@@ -302,6 +309,12 @@ export interface WorkbenchState {
   collapseToSingleLeaf: () => void;
   /** 切换 leaf 收起/展开状态（2026-07-20 新增） */
   toggleLeafCollapse: (leafId: string) => void;
+  /** 栈式撤销关闭 — 恢复最近关闭的 Tab */
+  reopenLastTab: () => void;
+  /** 合并两个 Leaf 为一个 */
+  mergeLeafs: (leafId1: string, leafId2: string) => void;
+  /** 基于当前 activeLeaf，从 index 处切断 tabs 分屏 */
+  splitLeaf: (index: number, direction: 'row' | 'column') => void;
 }
 
 export const useWorkbenchStore = create<WorkbenchState>()(
@@ -313,6 +326,7 @@ export const useWorkbenchStore = create<WorkbenchState>()(
   dropZone: null,
   collapsedLeafIds: [],
   collapsedLeafSnapshots: {},
+  closedTabHistory: [],
 
   // ── openModule ──
   openModule: (moduleId, data) => {
@@ -407,8 +421,14 @@ export const useWorkbenchStore = create<WorkbenchState>()(
     const tab = leaf.tabs.find((t) => t.id === tabId);
     if (!tab) return;
 
+    const tabIndex = leaf.tabs.findIndex((t) => t.id === tabId);
+
     const result = removeTab(state.root, tabId);
     if (!result) return;
+
+    // 栈式关闭历史（最多 10 个，FIFO）
+    let nextHistory = [...state.closedTabHistory, { tab: { ...tab }, leafId: leaf.id, index: tabIndex }];
+    if (nextHistory.length > 10) nextHistory = nextHistory.slice(nextHistory.length - 10);
 
     const newActiveLeafId = getActiveLeafId(result.newRoot);
 
@@ -432,6 +452,7 @@ export const useWorkbenchStore = create<WorkbenchState>()(
       draggingTab: state.draggingTab?.id === tabId ? null : state.draggingTab,
       collapsedLeafIds: nextCollapsedLeafIds,
       collapsedLeafSnapshots: nextCollapsedSnapshots,
+      closedTabHistory: nextHistory,
     });
 
     // 检查是否还有其他同模块 Tab
@@ -754,6 +775,138 @@ export const useWorkbenchStore = create<WorkbenchState>()(
         ...state.collapsedLeafSnapshots,
         [leafId]: snapshot,
       },
+    });
+  },
+
+  // ── reopenLastTab ──
+  reopenLastTab: () => {
+    const state = get();
+    if (state.closedTabHistory.length === 0) return; // 空历史，静默 no-op
+
+    const history = [...state.closedTabHistory];
+    const entry = history.pop()!;
+    const { tab, leafId, index } = entry;
+
+    let newRoot = cloneNode(state.root);
+    const targetLeaf = findLeaf(newRoot, leafId);
+
+    if (targetLeaf) {
+      // 在原来位置恢复 tab
+      const insertAt = Math.min(index, targetLeaf.tabs.length);
+      targetLeaf.tabs.splice(insertAt, 0, tab);
+      targetLeaf.activeTabId = tab.id;
+    } else {
+      // 原 Leaf 已不存在，添加到活跃 Leaf 或 root Leaf
+      if (newRoot.type === 'leaf') {
+        newRoot.tabs.push(tab);
+        newRoot.activeTabId = tab.id;
+      } else {
+        const activeLeaf = state.activeLeafId ? findLeaf(newRoot, state.activeLeafId) : null;
+        const dest = activeLeaf ?? ensureLeaf(newRoot);
+        const actualDest = findLeaf(newRoot, dest.id);
+        if (actualDest) {
+          actualDest.tabs.push(tab);
+          actualDest.activeTabId = tab.id;
+        }
+      }
+    }
+
+    set({
+      root: newRoot,
+      closedTabHistory: history,
+      activeLeafId: targetLeaf ? leafId : (state.activeLeafId ?? getActiveLeafId(newRoot)),
+    });
+  },
+
+  // ── mergeLeafs ──
+  mergeLeafs: (leafId1, leafId2) => {
+    const state = get();
+    const leaf1 = findLeaf(state.root, leafId1);
+    const leaf2 = findLeaf(state.root, leafId2);
+    if (!leaf1 || !leaf2) return; // 任一不存在，静默 no-op
+
+    // 合并 tabs
+    const mergedTabs = [...leaf1.tabs, ...leaf2.tabs];
+    const activeTabId = leaf1.activeTabId ?? leaf2.activeTabId;
+
+    // 保留 leafId2 的叶子（用 leafId1 也可以，但用 leafId2 作为保留节点）
+    let newRoot = cloneNode(state.root);
+    const keepLeaf = findLeaf(newRoot, leafId2);
+    if (!keepLeaf) return;
+
+    keepLeaf.tabs = mergedTabs;
+    keepLeaf.activeTabId = activeTabId;
+
+    // 清空 leaf1 的 tabs（触发 collapseEmptyLeaf）
+    const removeLeaf = findLeaf(newRoot, leafId1);
+    if (removeLeaf && removeLeaf.id !== keepLeaf.id) {
+      removeLeaf.tabs = [];
+      removeLeaf.activeTabId = null;
+
+      // collapseEmptyLeaf 移除空 Leaf
+      const collapseResult = collapseEmptyLeaf(newRoot, leafId1, mergedTabs[0]);
+      newRoot = collapseResult.newRoot;
+
+      // 重新均分 sizes（如果还有父 Split）
+      const parentSplit = findParentSplit(newRoot, leafId2);
+      if (parentSplit && parentSplit.parentSplit.type === 'split') {
+        const newParent = findNodeById(newRoot, parentSplit.parentSplit.id) as SplitBranch;
+        if (newParent && newParent.type === 'split') {
+          newParent.sizes = recalculateSizes(newParent.children.length, newParent.sizes);
+        }
+      }
+    }
+
+    set({
+      root: newRoot,
+      activeLeafId: leafId2,
+    });
+  },
+
+  // ── splitLeaf (新 API) ──
+  splitLeaf: (index, direction) => {
+    const state = get();
+    const activeLeafId = state.activeLeafId;
+    if (!activeLeafId) return;
+
+    const leaf = findLeaf(state.root, activeLeafId);
+    if (!leaf || leaf.tabs.length <= 1) return; // 单 tab leaf 不需要分屏
+
+    // clamp index
+    const splitAt = Math.max(1, Math.min(index, leaf.tabs.length - 1));
+
+    const leftTabs = leaf.tabs.slice(0, splitAt);
+    const rightTabs = leaf.tabs.slice(splitAt);
+
+    const leftLeaf: LeafNode = {
+      type: 'leaf',
+      id: uid('leaf'),
+      tabs: leftTabs,
+      activeTabId: leftTabs[leftTabs.length - 1]?.id ?? null,
+    };
+
+    const rightLeaf: LeafNode = {
+      type: 'leaf',
+      id: leaf.id, // 复用原 leaf id（作为右侧）
+      tabs: rightTabs,
+      activeTabId: rightTabs[0]?.id ?? null,
+    };
+
+    const split: SplitBranch = {
+      type: 'split',
+      id: uid('split'),
+      direction,
+      children: [leftLeaf, rightLeaf],
+      sizes: [50, 50],
+    };
+
+    const newRoot = replaceNode(state.root, activeLeafId, split);
+
+    set({
+      root: newRoot,
+      activeLeafId: leftLeaf.id,
+      draggingTab: null,
+      dropZone: null,
     });
   },
     }),

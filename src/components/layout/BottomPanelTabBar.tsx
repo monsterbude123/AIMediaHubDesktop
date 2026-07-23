@@ -1,5 +1,6 @@
 // src/components/layout/BottomPanelTabBar.tsx
 // BottomPanel 顶部 Tab 标签栏
+// 原型对齐: assets.html L607-616 / workbench.html L408-417
 
 import type { BottomPanelTab as BottomPanelTabType } from '@shared/types/workbench';
 
@@ -18,17 +19,17 @@ interface BottomPanelTabBarProps {
 
 export default function BottomPanelTabBar({ activeTab, onTabChange }: BottomPanelTabBarProps) {
   return (
-    <div className="flex items-center border-b border-border shrink-0" role="tablist">
+    <div className="flex items-end h-7 shrink-0 border-b px-2 gap-0 border-border" role="tablist">
       {TAB_CONFIG.map((tab) => (
         <button
           key={tab.id}
           role="tab"
           aria-selected={activeTab === tab.id}
           onClick={() => onTabChange(tab.id)}
-          className={`px-3 py-1.5 text-xs font-medium transition-colors border-b-2 ${
+          className={`h-full flex items-center px-2.5 text-xs ${
             activeTab === tab.id
-              ? 'border-primary text-primary'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
+              ? 'border-b-2 -mb-px text-foreground border-primary'
+              : 'text-muted-foreground'
           }`}
         >
           {tab.label}

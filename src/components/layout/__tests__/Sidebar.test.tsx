@@ -1,70 +1,81 @@
-// src/components/layout/__tests__/Sidebar.test.tsx
-// T25 — Sidebar 组件测试 (≥3 tests)
+// src/components/layout/__tests__\Sidebar.test.tsx
+// Phase 2: Sidebar Props 接口测试
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import Sidebar from '../Sidebar';
-import { useLayoutStore } from '@shared/stores/layoutStore';
-import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import { useWorkbenchStore } from '@shared/stores/workbenchStore';
-import { usePanelStore } from '@shared/stores/panelStore';
-import type { ModuleDef } from '@shared/types/workbench';
+import type { SidebarTabDef } from '@shared/types/workbench';
 
-const mockModule: ModuleDef = {
-  id: 'assets',
-  name: '资产管理',
-  icon: 'Package',
-  order: 10,
-  component: () => <div>Assets</div>,
-  sidebarTabs: [
-    { id: 'explorer', label: '资源', icon: 'FolderOpen', component: () => <div>Explorer</div> },
-    { id: 'filter', label: '筛选', icon: 'Filter', component: () => <div>Filter</div> },
-  ],
-};
+const mockTabs: SidebarTabDef[] = [
+  { id: 'explorer', label: '浏览器', icon: 'FolderOpen', component: () => <div data-testid="explorer-comp">Explorer</div> },
+  { id: 'filter', label: '筛选', icon: 'Filter', component: () => <div data-testid="filter-comp">Filter</div> },
+];
 
-describe('Sidebar', () => {
-  beforeEach(() => {
-    useLayoutStore.setState({
-      sidebarExpanded: false,
-      bottomPanelExpanded: true,
-      sidebarWidth: 260,
-      rightPanelWidth: 260,
-      bottomPanelHeight: 200,
-      breakpoint: 'desktop',
-    });
-    useModuleRegistryStore.setState({ modules: new Map() });
-    useWorkbenchStore.setState({
-      root: { type: 'leaf', id: 'initial', tabs: [], activeTabId: null },
-      activeLeafId: null,
-      draggingTab: null,
-      dropZone: null,
-    });
-    usePanelStore.setState({
-      activeSidebarTabByModule: {},
-      activeRightPanelTab: 'metadata',
-    });
+describe('Sidebar (Phase 2 — Props)', () => {
+  it('渲染模块名在 Header 中', () => {
+    render(
+      <Sidebar
+        moduleId="assets"
+        moduleName="资产管理"
+        sidebarTabs={mockTabs}
+        width={260}
+        onResize={vi.fn()}
+      />
+    );
+    expect(screen.getByText('资产管理')).toBeInTheDocument();
   });
 
-  it('Sidebar 宽度为 sidebarWidth 时不折叠', () => {
-    render(<Sidebar />);
+  it('渲染 sidebarTabs', () => {
+    render(
+      <Sidebar
+        moduleId="assets"
+        moduleName="资产管理"
+        sidebarTabs={mockTabs}
+        width={260}
+        onResize={vi.fn()}
+      />
+    );
+    expect(screen.getByText('浏览器')).toBeInTheDocument();
+    expect(screen.getByText('筛选')).toBeInTheDocument();
+  });
+
+  it('宽度通过 style 属性设置', () => {
+    render(
+      <Sidebar
+        moduleId="assets"
+        moduleName="资产管理"
+        sidebarTabs={mockTabs}
+        width={260}
+        onResize={vi.fn()}
+      />
+    );
     const aside = screen.getByRole('complementary');
     expect(aside.style.width).toBe('260px');
   });
 
-  it('sidebarExpanded=true 时宽度为 0', () => {
-    useLayoutStore.setState({ sidebarExpanded: true });
-    render(<Sidebar />);
-    const aside = screen.getByRole('complementary');
-    expect(aside.style.width).toBe('0px');
+  it('无 moduleId 时显示空态', () => {
+    render(
+      <Sidebar
+        moduleId={null}
+        moduleName=""
+        sidebarTabs={[]}
+        width={260}
+        onResize={vi.fn()}
+      />
+    );
+    expect(screen.getByText('未选择模块')).toBeInTheDocument();
   });
 
-  it('有 sidebarTabs 时渲染 TabBar', () => {
-    useModuleRegistryStore.getState().registerModule(mockModule);
-    // 激活模块
-    useWorkbenchStore.getState().openModule('assets');
-
-    render(<Sidebar />);
-    expect(screen.getByText('资源')).toBeInTheDocument();
-    expect(screen.getByText('筛选')).toBeInTheDocument();
+  it('无 sidebarTabs 时也显示空态', () => {
+    render(
+      <Sidebar
+        moduleId="some-module"
+        moduleName="某模块"
+        sidebarTabs={[]}
+        width={260}
+        onResize={vi.fn()}
+      />
+    );
+    expect(screen.getByText('此模块没有侧边栏内容')).toBeInTheDocument();
   });
 });

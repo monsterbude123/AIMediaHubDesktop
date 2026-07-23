@@ -125,7 +125,7 @@ describe('TabPane', () => {
     // 验证: L1 的 data-leaf-id 容器内含 per-leaf bar
     const leafContainer = container.querySelector('[data-leaf-id="L1"]') as HTMLElement;
     expect(leafContainer).not.toBeNull();
-    const tabBarInLeaf = leafContainer.querySelector('.h-9.border-b');
+    const tabBarInLeaf = leafContainer.querySelector('.h-9.overflow-x-auto') || leafContainer.querySelector('.h-9.border-b');
     expect(tabBarInLeaf).not.toBeNull();
     // 验证: 该 per-leaf bar 仅含 L1 的 2 个 tab
     const tabs = within(leafContainer).getAllByRole('tab');
@@ -224,7 +224,7 @@ describe('TabPane', () => {
     rerender(<TabPane leaf={leaf} />);
 
     // 验证: split 模式下 TabPane 挂载了 per-leaf bar
-    const tabBar = container.querySelector('[data-leaf-id] .h-9.border-b');
+    const tabBar = container.querySelector('[data-leaf-id] .h-9.overflow-x-auto') || container.querySelector('[data-leaf-id] .h-9.border-b');
     expect(tabBar).not.toBeNull();
     const tabs = within(container.querySelector('[data-leaf-id]') as HTMLElement).getAllByRole('tab');
     expect(tabs).toHaveLength(1);

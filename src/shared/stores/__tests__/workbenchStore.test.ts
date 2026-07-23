@@ -28,6 +28,7 @@ const initialWorkbenchState = {
   activeLeafId: null,
   draggingTab: null,
   dropZone: null,
+  closedTabHistory: [] as Array<{ tab: { id: string; moduleId: string; title: string; icon: string; data?: unknown; dirty?: boolean }; leafId: string; index: number }>,
 };
 
 describe('workbenchStore', () => {
@@ -164,5 +165,171 @@ describe('workbenchStore', () => {
   it('I4: 移动端不验证（前端 Store 不强制限制，由 UI 层处理）', () => {
     // 移动端 DnD 禁用由 UI 层判断 isMobile
     expect(true).toBe(true);
+  });
+
+  // ── reopenLastTab ──
+  it('reopenLastTab 恢复最近关闭的 Tab', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    const tab = (useWorkbenchStore.getState().root as { type: 'leaf'; tabs: { id: string; moduleId: string }[] }).tabs[0];
+    store.closeTab(tab.id);
+
+    // 关闭后 tabs 为空
+    expect((useWorkbenchStore.getState().root as { type: 'leaf'; tabs: unknown[] }).tabs).toHaveLength(0);
+
+    store.reopenLastTab();
+    const state = useWorkbenchStore.getState();
+    if (state.root.type === 'leaf') {
+      expect(state.root.tabs).toHaveLength(1);
+      expect(state.root.tabs[0].moduleId).toBe('assets');
+    }
+  });
+
+  it('reopenLastTab 空历史时静默 no-op', () => {
+    const store = useWorkbenchStore.getState();
+    // 不关闭任何 tab 直接 reopen
+    expect(() => store.reopenLastTab()).not.toThrow();
+    const state = useWorkbenchStore.getState();
+    expect(state.root.type).toBe('leaf');
+  });
+
+  it('closedTabHistory 最多 10 个 (FIFO)', () => {
+    const store = useWorkbenchStore.getState();
+    // 注册更多模块
+    for (let i = 0; i < 12; i++) {
+      useModuleRegistryStore.getState().registerModule({
+        id: `mod-${i}`,
+        name: `Module ${i}`,
+        icon: 'Box',
+        order: i + 30,
+        component: () => null,
+      });
+    }
+
+    // 打开并关闭 12 个 tab
+    for (let i = 0; i < 12; i++) {
+      store.openModule(`mod-${i}`);
+    }
+
+    // 获取所有 tab id
+    const allTabs = (useWorkbenchStore.getState().root as { type: 'leaf'; tabs: { id: string }[] }).tabs;
+    for (const t of allTabs) {
+      store.closeTab(t.id);
+    }
+
+    // 历史最多 10 条
+    const state = useWorkbenchStore.getState();
+    expect(state.closedTabHistory.length).toBeLessThanOrEqual(10);
+    // 第 1、2 个被淘汰
+    expect(state.closedTabHistory.every((h) => h.tab.moduleId !== 'mod-0')).toBe(true);
+    expect(state.closedTabHistory.every((h) => h.tab.moduleId !== 'mod-1')).toBe(true);
+  });
+
+  // ── mergeLeafs ──
+  it('mergeLeafs 合并两个 Leaf 的 tabs', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab1Id = root.tabs[0].id;
+      // 分屏
+      store.splitTab(tab1Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const leaf1 = afterSplit.children[0];
+      const leaf2 = afterSplit.children[1];
+      if (leaf1.type === 'leaf' && leaf2.type === 'leaf') {
+        store.mergeLeafs(leaf1.id, leaf2.id);
+        const merged = useWorkbenchStore.getState().root;
+        // 合并后应为单个 leaf
+        expect(merged.type).toBe('leaf');
+        if (merged.type === 'leaf') {
+          expect(merged.tabs.length).toBe(2);
+        }
+      }
+    }
+  });
+
+  it('mergeLeafs 保留有 activeTab 的那个', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab1Id = root.tabs[0].id;
+      store.splitTab(tab1Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const leaf1 = afterSplit.children[0];
+      const leaf2 = afterSplit.children[1];
+      if (leaf1.type === 'leaf' && leaf2.type === 'leaf') {
+        store.mergeLeafs(leaf1.id, leaf2.id);
+        const merged = useWorkbenchStore.getState().root;
+        if (merged.type === 'leaf') {
+          expect(merged.activeTabId).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('mergeLeafs 不存在的 leafId 静默 no-op', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    expect(() => store.mergeLeafs('nonexistent-1', 'nonexistent-2')).not.toThrow();
+  });
+
+  // ── splitLeaf (新 API) ──
+  it('splitLeaf 按 index 切断 tabs', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      store.splitLeaf(1, 'row');
+      const newRoot = useWorkbenchStore.getState().root;
+      expect(newRoot.type).toBe('split');
+      if (newRoot.type === 'split') {
+        expect(newRoot.children.length).toBe(2);
+        if (newRoot.children[0].type === 'leaf') {
+          expect(newRoot.children[0].tabs.length).toBe(1);
+        }
+        if (newRoot.children[1].type === 'leaf') {
+          expect(newRoot.children[1].tabs.length).toBe(1);
+        }
+        expect(newRoot.sizes.reduce((a, b) => a + b, 0)).toBe(100);
+      }
+    }
+  });
+
+  it('splitLeaf 单 tab leaf 无效果', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.splitLeaf(0, 'row');
+    // 不应崩溃
+    const state = useWorkbenchStore.getState();
+    expect(state.root).toBeDefined();
+  });
+
+  it('旧 splitTab 仍可用作兼容别名', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab2 = root.tabs[1];
+      // 使用旧 API
+      store.splitTab(tab2.id, root.id, 'right');
+      const newRoot = useWorkbenchStore.getState().root;
+      expect(newRoot.type).toBe('split');
+    }
   });
 });

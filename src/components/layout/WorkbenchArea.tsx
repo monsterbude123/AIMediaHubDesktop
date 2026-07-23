@@ -1,55 +1,81 @@
 // src/components/layout/WorkbenchArea.tsx
-// 工作区主区域 — 条件渲染 WelcomePanel / SplitRoot + C14 增量挂载 DropOverlay
-// Design §2 — 订阅 workbenchStore.root
-// Design §C14.1 — 顶层挂载 DropOverlay（Portal-based）
-//
-// Workbench tab 持久化 (2026-07-19):
-//   - 不再自动调用 initDemoLayout（演示模式），改由 workbenchStore.persist 从 localStorage 恢复
-//   - 等待 zustand persist hydration 完成后才决定渲染内容，避免初始空状态闪烁
+// Phase 3: 工作区主区域 — 接受显式 Props 或从 store 读取（向后兼容）
 
-import { useEffect, useState } from 'react';
+import { Package } from 'lucide-react';
+import type { SplitNode, DropZone, Tab } from '@shared/types/workbench';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
-import WelcomePanel from './WelcomePanel';
+import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
 import SplitRoot from './SplitRoot';
 import { DropOverlay } from './DropOverlay';
 import { useDragTab } from '@shared/hooks/useDragTab';
-import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
-import type { Tab } from '@shared/types/workbench';
 
-export default function WorkbenchArea() {
-  const root = useWorkbenchStore((s) => s.root);
+interface TabWithLeaf {
+  id: string;
+  moduleId: string;
+  title: string;
+  icon?: string;
+  leafId: string;
+}
+
+interface WorkbenchAreaProps {
+  /** 分屏树根节点（可选，不传则从 store 读取） */
+  splitRoot?: SplitNode | null;
+  /** 所有 Leaf 的所有 tabs（可选） */
+  allTabs?: TabWithLeaf[];
+  /** 当前活跃 Leaf ID（可选） */
+  activeLeafId?: string | null;
+  /** 模块组件注册表（可选） */
+  moduleComponents?: Record<string, React.ComponentType<any>>;
+  /** 回调（可选，不传则直接操作 store） */
+  onSetActiveTab?: (leafId: string, tabId: string) => void;
+  onCloseTab?: (tabId: string) => void;
+  onSplitTab?: (tabId: string, targetLeafId: string, zone: DropZone) => void;
+  onMoveTab?: (tabId: string, targetLeafId: string, index?: number) => void;
+  onSetSplitSizes?: (splitId: string, sizes: number[]) => void;
+}
+
+export default function WorkbenchArea(props: WorkbenchAreaProps = {}) {
+  // 从 store 读取（向后兼容：当无显式 Props 时）
+  const rootFromStore = useWorkbenchStore((s) => s.root);
   const modules = useModuleRegistryStore((s) => s.modules);
+  const setActiveTab = useWorkbenchStore((s) => s.setActiveTab);
+  const closeTab = useWorkbenchStore((s) => s.closeTab);
+  const openModule = useWorkbenchStore((s) => s.openModule);
+  const setSplitSizes = useWorkbenchStore((s) => s.setSplitSizes);
+
   const { dropOverlayState, dragGhostState, onSplit, onCancel } = useDragTab();
 
-  // 等待 zustand persist hydration 完成后才渲染内容（避免初始空状态闪烁）
-  const [hasHydrated, setHasHydrated] = useState(
-    useWorkbenchStore.persist.hasHydrated(),
-  );
-  useEffect(() => {
-    // 已 hydrate（同步情况）→ 不重复订阅
-    if (useWorkbenchStore.persist.hasHydrated()) {
-      setHasHydrated(true);
-      return;
-    }
-    const unsub = useWorkbenchStore.persist.onFinishHydration(() => {
-      setHasHydrated(true);
-    });
-    return unsub;
-  }, []);
+  const splitRoot = props.splitRoot ?? rootFromStore;
+  const moduleComponents = props.moduleComponents ??
+    Object.fromEntries(Array.from(modules.entries()).map(([id, def]) => [id, def.component]));
+  const onSetActiveTab = props.onSetActiveTab ?? ((leafId, tabId) => setActiveTab(leafId, tabId));
+  const onCloseTab = props.onCloseTab ?? ((tabId) => closeTab(tabId));
+  const onSetSplitSizes = props.onSetSplitSizes ?? ((splitId, sizes) => setSplitSizes(splitId, sizes));
+  const onNewTab = () => openModule('assets');
 
   // 判断是否有任何 Tab
   const hasTabs = (() => {
-    if (root.type === 'leaf') return root.tabs.length > 0;
-    // Split 情况下递归检查
-    function checkTabs(node: typeof root): boolean {
+    if (!splitRoot) return false;
+    if (splitRoot.type === 'leaf') return splitRoot.tabs.length > 0;
+    function checkTabs(node: SplitNode): boolean {
       if (node.type === 'leaf') return node.tabs.length > 0;
       return node.children.some(checkTabs);
     }
-    return checkTabs(root);
+    return checkTabs(splitRoot);
   })();
 
-  // 构造 draggingTab 对象（DropOverlay 需要 Tab 完整字段）
-  // 通过 draggingTab.id 从 modules/leaf.tabs 中查找完整 Tab 信息
+  // 统计 Leaf 数量
+  const leafCount = (() => {
+    if (!splitRoot) return 0;
+    if (splitRoot.type === 'leaf') return splitRoot.tabs.length > 0 ? 1 : 0;
+    function countLeaves(node: SplitNode): number {
+      if (node.type === 'leaf') return node.tabs.length > 0 ? 1 : 0;
+      return node.children.reduce((sum, c) => sum + countLeaves(c), 0);
+    }
+    return countLeaves(splitRoot);
+  })();
+
+  // 构造 draggingTab 对象
   const draggingTab: Tab | null = (() => {
     const dt = dragGhostState.tab;
     if (!dt) return null;
@@ -62,12 +88,39 @@ export default function WorkbenchArea() {
     };
   })();
 
-  return (
-    <div className="flex flex-col flex-1 overflow-hidden bg-background">
-      {/* hydration 完成后才决定渲染内容；hydration 前留空避免初始空状态闪烁 */}
-      {hasHydrated && (hasTabs ? <SplitRoot node={root} /> : <WelcomePanel />)}
+  // 空态
+  if (!hasTabs) {
+    return (
+      <div className="flex-1 min-h-0 overflow-auto bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <Package className="w-16 h-16 text-muted-foreground/30" />
+          <span className="text-sm">选择一个文件开始浏览</span>
+          <span className="text-xs text-muted-foreground/50">使用 Ctrl+P 快速打开文件</span>
+        </div>
+      </div>
+    );
+  }
 
-      {/* C14 增量：全屏透明覆盖层（Portal-based） */}
+  return (
+    <div className="flex flex-col flex-1 overflow-hidden bg-background" data-scroll-region="primary">
+      {splitRoot && (
+        <SplitRoot
+          node={splitRoot}
+          moduleComponents={moduleComponents}
+          isSplitMode={splitRoot.type === 'split'}
+          allLeafCount={leafCount}
+          onSetActiveTab={onSetActiveTab}
+          onCloseTab={onCloseTab}
+          onNewTab={onNewTab}
+          onSplitTab={props.onSplitTab ?? ((_tabId, _targetLeafId, _zone) => {
+            // ponytail: splitTab 由 useDragTab hook 处理
+          })}
+          onMoveTab={props.onMoveTab ?? (() => {})}
+          onSetSplitSizes={onSetSplitSizes}
+        />
+      )}
+
+      {/* DropOverlay */}
       <DropOverlay
         visible={dropOverlayState.visible}
         targetLeafId={dropOverlayState.targetLeafId}

@@ -1,5 +1,6 @@
 // src/components/layout/SidebarContent.tsx
 // Sidebar 内容区域 — 渲染活跃 Tab 对应的组件
+// 原型对齐: workbench.html L272-302
 
 import { Suspense } from 'react';
 import type { ComponentType } from 'react';
@@ -24,7 +25,7 @@ export default function SidebarContent({ component: Component, emptyText }: Side
   }
 
   return (
-    <div className="flex-1 overflow-auto">
+    <div className="flex-1 overflow-y-auto min-h-0 py-1" data-scroll-region="sidebar">
       <ErrorBoundary>
         <Suspense
           fallback={
