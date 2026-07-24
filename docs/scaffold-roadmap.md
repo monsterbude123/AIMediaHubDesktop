@@ -59,7 +59,9 @@
 
 > **关键决策**: D1 ModelService 门面聚合 7 子 service；D2 ScannerService 内部管理取消令牌；D3 moka sync cache 推荐查询；D4 标签复用 04-tag-system；D5 下载复用 03-task-queue；D6 单文件 migration；D7 力导向依赖图延后 Phase 3；D8 Phase 1 即实现 rightPanelComponent。详见 [design.md](specs/changes/09-model-management/design.md) §2。
 
-### 阶段 2: AI 服务配置 (3-4天)
+### 阶段 2: AI 服务配置 (3-4天) — 平台能力层 2a
+
+> **2026-07-24 重排**：本阶段从"业务模块"前移到编排层上游（[ADR-030](adr.md#adr-030)）。Agent 必须有 LLM 才能跑，AI 服务是 08-deepagents-infra 的工具源。
 
 | # | 任务 | 验证 |
 |---|------|------|
@@ -72,22 +74,29 @@
 | 2.7 | 前端: ServiceList + ServiceForm + KeyManager | 组件测试 |
 
 > **只实现 OpenAICompatibleClient。** 所有 AI 服务通过 OpenAI 兼容端点统一接入。新增服务只需一条数据库 INSERT。
+>
+> **依 ADR-030**：LLM 默认配置入口在 `03-system-settings`（不是本表），AI 服务只负责 Provider 注册 / Key 轮询 / 模型发现，不重复实现 KV 配置。
 
-### 阶段 3: AIGC 任务队列 (5-7天)
+### 阶段 3: AIGC 任务队列 (5-7天) → 基座层阶段 1e（已提级）
+
+> **2026-07-24 重排**：任务队列从"业务模块"提升至"基座层"，编号 `05-task-queue` ([ADR-030](adr.md#adr-030))。原因：SSE 管道是 08-deepagents-infra streaming 的物理依赖，必须排在 agent 之前。
+> **依 21-queue-platform 项目标准**：`docs/standards/queue-integration.md` 5 段必含 + GenericTask 联合类型。
 
 | # | 任务 | 验证 |
 |---|------|------|
 | 3.1 | `aigc_tasks` + `pool_configs` 表 migration | migration |
 | 3.2 | 实现任务队列引擎 (SQLite 持久化) | 单元测试 |
 | 3.3 | 实现池调度 (含防饥饿 — aging/priority boost) | 单元测试 |
-| 3.4 | 实现 Worker 执行器 + Provider 调用 | 集成测试 |
+| 3.4 | 实现 Worker 执行器 + Provider 调用（agent-driven 模式：agent 提交 → 入队 → Worker 执行 → SSE 回调） | 集成测试 |
 | 3.5 | 实现 SSE 进度推送 (broadcast channel → Axum SSE) | curl -N 测试 |
 | 3.6 | 实现启动恢复 — 查询 processing 任务 → 重置为 pending | 模拟崩溃→重启 |
-| 3.7 | 实现 中断/恢复 (cancel_rx watch channel) | 集成测试 |
+| 3.7 | 实现 中断/恢复 (cancel_rx watch channel + HITL) | 集成测试 |
 | 3.8 | 实现 `api/aigc/` — CRUD + stream | curl 测试 |
 | 3.9 | 前端: TaskList + TaskForm + QueueStatus | 组件测试 |
 
-### 阶段 4: 标签系统 (3-4天)
+### 阶段 4: 标签系统 (3-4天) — 平台能力层 2b
+
+> **2026-07-24 重排**：标签系统从"业务模块"前移到编排层上游（[ADR-030](adr.md#adr-030)）。Agent 需要标签维度作为查询工具（按 category/model/character 等筛选资产）。
 
 | # | 任务 | 验证 |
 |---|------|------|
@@ -97,7 +106,7 @@
 | 4.4 | 实现自动标签规则 (模型名/工具来源) | 扫描时自动打标签 |
 | 4.5 | 前端: TagSelector + 标签筛选面板 | 组件测试 |
 
-### 阶段 5: MVP 整合 (3-4天)
+### 阶段 5: MVP 整合 (3-4天) — 应用层阶段 4d
 
 | # | 任务 | 验证 |
 |---|------|------|
@@ -107,6 +116,62 @@
 | 5.4 | 性能基准: 扫描 1000 文件 <5s, 内存 <200MB | metrics |
 | 5.5 | 文档同步: 更新模块文档 + 变更记录 | doc review |
 | 5.6 | lint + test 全覆盖 | CI green |
+
+### 新增阶段（2026-07-24 治理后插入）
+
+#### 阶段 1d: 系统设置（基座层 1d）
+```
+- system_settings 表已存在（012_system_settings.sql）
+- 实现 4 端点：GET/PUT/DELETE/POST /api/v1/config
+- 实现 useAppConfigStore 后端持久化（持久到 system_settings）
+- 实现 SystemSettingsPage：主题/语言/窗口/扫描默认 + agent LLM 默认项
+  agent LLM 默认项 keys:
+    - agent.default_model: "claude-sonnet-4" / "gpt-4o"
+    - agent.default_provider: <ai_service_configs.id>
+    - agent.system_prompt_suffix: 业务特定附加指令（空字符串）
+- 验收：设置变更后 live 生效、reload 不丢、跨标签页同步（'storage' event）
+```
+
+#### 阶段 1e: 任务队列引擎（基座层 1e）
+```
+- 见"阶段 3"已被合并重排到此处
+- 与 21-queue-platform 协议对齐（GenericTask / SSE 事件命名空间）
+```
+
+#### 阶段 3a: DeepAgents 编排层
+```
+目标：让 LLM 能消费平台能力
+- Python sidecar 生命周期管理（FastAPI 启动/停止/健康检查脚本）
+- AgentManager（Rust）：维护 agent 实例池 + broadcast channel 推事件
+- Python sidecar 通过 localhost HTTP + SSE 与 Rust 通信
+- create_deep_agent() 工厂 + SubAgent 注册表
+- Checkpointer：checkpoints.db 独立 SQLite（SqliteSaver）
+- Skills 加载器：扫描 .trae/skills/{name}/SKILL.md 三级渐进加载
+- 知识沉淀（[ARCHITECTURE §2.4](ARCHITECTURE.md#24-编排层的知识沉淀agentsmd--rules--skills)）：
+  - AGENTS.md（已落）
+  - .trae/rules/agent-sandbox.md（沙箱原则）
+  - .trae/rules/agent-async.md（异步约束）
+  - .trae/rules/agent-hitl.md（HITL 审批清单）
+  - .trae/skills/asset-search/SKILL.md（如何查询资产）
+  - .trae/skills/task-submit/SKILL.md（如何提交任务）
+  - .trae/skills/tag-query/SKILL.md（如何按维度筛选）
+- 5 条硬约束（自检脚本）：
+  - agent 禁止 import src-tauri/src/ 业务模块
+  - 所有调用必须经 REST API（@shared/api-client）
+  - 写操作 permissions[].mode="interrupt"
+  - 5s 内必须返回（>5s 走 task_queue）
+  - SubAgent 上限 5 个
+- 验收：最小闭环"用户在 AgentPanel 问"最近 10 个资产" → agent 调 assets API → 返回结果"
+```
+
+#### 阶段 4a: 插件注册表（应用层 4a）
+```
+- 实现 ManifestSchema 扩展：agent_config 字段（system_prompt / skills / tools / permissions）
+- 实现 PluginRegistry：扫描 → 解析 manifest → 注册到 plugin_registry 表
+- 实现 SubAgent 自动创建：manifest 包含 agent_config 时，调用 08-deepagents-infra
+- 实现路由挂载 + 侧边栏注册 + 标签维度自动创建
+- 验收：装载一个最小插件（含 agent_config）+ 通过 AgentPanel 调通
+```
 
 ---
 

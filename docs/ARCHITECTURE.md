@@ -49,6 +49,31 @@
 
 **核心铁律**: 一行插件代码都不应侵入 `src-tauri/src/` 的核心模块。主框架不 import 任何插件代码。
 
+### 0.1 四层架构（2026-07-24 治理）
+
+本项目按职责严格划分四层，每层单向依赖向下、禁止反向依赖：
+
+```
+┌────────────────────────────────────────────────────┐
+│  应用层 (Application)        ← 用户的端到端业务    │
+│    插件注册/资产/标签/AI服务/任务队列业务        │
+├────────────────────────────────────────────────────┤
+│  编排层 (Orchestration)      ← DeepAgents 框架    │
+│    agent 创建 / SubAgent 委派 / Skills 渐进加载    │
+│    Checkpointer 持久化 / HITL 审批                 │
+├────────────────────────────────────────────────────┤
+│  平台能力层 (Platform)       ← 业务功能服务         │
+│    资产管理 / 标签系统 / AI 服务网关 / 模型管理 /   │
+│    ComfyUI 集成 / AIGC 能力                          │
+├────────────────────────────────────────────────────┤
+│  基石层 (Foundation)         ← 跨层基础服务         │
+│    AppShell 布局 / 诊断反馈 / 系统设置 /             │
+│    SQLite / SSE 通道 / 共享模块                    │
+└────────────────────────────────────────────────────┘
+```
+
+**为什么需要"编排层"**：传统应用层只编排"业务组件"，但本项目还需要编排"已有能力给 AI 调用"——这是 LLM 时代的特殊需求。编排层不实现新功能，只把平台能力封装为 Agent 可用的工具，定义 SubAgent 角色边界，沉淀 AGENTS.md / Rules 让 AI 明确知道"平台有什么、怎么用、什么不能做"。详见 [§2 编排层](#2-编排层编排agent-框架与知识定义)。
+
 ---
 
 ## 1. 总体架构全景图
@@ -118,12 +143,38 @@
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-## 2. Agent 层
+## 2. 编排层：Agent 框架与知识定义
 
-> **决策依据**: ADR-018 采用 DeepAgents 作为 Agent 框架。  
+> **决策依据**: ADR-018 采用 DeepAgents 作为 Agent 框架；编排层位于平台能力层之上、应用层之下，专职"编排已有能力给 AI 调用"。
 > **参考来源**: [REASONIX 综合集成报告](references/REASONIX/comprehensive-integration-report.md) §3
 
-AIGC Media Hub v3 引入 AI Agent 能力，让用户通过自然语言与资产管理、任务提交、标签操作、插件调用进行交互。Agent 层是平台核心与 AI 对话之间的桥梁，设计上遵循"主 Agent 协调 + 插件专属 SubAgent"的两级架构。
+### 2.0 编排层在四层架构中的定位
+
+```
+  应用层 (Application)
+       ↑ 消费者：业务模块、插件
+  编排层 (Orchestration)            ← 本节
+       ↑ SubAgent / Tools / Skills
+  平台能力层 (Platform)             ← 业务功能
+       ↑
+  基石层 (Foundation)               ← 跨层基础设施
+```
+
+**编排层的特殊性**：
+
+| 维度 | 平台能力层 | 编排层 | 应用层 |
+|------|----------|--------|--------|
+| 实现业务功能 | ✅ 是 | ❌ 否 | ✅ 是 |
+| 封装工具给 AI | — | ✅ 是 | — |
+| 被谁消费 | 应用层/编排层/插件 | AI（LLM） | 用户/UI |
+| 失败影响 | 影响业务 | 影响 AI 决策 | 影响体验 |
+
+**关键职责**：
+1. **Agent 工厂**：封装 `create_deep_agent()`，管理主 Agent + SubAgent 实例生命周期
+2. **能力编排**：把平台能力（5/6/7）包装为 LangChain Tool，注入到 agent.tools
+3. **Skills 渐进加载**：把项目知识（AGENTS.md / Rules / 模块文档）转为 SKILL.md 三级渐进格式
+4. **记忆与检查点**：跨会话长期记忆（Store）+ 会话级 Checkpointer（SqliteSaver 独立 checkpoints.db）
+5. **HITL 审批**：写操作必须人工确认（`permissions[].mode="interrupt"` + `interrupt_on`）
 
 ### 2.1 主 Agent + SubAgent 两级架构
 
@@ -200,14 +251,45 @@ Agent 体系不是独立于插件体系的新系统，而是对现有插件体�
 | Agent 内部 | Python sidecar 进程 | DeepAgents 独立 Python 进程，通过 HTTP localhost + SSE 与 Rust 后端通信 |
 | Agent ↔ 数据库 | SQLite (SqliteSaver) | 复用项目已有的 SQLite 连接池做 Checkpoint 持久化 |
 
-### 2.4 关键决策
+### 2.4 编排层的知识沉淀（AGENTS.md + Rules + Skills）
+
+**职责**：让 AI（DeepAgents + 插件 SubAgent）清楚知道平台有什么、怎么用、什么不能做。仅靠代码约束不够，必须把知识显式写入规则文件。
+
+**三层知识结构**：
+
+| 层 | 物理位置 | 内容 | 大小 | 加载时机 |
+|----|---------|------|------|---------|
+| **AGENTS.md**（项目级） | `/AGENTS.md` | 平台能力清单 / 模块依赖 / Gate 速查 / 启停脚本 | ~80 行 | Agent 启动时通过 `memory=["AGENTS.md"]` 加载 |
+| **Rules**（约束级） | `.trae/rules/*.md` | 不可违反的硬约束（沙箱/Key/数据访问）+ 阶段门禁 | 各 1 文件 | DeepAgents HarnessProfile 注入 system_prompt_suffix |
+| **Skills**（领域级） | `.trae/skills/{name}/SKILL.md` | 特定主题的程序性知识（如何扫描资产、如何调 AI 网关、如何提交任务） | 每个 ~50 行（L1） | 按需渐进加载 L1→L2→L3 |
+
+**为什么必须显式沉淀**：
+
+```
+没有知识沉淀的 agent → 不知道 ai_services 网关存在 → 直接持有 API Key 违反沙箱
+                    → 不知道 task_queue 异步约束 → 同步阻塞 LLM 调用 → SSE 管道不工作
+                    → 不知道有什么工具可用 → 重复造轮子或错误使用工具
+```
+
+**约束（硬规则）**：
+
+1. **沙箱原则**：Agent **禁止**直接访问 SQLite / 真实文件系统 / API Key。所有调用必须经 REST API（平台能力层提供的端点）。
+2. **异步原则**：>5s 的操作必须入队（task_queue），不能阻塞 Agent 主循环。
+3. **HITL 原则**：写操作必须 `permissions[].mode="interrupt"`，需用户确认才能继续。
+4. **Skills 隔离**：每个 Skill 的 L1+YAML frontmatter 必须 < 200 tokens，确保 L1 注册不过载主 context。
+5. **SubAgent 上限**：主 Agent 下挂 SubAgent 不超过 5 个（超过 5 个 LLM 委派决策性能急剧下降）。
+
+**核心决策**：
 
 | ADR | 决策 | 说明 |
 |-----|------|------|
 | **ADR-018** | 采用 DeepAgents 作为 Agent 框架 | `create_deep_agent()` + SubAgent 模式；替代方案为自研 Agent 循环（如 REASONIX）或 LangGraph 手工搭建；理由：上下文隔离、Skills 渐进加载、Checkpoint 持久化开箱即用 |
 | — | Python sidecar 通信方案 | DeepAgents 运行在独立 Python 进程，通过 HTTP localhost + SSE 与 Rust 后端通信；替代方案为 Rust FFI（PyO3），评估中 |
+| — | 编排层作为独立的架构层 | 不与应用层合并；原因是编排的是"已有能力"而非"业务功能"，知识沉淀量级不同 |
 
-### 2.5 CodeBuddy Agent 清单（`.codebuddy/agents/`）
+### 2.5 编排层与项目 Agent 体系的关系（开发期）
+
+> **说明**：本节澄清一个易混淆点——`/AGENTS.md` 与 `.codebuddy/agents/` 是**开发期工程体系**（让 AI 在 IDE 中帮我们开发的功能模块），与第 §2.1~2.4 描述的**运行时编排层**（用户运行 App 时使用的 Agent 能力）虽然有概念同源性，但职责不同。
 
 | Agent | 文件 | 职责 | 流水线 | 状态 |
 |-------|------|------|--------|:--:|
@@ -393,25 +475,56 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 | 21 | 队列平台（多模块基座）| [21-queue-platform](modules/21-queue-platform.md) | BottomPanel Queue Tab 多模块升级 — `GenericTask<TaskKind,TaskPayload>` 联合类型（4 Kind 判别）+ 32 SSE 事件命名空间（task.* / model.* / asset.* / diagnostic.* + EVENT_ALIAS 桥接）+ `useTaskPlatformStore` 17 actions（11 沿用 + 6 跨 module）+ `TaskPlatformView` 3 视图模式（grouped/switcher/mixed）+ 持久化 v1→v2 迁移 + 09/18/02 接入示例；项目级标准见 [standards/queue-integration.md](standards/queue-integration.md) 5 段必含 | ✅ **Accept 4.04/5.00 CONDITIONAL PASS**（2026-07-13，22 [NOW] 任务 100% + 178/178 单元测试 + 0 硬门禁触发 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 archive，**6 已知遗留 V1 阶段补**）|
 | 25 | 资产去重 | [01-asset-management.md](modules/01-asset-management.md) §25 增量 | 基于 SHA256 `file_hash` 分组去重：3 端点（GET /duplicates + POST /dedupe + GET /assets?duplicates_only）+ `dedupe_lock` try_lock 与扫描互斥 + 单事务整批 + 缩略图 best-effort 清理 + 跨盘保护 + 3 策略（keep_newest/oldest/all）| 🟢 **Code 阶段完成**（2026-07-19，Phase A 后端 2.0d + Phase B 前端 1.8d + Phase C E2E+DocSync 0.5d = 4.3d；12 contract + 8 unit + 5 E2E 场景骨架 + 38 截图代码；待 dev-service 启动后跑通 E2E）|
 
-### 4.4 模块间依赖关系
+### 4.4 模块间依赖关系（四层单向依赖流）
 
-**单向依赖流**（自上而下，避免循环）：
+**自上而下单向流，禁止反向依赖**：
+
 ```
-[0. 插件系统]  ← 平台基因（扫描/注册/启用，manifest 解析自动创建标签维度）
-       ↓
-[4. 标签系统]  ← 多维分类树（scope: system / app:{id} / user）
-       ↓
-[1. 资产] ←→ [2. AI 服务] ←→ [3. 任务队列]
-       │           │              │
-       │           └──→ [6. AIGC 能力集成] ←──┘
-       │                  │ Capability/端点路由
-       ↓                  ↓
-[9. 模型管理]      [5. 共享模块 @shared/*]
-       ↓
-[7. ComfyUI 集成]  ← 通过模型选择 API
+                ┌──────────────────────────────────┐
+                │   应用层 (Application)            │
+                │   9. 插件注册表（manifest 扫描→    │
+                │     路由挂载→agent_config 绑定→   │
+                │     SubAgent 实例创建）           │
+                └─────────────┬────────────────────┘
+                              ↑ 消费
+                ┌─────────────┴────────────────────┐
+                │   编排层 (Orchestration)          │
+                │   8. DeepAgents-Infra            │
+                │   Agent 工厂 / SubAgent 注册表   │
+                │   Skills 渐进加载 / Checkpointer │
+                │   rules + AGENTS.md 注入         │
+                └─────────────┬────────────────────┘
+                              ↑ 工具调用（包装为 LangChain Tool）
+                ┌─────────────┴────────────────────┐
+                │   平台能力层 (Platform)           │
+                │   5. AI 服务网关 (02-ai-services) │
+                │   6. 标签系统  (04-tag-system)    │
+                │   7. 资产管理  (01-asset-management)│
+                │   10. 模型管理 (09-model-management)│
+                │   11. ComfyUI (07-comfyui)        │
+                │   12. AIGC 能力 (06-aigc-capabilities)│
+                └─────────────┬────────────────────┘
+                              ↑ 依赖基础设施
+                ┌─────────────┴────────────────────┐
+                │   基石层 (Foundation)             │
+                │   0. foundation (DB/migrations)   │
+                │   1. AppShell (Workbench/模块注册) │
+                │   2. Diagnostic (日志/诊断/反馈) │
+                │   3. System-Settings (配置中心)   │
+                │   4. Task-Queue (异步引擎/SSE)    │
+                │   @shared/ (唯一跨界入口)         │
+                └──────────────────────────────────┘
 ```
 
-**关键约束**：模块间只允许单向依赖（无环），所有跨模块访问必须经 `src/shared/` 门面。
+**关键约束**：
+
+1. **禁止反向依赖**：应用层不定义平台工具，编排层不实现业务功能，平台层不绕过基石层。
+2. **所有跨界访问走 @shared/ 门面**：见 [§4.2 平台共享模块](#42-平台共享模块-shared--诊断反馈-support)。
+3. **编排层的工具源**：8（编排层）只能调用 5/6/7/10/11/12 暴露的 REST/SSE 端点，不能直接 import 内部模块。
+4. **SubAgent → 平台工具**：每个 SubAgent 持有自己的 tools 子集，定义于 `manifest.agent_config`。
+5. **Agent 沙箱**：见 [§2.4 编排层硬规则](#24-编排层的知识沉淀agentsmd--rules--skills)。
+
+**模块编号说明**：编号为实现次序（同 scaffold-roadmap），层级为依赖位置。同一层内模块可平级依赖。
 
 ### 4.5 跨模块通信方式
 

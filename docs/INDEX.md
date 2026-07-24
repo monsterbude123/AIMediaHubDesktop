@@ -20,11 +20,13 @@
 | 01 | 资产管理（含 25 增量：重复检测 + 去重）| 改资产扫描/索引/缩略图/去重 | [modules/01-asset-management.md](modules/01-asset-management.md) |
 | 02 | AI 服务 | 加 AI 端点 / 改 Key 轮询 | [modules/02-ai-services.md](modules/02-ai-services.md) |
 | 03 | 任务队列 | 改 AIGC 任务状态机 | [modules/03-task-queue.md](modules/03-task-queue.md) |
+| 03' | **系统设置**（规划） | 改运行时 KV 配置 / agent LLM 默认项 | → [ADR-029](adr.md#adr-029) + [state-card](specs/.state-card.md) |
 | 04 | 标签系统 | 改标签维度 / scope | [modules/04-tag-system.md](modules/04-tag-system.md) |
 | 05 | 共享模块 | 改 src/shared/ | [modules/05-shared-module.md](modules/05-shared-module.md) |
 | 06 | AIGC 能力 | 注册新 AIGC 应用 | [modules/06-aigc-capabilities.md](modules/06-aigc-capabilities.md) |
 | 07 | ComfyUI | 接 ComfyUI 后端 | [modules/07-comfyui-integration.md](modules/07-comfyui-integration.md) |
 | 08 | 诊断 | 读 diagnostic_issues / 加诊断 | [modules/08-diagnostic.md](modules/08-diagnostic.md) |
+| 08' | **DeepAgents 编排层**（规划） | 接 agent / 改 SubAgent 注册表 / 改 Skills | → [ADR-018](adr.md#adr-018) + [ADR-030](adr.md#adr-030) + [ARCHITECTURE §2](ARCHITECTURE.md#2-编排层编排agent-框架与知识定义) |
 | 09 | 模型管理 | 改模型索引 / hash / 推荐 | [modules/09-model-management.md](modules/09-model-management.md) |
 | 10 | App Shell | 改 Workbench 容器 | [modules/10-app-shell.md](modules/10-app-shell.md) |
 | 15 | 问题面板 | 改 BottomPanel Problems Tab | [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) |

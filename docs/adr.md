@@ -323,6 +323,92 @@
 - **后果**: → 详见 [changes/.history.md](specs/changes/.history.md) 与实施报告
 ---
 
+- **后果**: → 详见 [changes/.history.md](specs/changes.md) 与实施报告
+---
+
+## ADR-029: 四层架构（基座/平台/编排/应用）
+
+- **状态**: 已采纳
+- **日期**: 2026-07-24
+- **背景**: 项目演进至引入 LLM Agent 编排层（DeepAgents-Infra）后，原两段式依赖图（平台核心 + 插件）无法清晰表达"Agent 编排"在架构中的独立位置。任务队列、Agent 框架都不是传统"业务模块"，而是横向支撑多业务的核心服务。试图将它们强行塞进原有分类会产生语义冲突。
+- **决策**: 本项目按职责严格划分四层，每层单向依赖向下、禁止反向依赖：
+
+| 层 | 职责 | 当前内容 |
+|------|------|-----------|
+| **基座层 (Foundation)** | 跨层基础设施 | AppShell / Diagnostic / **System-Settings（待建）** / **Task-Queue（待提升）** / @shared/ 门面 |
+| **平台能力层 (Platform)** | 业务功能服务 | AI 服务 / 标签系统 / 资产管理 / 模型管理 / ComfyUI 集成 / AIGC 能力 |
+| **编排层 (Orchestration)** | 不实现业务，只把已有能力包装给 AI | **DeepAgents-Infra（待建）** + AGENTS.md / Rules / Skills 知识沉淀 |
+| **应用层 (Application)** | 用户可见端到端业务 | 插件注册表 + 业务模块调用 |
+
+  关键约束：
+  - **禁止反向依赖**：应用层不定义平台工具，编排层不实现业务功能，平台层不绕过基座层。
+  - **所有跨界访问走 @shared/ 门面**
+  - **编排层只能调用平台能力层暴露的 REST/SSE 端点**，不能直接 import 内部模块
+  - **Agent 沙箱**：禁止直接访问 SQLite / 真实文件系统 / API Key
+- **替代方案**:
+  - A) 保持两段式平台 + 插件 → 拒绝：Agent 框架无处归类，表述混乱
+  - B) 把 DeepAgents 作为插件 → 拒绝：违背插件隔离原则（业务插件 → 依赖 agent 插件 → 横向依赖）
+- **决策理由**:
+  - 编排层与平台能力层的核心区别是**消费者不同**：平台能力层被应用层和插件消费，编排层被 LLM 消费
+  - 三层知识沉淀（AGENTS.md / Rules / Skills）的体量与平台模块不同，更像"配置"而非"代码"
+  - 单独成层能让"Agent 沙箱"约束在物理位置上独立于业务模块
+- **后果**:
+  - ARCHITECTURE.md §0.1 增加四层架构图、§2 重命名为"编排层"
+  - scaffold-roadmap 阶段需要重排：任务队列从"阶段 3"前移到"基座层阶段 1e"
+  - 需要新增两个 change：`03-system-settings` 和 `08-deepagents-infra`
+- **索引**: → [ARCHITECTURE.md §0.1](ARCHITECTURE.md#01-四层架构)
+---
+
+## ADR-030: 模块实施次序重排序（2026-07-24 治理）
+
+- **状态**: 已采纳
+- **日期**: 2026-07-24
+- **背景**: scaffold-roadmap 原计划将任务队列（task-queue）放在"阶段 3 业务模块"、AI 服务放在"阶段 2"、agent 框架未规划。但实际任务队列已经被设计为 SSE 基础设施基座，AI 服务是 agent 的工具源，agent 是编排层独立的能力。三者位置与依赖关系与原计划严重错位。
+- **决策**: 调整后的实施次序按依赖流自下而上：
+
+```
+基座层 (Phase 0+1)：
+  Phase 1a: 00-foundation       ✅      DB/migrations/Cargo.toml/package.json
+  Phase 1b: 01-app-shell         ✅      AppShell + Workbench + 模块注册表
+  Phase 1c: 02-diagnostic        ✅      诊断/日志/反馈
+  Phase 1d: 03-system-settings  ❌ 新建  KV 配置中心（含 LLM 默认 model）+ SystemSettingsPage
+  Phase 1e: 05-task-queue        🟡 提级  任务队列引擎（基座层，非业务）+ SSE 管道
+平台能力层 (Phase 2)：
+  Phase 2a: 02-ai-services       🟡      AI 网关（Provider/Key/轮询/故障转移）+ 模型发现
+  Phase 2b: 06-tag-system        🟡      标签维度 + scope 隔离 + 多维筛选
+  Phase 2c: 07-asset-management  ✅      资产管理（已完成，重新编号为 07）
+  Phase 2d: 09-model-management  📐 Plan 模型管理
+编排层 (Phase 3)：
+  Phase 3a: 08-deepagents-infra  ❌ 新建  Python sidecar + AgentManager + checkpointer
+                                        + skills 加载器 + AGENTS.md / Rules / Skills 三层知识沉淀
+应用层 (Phase 4)：
+  Phase 4a: 04-plugin-system     ❌ 新建  插件注册表 + manifest.agent_config 协议
+  Phase 4b: 11-comfyui-integration ❌    ComfyUI 集成
+  Phase 4c: 12-aigc-capabilities  ❌    AIGC 能力
+  Phase 4d: 13-mvp-integration    ❌    MVP 整合（E2E / 打包 / 性能基准）
+```
+
+  关键变化：
+  1. **任务队列提级**：从"业务模块"提升到"基座层"。原因：SSE 管道是 agent streaming 的物理依赖。
+  2. **AI 服务 → Agent 工具源**：从"业务模块"重新定位为"编排层的上游"。原因：Agent 必须有 LLM 才能跑，ai-services 必须先就绪。
+  3. **新增 03-system-settings**：补原计划的 KV 配置中心空缺，agent 读 LLM 默认配置走 system_settings（不重复建 Key 池）。
+  4. **新增 08-deepagents-infra**：单独编排层 change，不与 plugin-system 合并。manifest 的 agent_config 协议在 04-plugin-system 阶段定义，但执行能力由 08-deepagents-infra 提供。
+  5. **agent_config 与 plugin 的关系**：plugin-system 加载 manifest → 解析 agent_config → 调用 deepagents-infra 创建 SubAgent（单向：plugin → deepagents）。
+- **替代方案**:
+  - A) 维持原 6 阶段次序 → 拒绝：因果关系颠倒
+  - B) DeepAgents 合并到 plugin-system → 拒绝：丢失"编排层独立"语义
+  - C) DeepAgents 作为元插件 → 拒绝：违反插件隔离原则（产生横向依赖）
+- **决策理由**:
+  - 满足依赖闭包：每个阶段的输入只依赖前面已就绪的阶段
+  - 与 ADR-029（四层架构）严格对齐：层 → 阶段一一对应
+  - 让 ADR-018（DeepAgents 决策）有可执行的落地路径
+- **后果**:
+  - docs/scaffold-roadmap.md 重写阶段表
+  - docs/specs/.state-card.md 活跃变更列表新增 03-system-settings / 08-deepagents-infra
+  - docs/INDEX.md / docs/README.md 模块表格补新模块
+- **索引**: → [scaffold-roadmap.md](scaffold-roadmap.md)
+---
+
 ## 变更记录
 
-> 变更记录迁移至 → [changes/.history.md](specs/changes/.history.md) 与 22 V10.2 报告。
+> 变更记录迁移至 → [changes/.history.md](specs/changes.md) 与 22 V10.2 报告。
