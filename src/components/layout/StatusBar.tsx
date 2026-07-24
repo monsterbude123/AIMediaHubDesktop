@@ -27,8 +27,10 @@ export default function StatusBar({
 
   return (
     <footer
+      data-testid="statusbar"
       className="h-7 shrink-0 flex items-center px-3 gap-4 border-t bg-card border-border text-[11px]"
       role="contentinfo"
+      tabIndex={-1}
     >
       {/* C7: 诊断连接状态 (green dot + label) */}
       <div className="flex items-center gap-1.5" aria-label={`连接状态: ${conn.label}`}>

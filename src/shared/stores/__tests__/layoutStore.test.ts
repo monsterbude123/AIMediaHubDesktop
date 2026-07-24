@@ -1,26 +1,23 @@
 // src/shared/stores/__tests__/layoutStore.test.ts
-// T25 — layoutStore 单元测试 (≥4 tests)
-// pitfalls.md §3.3: beforeEach 重置
+// F.10 — layoutStore 重构后测试: 重命名字段 + activateModule + breakpoint 枚举
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useLayoutStore } from '../layoutStore';
 
 const initialState = {
-  sidebarCollapsed: false,
-  bottomPanelOpen: true,
-  bottomPanelTab: 'tasks' as const,
-  detailPanelTab: 'properties' as const,
+  sidebarExpanded: true,
+  bottomPanelExpanded: true,
+  rightPanelVisible: true,
   sidebarWidth: 260,
-  rightPanelWidth: 260,
-  rightPanelOpen: false,
+  rightPanelWidth: 384,
   bottomPanelHeight: 200,
-  isMobile: false,
-  isTablet: false,
+  breakpoint: 'desktop' as const,
+  commandPaletteOpen: false,
 };
 
-describe('layoutStore', () => {
+describe('layoutStore (refactored)', () => {
   beforeEach(() => {
-    useLayoutStore.setState(initialState);
+    useLayoutStore.setState(initialState as any);
   });
 
   it('setSidebarWidth clamp 到 [200, 400]', () => {
@@ -33,47 +30,57 @@ describe('layoutStore', () => {
     expect(useLayoutStore.getState().sidebarWidth).toBe(300);
   });
 
-  it('setResponsive(700) 正确设置 isMobile=true, isTablet=false', () => {
-    useLayoutStore.getState().setResponsive(700);
-    const state = useLayoutStore.getState();
-    expect(state.isMobile).toBe(true);
-    expect(state.isTablet).toBe(false);
-  });
-
-  it('setResponsive(900) 正确设置 isTablet=true', () => {
-    useLayoutStore.getState().setResponsive(900);
-    const state = useLayoutStore.getState();
-    expect(state.isMobile).toBe(false);
-    expect(state.isTablet).toBe(true);
-  });
-
-  it('setResponsive(1200) 桌面端', () => {
-    useLayoutStore.getState().setResponsive(1200);
-    const state = useLayoutStore.getState();
-    expect(state.isMobile).toBe(false);
-    expect(state.isTablet).toBe(false);
-  });
-
-  it('toggleSidebar 切换 sidebarCollapsed', () => {
+  it('toggleSidebar 切换 sidebarExpanded', () => {
     const store = useLayoutStore.getState();
-    expect(store.sidebarCollapsed).toBe(false);
+    expect(store.sidebarExpanded).toBe(true);
     store.toggleSidebar();
-    expect(useLayoutStore.getState().sidebarCollapsed).toBe(true);
+    expect(useLayoutStore.getState().sidebarExpanded).toBe(false);
     useLayoutStore.getState().toggleSidebar();
-    expect(useLayoutStore.getState().sidebarCollapsed).toBe(false);
+    expect(useLayoutStore.getState().sidebarExpanded).toBe(true);
   });
 
-  it('toggleBottomPanel 切换 bottomPanelOpen', () => {
+  it('toggleBottomPanel 切换 bottomPanelExpanded', () => {
     const store = useLayoutStore.getState();
-    expect(store.bottomPanelOpen).toBe(true);
+    expect(store.bottomPanelExpanded).toBe(true);
     store.toggleBottomPanel();
-    expect(useLayoutStore.getState().bottomPanelOpen).toBe(false);
+    expect(useLayoutStore.getState().bottomPanelExpanded).toBe(false);
   });
 
-  it('toggleRightPanel 切换 rightPanelOpen', () => {
+  it('toggleRightPanel 切换 rightPanelVisible', () => {
     const store = useLayoutStore.getState();
-    expect(store.rightPanelOpen).toBe(false);
+    expect(store.rightPanelVisible).toBe(true);
     store.toggleRightPanel();
-    expect(useLayoutStore.getState().rightPanelOpen).toBe(true);
+    expect(useLayoutStore.getState().rightPanelVisible).toBe(false);
+  });
+
+  it('setBreakpoint 设置 breakpoint 枚举', () => {
+    useLayoutStore.getState().setBreakpoint('mobile');
+    expect(useLayoutStore.getState().breakpoint).toBe('mobile');
+    useLayoutStore.getState().setBreakpoint('tablet');
+    expect(useLayoutStore.getState().breakpoint).toBe('tablet');
+    useLayoutStore.getState().setBreakpoint('desktop');
+    expect(useLayoutStore.getState().breakpoint).toBe('desktop');
+  });
+
+  it('activateModule 设置 activeModuleId 并打开 sidebar', () => {
+    useLayoutStore.setState({ sidebarExpanded: false } as any);
+    useLayoutStore.getState().activateModule('assets');
+    const state = useLayoutStore.getState();
+    expect(state.activeModuleId).toBe('assets');
+    // activateModule 应该展开 sidebar（如果之前折叠）
+    expect(state.sidebarExpanded).toBe(true);
+  });
+
+  it('openCommandPalette 设置 commandPaletteOpen=true', () => {
+    useLayoutStore.getState().openCommandPalette();
+    expect(useLayoutStore.getState().commandPaletteOpen).toBe(true);
+  });
+
+  it('旧字段已移除: bottomPanelTab/detailPanelTab', () => {
+    const state = useLayoutStore.getState() as any;
+    expect(state.bottomPanelTab).toBeUndefined();
+    expect(state.detailPanelTab).toBeUndefined();
+    expect(state.setBottomPanelTab).toBeUndefined();
+    expect(state.setDetailPanelTab).toBeUndefined();
   });
 });

@@ -48,6 +48,9 @@ function DesktopShell() {
   const toggleRightPanel = useLayoutStore((s) => s.toggleRightPanel);
   const toggleBottomPanel = useLayoutStore((s) => s.toggleBottomPanel);
 
+  const isTablet = breakpoint === 'tablet';
+  // Tablet: RightPanel 隐藏、分屏禁用（Sidebar 48px 图标模式为 Out of Scope）
+
   const rootType = useWorkbenchStore((s) => s.root.type);
 
   // ponytail: useShallow 避免 Array.from 每次返回新引用导致无限重渲染
@@ -81,7 +84,7 @@ function DesktopShell() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden">
+    <div data-testid="desktop-shell" className="flex flex-col h-screen bg-background text-foreground overflow-hidden">
       {/* TitleBar — Props 注入 */}
       <TitleBar version={APP_VERSION} onSearchFocus={openCommandPalette} />
 
@@ -122,7 +125,7 @@ function DesktopShell() {
         )}
 
         {/* Center Area */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden" tabIndex={-1} data-testid="center-area">
           {rootType === 'leaf' && (
             <Suspense fallback={<div className="h-9 border-b border-border bg-card" />}>
               <WorkbenchTabBar />
@@ -141,11 +144,12 @@ function DesktopShell() {
               </div>
             }
           >
-            <WorkbenchArea />
+            <WorkbenchArea splitDisabled={isTablet} />
           </Suspense>
         </div>
 
         {/* RightPanel — Props 注入 */}
+        {!isTablet && (
         <Suspense fallback={null}>
           <RightPanel
             asset={selectedAsset}
@@ -155,6 +159,7 @@ function DesktopShell() {
             onResize={(w) => {}} // ponytail: resize 由 ResizeHandle 统一管理
           />
         </Suspense>
+        )}
       </div>
 
       {/* BottomPanel — 按模块动态显示/隐藏 */}

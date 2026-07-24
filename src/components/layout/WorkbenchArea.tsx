@@ -26,6 +26,8 @@ interface WorkbenchAreaProps {
   activeLeafId?: string | null;
   /** 模块组件注册表（可选） */
   moduleComponents?: Record<string, React.ComponentType<any>>;
+  /** 禁用分屏（Tablet 断点） */
+  splitDisabled?: boolean;
   /** 回调（可选，不传则直接操作 store） */
   onSetActiveTab?: (leafId: string, tabId: string) => void;
   onCloseTab?: (tabId: string) => void;
@@ -44,6 +46,7 @@ export default function WorkbenchArea(props: WorkbenchAreaProps = {}) {
   const setSplitSizes = useWorkbenchStore((s) => s.setSplitSizes);
 
   const { dropOverlayState, dragGhostState, onSplit, onCancel } = useDragTab();
+  const splitDisabled = props.splitDisabled ?? false;
 
   const splitRoot = props.splitRoot ?? rootFromStore;
   const moduleComponents = props.moduleComponents ??
@@ -107,20 +110,21 @@ export default function WorkbenchArea(props: WorkbenchAreaProps = {}) {
         <SplitRoot
           node={splitRoot}
           moduleComponents={moduleComponents}
-          isSplitMode={splitRoot.type === 'split'}
-          allLeafCount={leafCount}
+          isSplitMode={splitDisabled ? false : splitRoot.type === 'split'}
+          allLeafCount={splitDisabled ? 1 : leafCount}
           onSetActiveTab={onSetActiveTab}
           onCloseTab={onCloseTab}
           onNewTab={onNewTab}
-          onSplitTab={props.onSplitTab ?? ((_tabId, _targetLeafId, _zone) => {
+          onSplitTab={splitDisabled ? undefined : (props.onSplitTab ?? ((_tabId, _targetLeafId, _zone) => {
             // ponytail: splitTab 由 useDragTab hook 处理
-          })}
-          onMoveTab={props.onMoveTab ?? (() => {})}
+          }))}
+          onMoveTab={splitDisabled ? undefined : (props.onMoveTab ?? (() => {}))}
           onSetSplitSizes={onSetSplitSizes}
         />
       )}
 
-      {/* DropOverlay */}
+      {/* DropOverlay — Tablet 禁用分屏 */}
+      {!splitDisabled && (
       <DropOverlay
         visible={dropOverlayState.visible}
         targetLeafId={dropOverlayState.targetLeafId}
@@ -130,6 +134,7 @@ export default function WorkbenchArea(props: WorkbenchAreaProps = {}) {
         onSplit={onSplit}
         onCancel={onCancel}
       />
+      )}
     </div>
   );
 }

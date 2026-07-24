@@ -26,10 +26,12 @@ export default function RightPanel({ asset, visible, width, onClose }: RightPane
 
   return (
     <aside
+      data-testid="right-panel"
       className="w-96 shrink-0 flex flex-col min-h-0 bg-card border-l border-border"
       style={{ width: `${width}px` }}
       role="complementary"
       aria-label="属性面板"
+      tabIndex={-1}
     >
       {/* Header */}
       <div className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-border-subtle">

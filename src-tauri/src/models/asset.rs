@@ -191,6 +191,29 @@ pub struct AssetListQuery {
     #[serde(default = "default_sort_order")]
     pub sort_order: String,
     pub mount_id: Option<String>,
+    /// 25-asset-deduplication: 仅返回 file_hash 出现 ≥ 2 次的资产 (api-contracts §2)
+    /// 接受 `true`/`false`/`1`/`0`(与 api-contracts.md §2.1 示例 `duplicates_only=1` 一致)
+    #[serde(default, deserialize_with = "deserialize_bool_lenient")]
+    pub duplicates_only: Option<bool>,
+}
+
+/// 宽容 bool 反序列化 — 接受 `true`/`false`/`1`/`0`(serde_urlencoded 默认只支持前者)
+fn deserialize_bool_lenient<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    let s: Option<String> = Option::deserialize(deserializer)?;
+    Ok(match s.as_deref() {
+        Some("true") | Some("1") => Some(true),
+        Some("false") | Some("0") => Some(false),
+        Some(other) => {
+            return Err(D::Error::custom(format!(
+                "duplicates_only 必须是 true/false/1/0,收到: {other}"
+            )))
+        }
+        None => None,
+    })
 }
 
 fn default_page() -> u32 {
@@ -334,6 +357,7 @@ mod tests {
             sort_by: None,
             sort_order: default_sort_order(),
             mount_id: None,
+            duplicates_only: None,
         };
         assert_eq!(query.page, 1);
         assert_eq!(query.page_size, 50);

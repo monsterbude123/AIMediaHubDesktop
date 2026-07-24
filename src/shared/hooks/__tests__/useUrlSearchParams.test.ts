@@ -36,6 +36,8 @@ function resetStore() {
       sortBy: 'date',
       sortOrder: 'desc',
       mountId: null,
+      // 25-asset-deduplication
+      duplicatesOnly: false,
     },
     selectionMode: false,
   });
@@ -198,5 +200,60 @@ describe('useUrlSearchParams (v4.1 增量 M5/D5)', () => {
 
     // URL 不会被写回（因为 hook 已卸载）
     expect(getUrlSearch()).toBe('');
+  });
+
+  // ── 25-asset-deduplication T11: duplicates 双向绑定 ──
+
+  it('T11.1: 启动时从 URL ?duplicates=1 → 同步 store.duplicatesOnly=true', () => {
+    setUrlSearch('duplicates=1');
+    renderHook(() => useUrlSearchParams());
+    expect(useAssetStore.getState().filters.duplicatesOnly).toBe(true);
+  });
+
+  it('T11.2: 启动时 URL 无 duplicates → 缺省 false', () => {
+    renderHook(() => useUrlSearchParams());
+    expect(useAssetStore.getState().filters.duplicatesOnly).toBe(false);
+  });
+
+  it('T11.3: 启动时 URL ?duplicates=0 / ?duplicates=invalid → 缺省 false（容错）', () => {
+    setUrlSearch('duplicates=0');
+    renderHook(() => useUrlSearchParams());
+    expect(useAssetStore.getState().filters.duplicatesOnly).toBe(false);
+
+    setUrlSearch('duplicates=invalid');
+    renderHook(() => useUrlSearchParams());
+    expect(useAssetStore.getState().filters.duplicatesOnly).toBe(false);
+  });
+
+  it('T11.4: store.setDuplicatesOnly(true) → debounce 写回 URL ?duplicates=1', () => {
+    renderHook(() => useUrlSearchParams());
+    act(() => {
+      useAssetStore.getState().setDuplicatesOnly(true);
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(getUrlSearch()).toContain('duplicates=1');
+  });
+
+  it('T11.5: store.setDuplicatesOnly(false) → URL 移除 duplicates param', () => {
+    setUrlSearch('duplicates=1');
+    renderHook(() => useUrlSearchParams());
+    act(() => {
+      useAssetStore.getState().setDuplicatesOnly(false);
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(getUrlSearch()).not.toContain('duplicates=');
+  });
+
+  it('T11.6: popstate → 重新读取 URL → 更新 store', () => {
+    renderHook(() => useUrlSearchParams());
+    setUrlSearch('duplicates=1');
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(useAssetStore.getState().filters.duplicatesOnly).toBe(true);
   });
 });

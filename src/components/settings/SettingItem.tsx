@@ -1,5 +1,5 @@
 // src/components/settings/SettingItem.tsx
-// SettingItem — 5 控件分支统一渲染器
+// SettingItem — 5 控件分支统一渲染器, T7 视觉对齐: py-2.5 + 控件尺寸
 // Contract: docs/specs/changes/10-app-shell/contracts/domain-models.md §9.2
 //
 // 5 控件类型：switch / select / slider / text / number
@@ -45,7 +45,7 @@ export function SettingItem({ field, className }: SettingItemProps) {
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-4 py-3 border-b border-border last:border-b-0',
+        'flex items-center justify-between gap-4 py-2.5 border-b border-border last:border-b-0',
         className,
       )}
       data-setting-id={field.id}
@@ -124,7 +124,7 @@ function SelectControl({ field, onChange }: ControlProps) {
       id={`setting-${field.id}`}
       value={String(field.value)}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 outline-none"
+      className="h-7 rounded-md border border-input bg-transparent px-2.5 text-xs focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/40 outline-none"
       aria-label={field.label}
     >
       {options.map((opt) => (
@@ -196,7 +196,7 @@ function TextControl({ field, onChange }: ControlProps) {
         lastSyncedRef.current = v;
         onChange(v);
       }}
-      className="w-48"
+      className="w-48 h-7 text-xs"
       aria-label={field.label}
     />
   );
@@ -246,7 +246,7 @@ function NumberControl({ field, onChange }: ControlProps) {
         setLocal(v);
         commit(v);
       }}
-      className="w-32"
+      className="w-32 h-7 text-xs"
       aria-label={field.label}
     />
   );

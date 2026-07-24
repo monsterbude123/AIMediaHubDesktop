@@ -8,7 +8,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{json, Value};
-use sqlx::SqlitePool;
+use sqlx::{Row, SqlitePool};
 use tower::ServiceExt;
 
 use aigc_media_hub_lib::api;
@@ -34,16 +34,21 @@ async fn test_app() -> (axum::Router, SqlitePool) {
 
     let config = AppConfig::default();
     let (scan_event_tx, _) = tokio::sync::broadcast::channel(256);
-    let state = AppState {
-        pool: pool.clone(),
+    let (task_service, scheduler, sse_broadcaster) =
+        aigc_media_hub_lib::make_task_queue_components(pool.clone());
+    let state = AppState::new(
+        pool.clone(),
         config,
-        plugin_registry: std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
+        std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
             pool.clone(),
         ))),
         scan_event_tx,
-        logs_buffer: create_shared_buffer(),
-        logs_broadcaster: create_shared_broadcaster(),
-    };
+        create_shared_buffer(),
+        create_shared_broadcaster(),
+        task_service,
+        scheduler,
+        sse_broadcaster,
+    );
 
     (api::build_router(state), pool)
 }
@@ -110,26 +115,31 @@ async fn c1_capabilities_table_exists() {
 }
 
 #[tokio::test]
-async fn c1_hash_mutex_both_null_fails() {
+async fn c1_hash_mutex_both_null_allowed() {
+    // T22-C: Migration 020 移除 D-3 XOR CHECK,扫描前模型可暂无 hash
     let (_app, pool) = test_app().await;
     let result = sqlx::query(
         "INSERT INTO models (name, file_path) VALUES ('test', '/tmp/test.safetensors')"
     )
     .execute(&pool)
     .await;
-    assert!(result.is_err(), "both hash null should fail CHECK constraint");
+    assert!(result.is_ok(), "both hash null allowed after T22-C relaxation");
 }
 
 #[tokio::test]
-async fn c1_hash_mutex_both_nonnull_fails() {
+async fn c1_hash_mutex_both_nonnull_allowed() {
+    // T22-C: Migration 020 放宽 D-3 约束,下载后可双存 blake3+sha256
     let (_app, pool) = test_app().await;
+    let hash64 = "f".repeat(64);
     let result = sqlx::query(
         "INSERT INTO models (name, file_path, blake3_hash, sha256_hash, hash_algorithm)
-         VALUES ('test', '/tmp/test2.safetensors', 'a1b2', 'c3d4', 'blake3')"
+         VALUES ('test', '/tmp/test2.safetensors', ?, ?, 'blake3')"
     )
+    .bind(&hash64)
+    .bind(&hash64)
     .execute(&pool)
     .await;
-    assert!(result.is_err(), "both hash non-null should fail CHECK constraint");
+    assert!(result.is_ok(), "both hash non-null allowed after T22-C relaxation");
 }
 
 #[tokio::test]
@@ -291,7 +301,7 @@ async fn c3_list_models_filter_by_type() {
     let response = app
         .oneshot(
             Request::builder()
-                .uri("/api/v1/models?type=checkpoint")
+                .uri("/api/v1/models?model_type=checkpoint")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -302,7 +312,8 @@ async fn c3_list_models_filter_by_type() {
     let json = body_to_json(response.into_body()).await;
     let items = json["data"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0]["model_type"], "checkpoint");
+    // L6 治本: ModelView camelCase,model_type → typeLabel
+    assert_eq!(items[0]["typeLabel"], "Checkpoint");
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -326,12 +337,12 @@ async fn c3_get_model_detail_returns_200() {
 
     assert_eq!(response.status(), StatusCode::OK);
     let json = body_to_json(response.into_body()).await;
-    assert_eq!(json["data"]["name"], "SDXL-1.0-base");
-    assert!(json["data"]["capabilities"].as_array().is_some());
-    assert!(json["data"]["quality_scores"].as_array().is_some());
-    assert!(json["data"]["recommendations"].as_array().is_some());
-    assert!(json["data"]["dependencies_required"].as_array().is_some());
-    assert!(json["data"]["tags"].as_array().is_some());
+    // L6 治本: get_model 返回 ModelView DTO,camelCase
+    assert_eq!(json["data"]["displayName"], "SDXL-1.0-base");
+    // L8: from_model 不填充 relations,检查数组存在性（可空）
+    assert!(json["data"]["capabilities"].is_array());
+    assert!(json["data"]["qualityScores"].is_array());
+    assert!(json["data"]["tags"].is_array());
 }
 
 #[tokio::test]
@@ -807,7 +818,9 @@ async fn c7_download_invalid_blake3_returns_400() {
 }
 
 #[tokio::test]
-async fn c7_download_invalid_url_returns_400() {
+async fn c7_download_non_civitai_url_accepted() {
+    // T22-C: is_civitai_url 放宽为任意 http(s) URL,worker 异步处理
+    // 非 Civitai 域名不再被同步拒绝,而是 202 入队
     let (app, _pool) = test_app().await;
     let response = app
         .oneshot(
@@ -818,6 +831,34 @@ async fn c7_download_invalid_url_returns_400() {
                 .body(Body::from(
                     json!({
                         "civitai_url": "https://evil.com/download",
+                        "expected_blake3": "a".repeat(64),
+                        "target_path": "/tmp/test.safetensors"
+                    }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    // T22-C: 非 Civitai 域名 → 202 accepted (入队异步 worker 处理)
+    assert_eq!(response.status(), StatusCode::ACCEPTED);
+    let json = body_to_json(response.into_body()).await;
+    assert_eq!(json["status"], "accepted");
+}
+
+#[tokio::test]
+async fn c7_download_invalid_protocol_url_returns_400() {
+    // 非 http(s) 协议的 URL 仍应被同步拒绝
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/models/civitai/download")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "civitai_url": "ftp://evil.com/download",
                         "expected_blake3": "a".repeat(64),
                         "target_path": "/tmp/test.safetensors"
                     }).to_string(),
@@ -982,7 +1023,16 @@ async fn c3_delete_model_not_found_returns_404() {
 async fn c3_search_models_returns_filtered() {
     let (app, pool) = test_app().await;
     seed_model(&pool, "SDXL-1.0-base", "/tmp/sdxl-search.safetensors").await;
-    seed_model(&pool, "Flux.1-dev", "/tmp/flux-search.safetensors").await;
+    // 使用不同 model_family 避免 SQLite LIKE 大小写不敏感匹配
+    // ('sdxl' LIKE '%SDXL%' = true for ASCII in SQLite)
+    sqlx::query(
+        "INSERT INTO models (name, file_path, model_type, model_family, storage, blake3_hash, hash_algorithm, lifecycle_state)
+         VALUES ('Flux.1-dev', '/tmp/flux-search.safetensors', 'checkpoint', 'flux', 'hot', ?, 'blake3', 'scanned')"
+    )
+    .bind(format!("{:0>64}", "flux"))
+    .execute(&pool)
+    .await
+    .unwrap();
 
     let response = app
         .oneshot(
@@ -998,5 +1048,615 @@ async fn c3_search_models_returns_filtered() {
     let json = body_to_json(response.into_body()).await;
     let items = json["data"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
-    assert!(items[0]["name"].as_str().unwrap().contains("SDXL"));
+    // L6 治本: ModelView camelCase, name → displayName
+    assert!(items[0]["displayName"].as_str().unwrap().contains("SDXL"));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c3: Raw JSON — GET /api/v1/models/:id/raw-json
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c3_raw_json_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "raw-json-ct", "/tmp/raw-json-ct.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(&format!("/api/v1/models/{model_id}/raw-json"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    let raw_json_str = json["data"]["raw_json"].as_str().expect("raw_json must be a string");
+    let parsed: Value = serde_json::from_str(raw_json_str).expect("raw_json must be valid JSON");
+    assert_eq!(parsed["name"], "raw-json-ct");
+    assert_eq!(parsed["id"], model_id);
+}
+
+#[tokio::test]
+async fn c3_raw_json_not_found_returns_404() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/models/99999/raw-json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let json = body_to_json(response.into_body()).await;
+    assert_eq!(json["error"]["code"].as_i64().unwrap(), 903007);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Helper: seed entities for delete tests
+// ═══════════════════════════════════════════════════════════════════
+
+async fn seed_capability(pool: &SqlitePool, model_id: i64, capability: &str) -> i64 {
+    let result = sqlx::query(
+        "INSERT INTO capabilities (model_id, capability, confidence, source) VALUES (?, ?, 1.0, 'manual') RETURNING id"
+    )
+    .bind(model_id)
+    .bind(capability)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    result.get(0)
+}
+
+async fn seed_quality_score(pool: &SqlitePool, model_id: i64, dimension: &str, score: f64) -> i64 {
+    let result = sqlx::query(
+        "INSERT INTO quality_scores (model_id, dimension, score, source) VALUES (?, ?, ?, 'manual') RETURNING id"
+    )
+    .bind(model_id)
+    .bind(dimension)
+    .bind(score)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    result.get(0)
+}
+
+async fn seed_dependency(pool: &SqlitePool, model_id: i64, depends_on_id: i64, relation_type: &str) -> i64 {
+    let result = sqlx::query(
+        "INSERT INTO dependencies (model_id, depends_on_id, relation_type, is_required) VALUES (?, ?, ?, 1) RETURNING id"
+    )
+    .bind(model_id)
+    .bind(depends_on_id)
+    .bind(relation_type)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    result.get(0)
+}
+
+async fn seed_recommendation(pool: &SqlitePool, model_id: i64, use_case: &str) -> i64 {
+    let result = sqlx::query(
+        "INSERT INTO recommendations (model_id, use_case, priority, source) VALUES (?, ?, 5, 'manual') RETURNING id"
+    )
+    .bind(model_id)
+    .bind(use_case)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    result.get(0)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — GET /api/v1/models/:id/capabilities (#14)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_list_capabilities_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "cap-list", "/tmp/cap-list.safetensors").await;
+    seed_capability(&pool, model_id, "text_to_image").await;
+    seed_capability(&pool, model_id, "upscaling").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(&format!("/api/v1/models/{model_id}/capabilities"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    let items = json["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(json["data"]["total"].as_u64().unwrap(), 2);
+}
+
+#[tokio::test]
+async fn c4_list_capabilities_not_found_returns_404() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/models/99999/capabilities")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — DELETE /api/v1/models/:id/capabilities/:capId (#16)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_delete_capability_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "cap-del", "/tmp/cap-del.safetensors").await;
+    let cap_id = seed_capability(&pool, model_id, "text_to_image").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/capabilities/{cap_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["deleted"].as_bool().unwrap());
+    assert_eq!(json["data"]["id"].as_i64().unwrap(), cap_id);
+}
+
+#[tokio::test]
+async fn c4_delete_capability_not_found_returns_404() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "cap-nodel", "/tmp/cap-nodel.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/capabilities/99999"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — GET /api/v1/models/:id/quality-scores (#17)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_list_quality_scores_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "qs-list", "/tmp/qs-list.safetensors").await;
+    seed_quality_score(&pool, model_id, "overall", 4.5).await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(&format!("/api/v1/models/{model_id}/quality-scores"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    let items = json["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["dimension"], "overall");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — DELETE /api/v1/models/:id/quality-scores/:scoreId (#19)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_delete_quality_score_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "qs-del", "/tmp/qs-del.safetensors").await;
+    let score_id = seed_quality_score(&pool, model_id, "overall", 3.5).await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/quality-scores/{score_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["deleted"].as_bool().unwrap());
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — POST /api/v1/models/:id/recommendations (#21)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_add_recommendation_returns_201() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "rec-add", "/tmp/rec-add.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(&format!("/api/v1/models/{model_id}/recommendations"))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({ "use_case": "portrait generation", "priority": 8 }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let json = body_to_json(response.into_body()).await;
+    assert_eq!(json["data"]["use_case"], "portrait generation");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — GET /api/v1/models/:id/recommendations (#20)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_list_recommendations_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "rec-list", "/tmp/rec-list.safetensors").await;
+    seed_recommendation(&pool, model_id, "anime style").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(&format!("/api/v1/models/{model_id}/recommendations"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    let items = json["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["use_case"], "anime style");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — DELETE /api/v1/models/:id/recommendations/:recId (#22)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_delete_recommendation_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "rec-del", "/tmp/rec-del.safetensors").await;
+    let rec_id = seed_recommendation(&pool, model_id, "game asset").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/recommendations/{rec_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["deleted"].as_bool().unwrap());
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — GET /api/v1/models/:id/dependencies (#23)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_list_dependencies_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "dep-list", "/tmp/dep-list.safetensors").await;
+    let base_id = seed_model(&pool, "dep-base", "/tmp/dep-base.safetensors").await;
+    seed_dependency(&pool, model_id, base_id, "requires").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(&format!("/api/v1/models/{model_id}/dependencies"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    let items = json["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["depends_on_id"].as_i64().unwrap(), base_id);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — DELETE /api/v1/models/:id/dependencies/:depId (#25)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_delete_dependency_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "dep-del", "/tmp/dep-del.safetensors").await;
+    let base_id = seed_model(&pool, "dep-del-base", "/tmp/dep-del-base.safetensors").await;
+    let dep_id = seed_dependency(&pool, model_id, base_id, "requires").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/dependencies/{dep_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["deleted"].as_bool().unwrap());
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — DELETE /api/v1/models/:id/tags/:tagId (#29)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_delete_tag_returns_200() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "tag-del", "/tmp/tag-del.safetensors").await;
+    let tag_id = seed_tag(&pool, "删除测试").await;
+    sqlx::query("INSERT OR IGNORE INTO model_tags (model_id, tag_id, source) VALUES (?, ?, 'manual')")
+        .bind(model_id)
+        .bind(tag_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/tags/{tag_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["deleted"].as_bool().unwrap());
+}
+
+#[tokio::test]
+async fn c4_delete_tag_not_found_returns_404() {
+    let (app, pool) = test_app().await;
+    let model_id = seed_model(&pool, "tag-nodel", "/tmp/tag-nodel.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(&format!("/api/v1/models/{model_id}/tags/99999"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c4: Organization — POST /api/v1/models/batch-tag (#30)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c4_batch_tag_returns_200() {
+    let (app, pool) = test_app().await;
+    let m1 = seed_model(&pool, "batch-1", "/tmp/batch-1.safetensors").await;
+    let m2 = seed_model(&pool, "batch-2", "/tmp/batch-2.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/models/batch-tag")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "model_ids": [m1, m2],
+                        "name": "批量标签",
+                        "scope": "user",
+                        "color": "#00FF00"
+                    }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert_eq!(json["data"]["tagged_count"].as_i64().unwrap(), 2);
+    assert_eq!(json["data"]["tag"]["name"], "批量标签");
+}
+
+#[tokio::test]
+async fn c4_batch_tag_empty_model_ids_returns_400() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/models/batch-tag")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({ "model_ids": [], "name": "test" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c5: Recommend — GET /api/v1/models/recommend/cache-stats (#32)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c5_recommend_cache_stats_returns_200() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/models/recommend/cache-stats")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["cache_enabled"].as_bool().unwrap_or(false));
+    assert!(json["data"]["hit_rate"].as_f64().is_some());
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c5: Recommend — DELETE /api/v1/models/recommend/cache (#33)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c5_recommend_delete_cache_returns_200() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/v1/models/recommend/cache")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert!(json["data"]["cleared"].as_bool().unwrap());
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c6: Cold Storage — POST /api/v1/models/archive (batch) (#36)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c6_batch_archive_returns_200() {
+    let (app, pool) = test_app().await;
+    let m1 = seed_model(&pool, "ba-1", "/tmp/ba-1.safetensors").await;
+    let m2 = seed_model(&pool, "ba-2", "/tmp/ba-2.safetensors").await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/models/archive")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "model_ids": [m1, m2],
+                        "target_storage": "cold"
+                    }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_to_json(response.into_body()).await;
+    assert_eq!(json["data"]["archived_count"].as_i64().unwrap(), 2);
+}
+
+#[tokio::test]
+async fn c6_batch_archive_empty_ids_returns_400() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/models/archive")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    json!({ "model_ids": [] }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// c6: Cold Storage — GET /api/v1/events/archive (SSE) (#38)
+// ═══════════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn c6_archive_events_sse_returns_200() {
+    let (app, _pool) = test_app().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/events/archive")
+                .header("Accept", "text/event-stream")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(content_type.starts_with("text/event-stream"), "expected text/event-stream, got: {content_type}");
 }

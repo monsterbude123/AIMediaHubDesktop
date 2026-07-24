@@ -1,0 +1,4 @@
+
+[models]
+root_path = "data/models"
+max_concurrent_downloads = 2

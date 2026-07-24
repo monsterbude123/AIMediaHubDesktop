@@ -51,14 +51,19 @@ async fn test_app() -> (axum::Router, SqlitePool, SharedLogsBuffer, SharedLogBro
     let (scan_event_tx, _) = broadcast::channel(256);
     let buffer = create_shared_buffer();
     let broadcaster = create_shared_broadcaster();
-    let state = AppState {
-        pool: pool.clone(),
+    let (task_service, scheduler, sse_broadcaster) =
+        aigc_media_hub_lib::make_task_queue_components(pool.clone());
+    let state = AppState::new(
+        pool.clone(),
         config,
-        plugin_registry: Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(pool.clone()))),
+        Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(pool.clone()))),
         scan_event_tx,
-        logs_buffer: buffer.clone(),
-        logs_broadcaster: broadcaster.clone(),
-    };
+        buffer.clone(),
+        broadcaster.clone(),
+        task_service,
+        scheduler,
+        sse_broadcaster,
+    );
 
     (api::build_router(state), pool, buffer, broadcaster)
 }

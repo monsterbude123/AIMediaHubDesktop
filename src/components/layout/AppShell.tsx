@@ -20,5 +20,5 @@ export default function AppShell() {
     return <MobileShell />;
   }
 
-  return <DesktopShell />;
+  return <DesktopShell breakpoint={breakpoint} />;
 }

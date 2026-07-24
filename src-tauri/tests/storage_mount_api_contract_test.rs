@@ -31,16 +31,21 @@ async fn test_app_with_pool() -> (axum::Router, SqlitePool) {
 
     let config = AppConfig::default();
     let (scan_event_tx, _) = tokio::sync::broadcast::channel(256);
-    let state = AppState {
-        pool: pool.clone(),
+    let (task_service, scheduler, sse_broadcaster) =
+        aigc_media_hub_lib::make_task_queue_components(pool.clone());
+    let state = AppState::new(
+        pool.clone(),
         config,
-        plugin_registry: std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
+        std::sync::Arc::new(tokio::sync::RwLock::new(PluginRegistry::new(
             pool.clone(),
         ))),
         scan_event_tx,
-        logs_buffer: create_shared_buffer(),
-        logs_broadcaster: create_shared_broadcaster(),
-    };
+        create_shared_buffer(),
+        create_shared_broadcaster(),
+        task_service,
+        scheduler,
+        sse_broadcaster,
+    );
 
     (api::build_router(state), pool)
 }

@@ -14,6 +14,8 @@ export interface AssetFilters {
   sortOrder: SortOrder;
   // M5 增量 (T5.1): URL 同步 8 param 之一 — 挂载点过滤
   mountId: string | null;
+  // 25-asset-deduplication: 仅显示重复资产（c5）
+  duplicatesOnly: boolean;
 }
 
 export interface AssetState {
@@ -30,6 +32,8 @@ export interface AssetState {
   setSortOrder: (order: SortOrder) => void;
   // M5 增量 (T5.1): 挂载点过滤 setter
   setMountId: (mountId: string | null) => void;
+  // 25-asset-deduplication (T10): 重复过滤 setter
+  setDuplicatesOnly: (v: boolean) => void;
   resetFilters: () => void;
 
   // 多选
@@ -64,6 +68,8 @@ const DEFAULT_FILTERS: AssetFilters = {
   sortBy: 'date',
   sortOrder: 'desc',
   mountId: null,
+  // 25-asset-deduplication
+  duplicatesOnly: false,
 };
 
 export const useAssetStore = create<AssetState>((set) => ({
@@ -93,8 +99,11 @@ export const useAssetStore = create<AssetState>((set) => ({
   setSortOrder: (order) =>
     set((s) => ({ filters: { ...s.filters, sortOrder: order } })),
   // M5 增量 (T5.1): 挂载点过滤 setter
-  setMountId: (mountId: string | null) =>
+  setMountId: (mountId) =>
     set((s) => ({ filters: { ...s.filters, mountId } })),
+  // 25-asset-deduplication: 重复过滤 setter
+  setDuplicatesOnly: (v) =>
+    set((s) => ({ filters: { ...s.filters, duplicatesOnly: v } })),
   resetFilters: () => set({ filters: { ...DEFAULT_FILTERS } }),
 
   // 多选

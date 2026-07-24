@@ -15,6 +15,8 @@ function buildQueryParams(query: AssetListQuery): Record<string, string | number
   if (query.sort_by) params.sort_by = query.sort_by;
   if (query.sort_order) params.sort_order = query.sort_order;
   if (query.mount_id) params.mount_id = query.mount_id;
+  // 25-asset-deduplication: 重复过滤参数（仅 '1' 时传递）
+  if (query.duplicates_only) params.duplicates_only = query.duplicates_only;
   return params;
 }
 

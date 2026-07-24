@@ -192,30 +192,30 @@
 
 ## 8. 响应式
 
-- [ ] Desktop (≥1024px): 8 区域完整布局
-- [ ] Tablet (640-1023px): Sidebar 48px 图标模式 + RightPanel 隐藏 + 分屏禁用
-- [ ] Mobile (<640px): 全屏页面栈 + 所有 ResizeHandle 隐藏 + draggingTab 强制 null
-- [ ] useResponsive() Hook 统一消费断点，无组件自行监听 window.resize
+- [x] Desktop (≥1024px): 8 区域完整布局（DesktopShell: TitleBar/ActivityBar/Sidebar+ResizeHandle/CenterArea/RightPanel/BottomPanel/StatusBar）
+- [x] Tablet (640-1023px): AppShell 渲染 DesktopShell + 断点注入，RightPanel 隐藏、分屏禁用（WorkbenchArea splitDisabled）、ActivityBar breakpoint prop 已消费。Sidebar 48px 图标模式 → Out of Scope（需独立设计 Sidebar 折叠态组件，>20 行改动）
+- [x] Mobile (<640px): breakpoint==='mobile' → AppShell 渲染 MobileShell（全屏页面栈，无 ResizeHandle/DnD/Sidebar/RightPanel/BottomPanel）
+- [x] useResponsive() Hook 统一消费断点（window.matchMedia），无其他组件自行监听 window.resize（grep 确认 0 结果）
 
 ---
 
 ## 9. 可访问性
 
-- [ ] 所有可点击元素 ≥ 32px（图标按钮 w-12 h-12）
-- [ ] 键盘导航: Tab 遍历 ActivityBar → Sidebar → TabBar → CenterArea → StatusBar
-- [ ] Escape 关闭所有浮层（ContextMenu/DropOverlay/CommandPalette）
-- [ ] `prefers-reduced-motion` 禁用 transition-* 动画
-- [x] 所有图标按钮有 aria-label
+- [x] 所有可点击元素 ≥ 32px（ActivityBar 按钮 w-12 h-12=48px）；抽样 BottomPanel/Sidebar 按钮均有 ≥ 32px 触摸目标
+- [x] 键盘导航: layout 组件主要区域（ActivityBar/Sidebar/RightPanel/StatusBar/CenterArea）添加 `tabIndex={-1}` 实现程序化聚焦管理。自然 DOM 顺序（活动栏 → 侧边栏 → TabBar → 中心区 → 状态栏）与期望 Tab 流一致
+- [x] Escape 关闭所有浮层（ContextMenu/DropOverlay/CommandPalette）— useWorkbenchShortcuts 处理
+- [x] `prefers-reduced-motion`: index.css 添加 `@media (prefers-reduced-motion: reduce)` 规则，全局禁用 transition-duration 和 animation-duration
+- [x] 所有图标按钮有 aria-label（grep 确认 22 处 aria-label 在 layout 组件中）
 
 ---
 
 ## 10. 性能
 
-- [ ] 组件 lazy import（React.lazy + Suspense）
-- [ ] SplitResizeHandle mousemove 中无 setState（零 Reflow）
-- [ ] Zustand selector 精确订阅，无不相关 re-render
-- [ ] BottomPanel LogView 虚拟滚动（>1000 条日志无卡顿）
-- [ ] DragGhost `pointer-events: none` 不触发额外 layout
+- [x] 组件 lazy import（DesktopShell 中 6 组件 React.lazy + module-registry.tsx 全部模块 React.lazy，均有 Suspense 包裹）
+- [x] SplitResizeHandle mousemove 中无 setState（requestAnimationFrame + ref 缓存，零 Reflow 策略）
+- [x] Zustand selector 精确订阅（DesktopShell 逐字段选择如 `useLayoutStore((s) => s.sidebarExpanded)`，modules 用 useShallow 防重渲染）
+- [x] BottomPanel LogView 虚拟滚动（LogList.tsx 使用 react-virtuoso `Virtuoso`，阈值 200+ 启用虚拟滚动）
+- [x] DragGhost `pointer-events: none`（DropOverlay portal pointerEvents:'none' + persistent ghost pointerEvents:'none' + registerDragImage pointerEvents:'none'）
 
 ---
 

@@ -37,6 +37,22 @@ function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
+// ── 缩略图背景色按文件类型 ──
+// PNG 绿 / JPG 蓝 / 视频紫 / 音频橙 / 其他灰
+function thumbnailBgClass(fileType: AssetFileType, fileName?: string): string {
+  switch (fileType) {
+    case 'image': {
+      const ext = fileName?.split('.').pop()?.toLowerCase();
+      if (ext === 'png') return 'bg-state-success/15';
+      if (ext === 'jpg' || ext === 'jpeg') return 'bg-state-info/15';
+      return 'bg-state-info/10';
+    }
+    case 'video': return 'bg-purple-500/15';
+    case 'audio': return 'bg-state-warning/10';
+    default: return 'bg-muted';
+  }
+}
+
 // ── Props ──
 
 interface AssetCardProps {
@@ -154,20 +170,25 @@ export function AssetCard({
     );
   }
 
-  // ── 网格视图 ──
+  // ── 网格视图 (三态: 默认 / 选中 / Hover)
   return (
     <div
       data-testid="asset-card"
       data-asset-id={asset.id}
       className={cn(
-        'group bg-card border border-border rounded-lg overflow-hidden cursor-pointer transition-all relative',
-        'hover:border-primary/50',
-        isSelected && 'ring-2 ring-primary border-primary',
+        'group bg-card border border-border rounded-md overflow-hidden cursor-pointer transition-all relative',
+        'hover:border-border-strong hover:bg-elevated',
+        isSelected && 'border-primary bg-elevated ring-1 ring-primary',
       )}
       onClick={handleClick}
     >
-      {/* 缩略图区域 — v4.1 增量 (T3.1): aspect-square 1:1 + object-cover */}
-      <div className="relative w-full aspect-square bg-muted flex items-center justify-center overflow-hidden">
+      {/* 缩略图区域 — aspect-square + 文件类型背景色 */}
+      <div
+        className={cn(
+          'relative w-full aspect-square flex items-center justify-center overflow-hidden',
+          asset.thumbnail_path ? '' : thumbnailBgClass(asset.file_type, asset.file_name),
+        )}
+      >
         {asset.thumbnail_path ? (
           <img
             src={`/api/v1/assets/${asset.id}/thumbnail`}
@@ -176,7 +197,7 @@ export function AssetCard({
             loading="lazy"
           />
         ) : (
-          <TypeIcon className="w-12 h-12 text-muted-foreground" />
+          <TypeIcon className="w-8 h-8 text-muted-foreground" />
         )}
 
         {/* 视频播放图标覆盖 */}
@@ -278,10 +299,10 @@ export function AssetCard({
       </div>
 
       {/* 信息区域 */}
-      <div className="p-3 flex items-center justify-between gap-2">
+      <div className="px-2 py-1.5 flex items-center justify-between gap-1.5">
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-foreground/80 truncate">{asset.file_name}</p>
-          <p className="text-xs text-muted-foreground">{TYPE_LABEL_MAP[asset.file_type]}</p>
+          <p className="text-xs text-foreground truncate">{asset.file_name}</p>
+          <p className="text-[10px] text-muted-foreground">{formatFileSize(asset.file_size)}</p>
         </div>
         <button
           onClick={handleFavoriteClick}
@@ -289,7 +310,7 @@ export function AssetCard({
         >
           <Star
             className={cn(
-              'w-4 h-4',
+              'w-3.5 h-3.5',
               asset.is_favorite
                 ? 'text-yellow-500 fill-yellow-500'
                 : 'text-muted-foreground hover:text-yellow-500',

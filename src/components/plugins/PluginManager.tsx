@@ -1,5 +1,6 @@
 // src/components/plugins/PluginManager.tsx
-// 插件管理页面 — 表格 + 搜索 + 开关 + 详情面板 + 空态
+// 插件管理页面 — T7 视觉对齐: 表格 → 卡片布局 + Toggle 语义 Token + 图标渐变背景
+// ponytail: 纯视觉对齐，不改变数据流 | 添加日期: 2026-07-21
 
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -8,19 +9,13 @@ import {
   PackageOpen,
   Plug,
   Circle,
+  Download,
+  User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { apiClient } from '@shared/api-client';
 import { usePluginStore } from '@shared/stores/pluginStore';
 import type { PluginInfo, PluginDetail, PluginTagDimension, RescanResult } from '@shared/types/plugin';
@@ -32,6 +27,7 @@ export default function PluginManager() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PluginDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [filterStatus, setFilterStatus] = useState<'all' | 'enabled' | 'disabled' | 'error'>('all');
 
   // 初始加载插件列表
   const fetchPlugins = useCallback(async () => {
@@ -102,8 +98,11 @@ export default function PluginManager() {
     }
   };
 
-  // 前端搜索过滤
+  // 前端搜索过滤 + 状态筛选
   const filtered = plugins.filter((p) => {
+    if (filterStatus === 'enabled' && !(p.enabled && p.status === 'enabled')) return false;
+    if (filterStatus === 'disabled' && (p.enabled || p.status !== 'disabled')) return false;
+    if (filterStatus === 'error' && p.status !== 'error') return false;
     if (!search) return true;
     const q = search.toLowerCase();
     return p.id.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
@@ -121,13 +120,13 @@ export default function PluginManager() {
   const statusIcon = (status: string) => {
     switch (status) {
       case 'enabled':
-        return <Circle className="w-3 h-3 fill-green-500 text-green-500" />;
+        return <Circle className="w-2 h-2 fill-state-success text-state-success" />;
       case 'disabled':
-        return <Circle className="w-3 h-3 fill-muted-foreground text-muted-foreground" />;
+        return <Circle className="w-2 h-2 fill-muted-foreground/50 text-muted-foreground/50" />;
       case 'incompatible':
-        return <Circle className="w-3 h-3 fill-yellow-500 text-yellow-500" />;
+        return <Circle className="w-2 h-2 fill-state-warning text-state-warning" />;
       case 'error':
-        return <Circle className="w-3 h-3 fill-red-500 text-red-500" />;
+        return <Circle className="w-2 h-2 fill-state-error text-state-error" />;
       default:
         return null;
     }
@@ -147,6 +146,9 @@ export default function PluginManager() {
         return status;
     }
   };
+
+  // 图标渐变背景
+  const iconGradient = 'bg-gradient-to-br from-primary/20 to-state-info/20';
 
   // 空态
   if (!loading && plugins.length === 0) {
@@ -175,98 +177,129 @@ export default function PluginManager() {
     <div className="flex flex-col h-full p-6 gap-4">
       {/* 头部 */}
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold font-mono">插件管理</h2>
-        <Button variant="outline" onClick={handleRescan}>
-          <RefreshCw className="w-4 h-4 mr-2" />
+        <h2 className="text-lg font-semibold text-foreground">插件管理</h2>
+        <Button variant="outline" size="sm" onClick={handleRescan}>
+          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
           重新扫描
         </Button>
       </div>
 
-      {/* 搜索框 */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          className="pl-9"
-          placeholder="搜索插件..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      {/* 搜索 + 筛选栏 */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+          <Input
+            className="pl-8 h-8 text-sm"
+            placeholder="搜索插件..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center gap-1">
+          {[
+            { key: 'all', label: '全部' },
+            { key: 'enabled', label: '已启用' },
+            { key: 'disabled', label: '已禁用' },
+            { key: 'error', label: '有错误' },
+          ].map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilterStatus(f.key as typeof filterStatus)}
+              className={cn(
+                'px-2.5 py-1 rounded-md text-xs transition-colors',
+                filterStatus === f.key
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* 表格 */}
+      {/* T7: 卡片网格布局 */}
       <div className="flex-1 overflow-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>插件名称</TableHead>
-              <TableHead>版本</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>权限</TableHead>
-              <TableHead>操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.map((p) => (
-              <TableRow
+        <div className="grid grid-cols-2 gap-3" data-testid="plugin-cards">
+          {filtered.map((p) => {
+            const isSelected = selectedId === p.id;
+            return (
+              <div
                 key={p.id}
-                className="cursor-pointer"
-                onClick={() =>
-                  setSelectedId(selectedId === p.id ? null : p.id)
-                }
+                onClick={() => setSelectedId(isSelected ? null : p.id)}
+                className={cn(
+                  'p-4 bg-card border rounded-lg cursor-pointer transition-colors',
+                  isSelected ? 'border-primary' : 'border-border hover:border-border-strong',
+                )}
+                data-testid={`plugin-card-${p.id}`}
               >
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Plug className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">{p.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {p.id}
-                      </div>
+                <div className="flex items-start gap-3">
+                  {/* 图标 — 渐变背景 */}
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${iconGradient}`}>
+                    <Plug className="w-5 h-5 text-primary" />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-sm font-medium text-foreground truncate">{p.name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">v{p.version}</span>
+                    </div>
+                    <div className="flex items-center gap-2 mb-1.5">
+                      {statusIcon(p.status)}
+                      <span className="text-xs text-muted-foreground">{statusLabel(p.status)}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+                      {p.id}
+                    </p>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <User className="w-3 h-3" />
+                        {p.name}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Download className="w-3 h-3" />
+                        {p.version}
+                      </span>
                     </div>
                   </div>
-                </TableCell>
-                <TableCell>{p.version}</TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-1.5">
-                    {statusIcon(p.status)}
-                    <span className="text-sm">{statusLabel(p.status)}</span>
+
+                  {/* Toggle 开关 — w-8 h-4 */}
+                  <div className="shrink-0 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={p.enabled && p.status === 'enabled'}
+                      disabled={p.status === 'incompatible' || p.status === 'error'}
+                      onClick={() => handleToggle(p.id, !(p.enabled && p.status === 'enabled'))}
+                      className={cn(
+                        'relative inline-flex items-center w-8 h-4 rounded-full transition-colors',
+                        'disabled:opacity-40 disabled:cursor-not-allowed',
+                        p.enabled && p.status === 'enabled'
+                          ? 'bg-primary'
+                          : 'bg-muted',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-block w-3 h-3 bg-background rounded-full transition-all shadow-sm',
+                          p.enabled && p.status === 'enabled' ? 'translate-x-[18px]' : 'translate-x-[2px]',
+                        )}
+                      />
+                    </button>
                   </div>
-                </TableCell>
-                <TableCell>
-                  <div className="text-xs text-muted-foreground max-w-[200px] truncate">
-                    {p.permissions.join(', ')}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div
-                    className="flex items-center gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Switch
-                      checked={p.enabled && p.status === 'enabled'}
-                      onCheckedChange={(checked) =>
-                        handleToggle(p.id, checked)
-                      }
-                      disabled={
-                        p.status === 'incompatible' || p.status === 'error'
-                      }
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      {p.enabled && p.status === 'enabled' ? '禁用' : '启用'}
-                    </span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* 详情面板 */}
       {selectedId && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-mono">
+        <Card className="shrink-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">
               {detail?.name ?? selectedId} · 详情
             </CardTitle>
           </CardHeader>
@@ -278,12 +311,14 @@ export default function PluginManager() {
                 {detail.description && (
                   <div>
                     <span className="font-medium">描述:</span>{' '}
-                    {detail.description}
+                    <span className="text-muted-foreground">{detail.description}</span>
                   </div>
                 )}
                 <div>
                   <span className="font-medium">平台要求:</span>{' '}
-                  {(detail.manifest_json as Record<string, unknown>)?.platform_version as string ?? '无'}
+                  <span className="text-muted-foreground">
+                    {(detail.manifest_json as Record<string, unknown>)?.platform_version as string ?? '无'}
+                  </span>
                 </div>
                 {detail.data_dir && (
                   <div>
@@ -296,7 +331,7 @@ export default function PluginManager() {
                 {detail.tag_dimensions.length > 0 && (
                   <div>
                     <span className="font-medium">标签维度:</span>
-                    <ul className="list-disc list-inside mt-1">
+                    <ul className="list-disc list-inside mt-1 text-muted-foreground">
                       {detail.tag_dimensions.map((dim: PluginTagDimension) => (
                         <li key={dim.key}>
                           {dim.name} ({dim.key}):{' '}
@@ -309,7 +344,7 @@ export default function PluginManager() {
                 {detail.ui_contributions && (
                   <div>
                     <span className="font-medium">UI 贡献:</span>
-                    <ul className="list-disc list-inside mt-1">
+                    <ul className="list-disc list-inside mt-1 text-muted-foreground">
                       {detail.ui_contributions.sidebar_menu && (
                         <li>
                           侧边栏菜单: &quot;
@@ -363,13 +398,13 @@ export default function PluginManager() {
       {/* 状态栏 */}
       <div className="flex items-center gap-4 text-xs text-muted-foreground border-t border-border pt-2">
         <span className="flex items-center gap-1">
-          <Circle className="w-2 h-2 fill-green-500 text-green-500" />
+          <Circle className="w-2 h-2 fill-state-success text-state-success" />
           已连接
         </span>
         <span>插件 {plugins.length}</span>
         <span>已启用 {enabledCount}</span>
         <span>已禁用 {disabledCount}</span>
-        {errorCount > 0 && <span>错误 {errorCount}</span>}
+        {errorCount > 0 && <span className="text-state-error">错误 {errorCount}</span>}
       </div>
     </div>
   );

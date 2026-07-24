@@ -72,10 +72,48 @@
   --radius-xl: 1rem;
 }
 
+/* ── 全局滚动条（暗色主题，覆盖 Windows 默认粗笨样式） ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2A3040 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2A3040;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3A4050;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* ── Sonner Toast 左边框色 (Phase B B5.4) ── */
 .sonner-toast-error {
   border-left: 3px solid #EF4444;
 }
 .sonner-toast-warning {
   border-left: 3px solid #F59E0B;
+}
+
+/* ── prefers-reduced-motion: 尊重用户系统偏好，禁用所有过渡/动画 ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }

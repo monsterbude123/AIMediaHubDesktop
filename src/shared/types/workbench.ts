@@ -98,7 +98,7 @@ export type DropZone =
 
 // ── §5 PanelState 类型 ──
 
-export type BottomPanelTab = 'logs' | 'terminal' | 'output' | 'problems' | 'queue';
+export type BottomPanelTab = 'logs' | 'terminal' | 'output' | 'problems' | 'queue' | 'notifications' | 'events';
 export type RightPanelTab = 'metadata' | 'properties' | 'tags';
 
 // ── §C14 增量类型（C14 Batch — 2026-07-07）──

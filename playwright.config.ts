@@ -16,8 +16,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   // e2e 目录作为 testDir（与既有 e2e/tab-drag-split.spec.ts 并列）
-  testDir: './e2e',
-  testMatch: /e2e-.*\.spec\.ts$/,
+  testDir: './',
+  testMatch: /(e2e|docs\/specs\/changes\/.*screenshots).*\.spec\.ts$/,
 
   // E2E 1-2/3 含 35s+ 长等待，timeout 放宽到 120s
   timeout: 120_000,

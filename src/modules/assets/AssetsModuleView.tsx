@@ -4,8 +4,13 @@
 //
 // 对齐原型: docs/specs/changes/02-asset-management/prototypes/assets-module-view.md
 // 对齐契约: docs/specs/changes/02-asset-management/contracts/domain-models.md §9.1
+//
+// 25-asset-deduplication 增量 (T13): 接入 duplicatesOnly API 过滤
+//   - query 构造: duplicatesOnly=true → 加 duplicates_only=1
+//   - duplicatesOnly=true 时渲染「重复模式」顶部条 + 批量去重按钮
+//   - 3 个 Dialog 走 React.lazy 懒加载 (T14/T15/T16)
 
-import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Search,
@@ -21,6 +26,8 @@ import {
   Music as MusicIcon,
   Box as BoxIcon,
   FileText as FileTextIcon,
+  Copy,
+  Loader2,
 } from 'lucide-react';
 import { AssetGrid } from '@/components/assets/AssetGrid';
 import { AssetList } from '@/components/assets/AssetList';
@@ -37,6 +44,23 @@ import { useScanProgress } from '@/shared/hooks/useScanProgress';
 import { apiClient } from '@/shared/api-client';
 import { cn } from '@/lib/utils';
 import type { AssetSummary, SortBy, AssetFileType } from '@/shared/types/asset';
+
+// 25-asset-deduplication T14/T15/T16: 三个 Dialog 走 React.lazy 懒加载
+const DedupePreviewDialog = lazy(() =>
+  import('@/modules/assets/components/DedupePreviewDialog').then((m) => ({
+    default: m.DedupePreviewDialog,
+  })),
+);
+const DedupeConfirmDialog = lazy(() =>
+  import('@/modules/assets/components/DedupeConfirmDialog').then((m) => ({
+    default: m.DedupeConfirmDialog,
+  })),
+);
+const DedupeResultDialog = lazy(() =>
+  import('@/modules/assets/components/DedupeResultDialog').then((m) => ({
+    default: m.DedupeResultDialog,
+  })),
+);
 
 // ── 类型筛选选项配置（M6 增量 T6.1）──
 
@@ -101,16 +125,16 @@ export function ModuleToolbar({
   const selectedFileTypeSet = new Set(selectedFileTypes);
 
   return (
-    <div className="h-10 flex items-center gap-2 px-3 border-b border-border bg-card/50 flex-shrink-0">
+    <div className="h-10 flex items-center gap-2 px-3 border-b border-border bg-card flex-shrink-0">
       {/* 搜索框 */}
-      <div className="relative flex-1 max-w-sm">
+      <div className="relative w-64">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
         <input
           type="text"
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="搜索资产..."
-          className="w-full h-8 pl-8 pr-3 text-sm bg-muted/50 border border-border rounded-md
+          className="w-full h-7 pl-8 pr-3 text-sm bg-input border border-border rounded-md
                      text-foreground placeholder:text-muted-foreground/50
                      focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/50"
         />
@@ -179,18 +203,30 @@ export function ModuleToolbar({
       </div>
 
       {/* 排序 */}
-      <select
-        value={sortBy}
-        onChange={(e) => onSortByChange(e.target.value as SortBy)}
-        className="h-8 px-2 text-xs bg-muted/50 border border-border rounded-md text-muted-foreground
-                   focus:outline-none focus:ring-1 focus:ring-primary/30"
+      <button
+        type="button"
+        onClick={() => {
+          const next: SortBy =
+            sortBy === 'name' ? 'date' : sortBy === 'date' ? 'size' : sortBy === 'size' ? 'type' : 'name';
+          onSortByChange(next);
+        }}
+        className="flex items-center gap-1 h-7 px-2 rounded-md text-xs border border-border text-muted-foreground hover:text-foreground transition-colors"
         data-testid="toolbar-sort"
+        title={`当前排序: ${sortBy === 'name' ? '名称' : sortBy === 'date' ? '最近添加' : sortBy === 'size' ? '大小' : '类型'}`}
       >
-        <option value="date">最近添加</option>
-        <option value="name">名称</option>
-        <option value="size">大小</option>
-        <option value="type">类型</option>
-      </select>
+        {sortBy === 'name' ? '名称' : sortBy === 'date' ? '最近添加' : sortBy === 'size' ? '大小' : '类型'}
+        <svg
+          className="w-3 h-3"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m18 15-6-6-6 6" />
+        </svg>
+      </button>
 
       {/* 视图切换 */}
       <div className="flex items-center border border-border rounded-md overflow-hidden">
@@ -199,7 +235,7 @@ export function ModuleToolbar({
           className={cn(
             'p-1.5 transition-colors',
             viewMode === 'grid'
-              ? 'bg-muted text-foreground'
+              ? 'bg-primary-muted text-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
           title="网格视图"
@@ -212,7 +248,7 @@ export function ModuleToolbar({
           className={cn(
             'p-1.5 transition-colors',
             viewMode === 'list'
-              ? 'bg-muted text-foreground'
+              ? 'bg-primary-muted text-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
           title="列表视图"
@@ -222,24 +258,30 @@ export function ModuleToolbar({
         </button>
       </div>
 
-      {/* M6 增量 (T6.3): ScanButton / StopScanButton (动态) — 32x32 紧凑 */}
+      {/* M6 增量 (T6.3): ScanButton / StopScanButton (动态) */}
       <button
         type="button"
         onClick={onRefresh}
         className={cn(
-          'p-1.5 rounded-md transition-colors',
+          'h-7 px-3 rounded-md text-xs font-medium transition-colors flex items-center gap-1',
           isScanning
-            ? 'text-destructive hover:bg-destructive/10'
-            : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+            ? 'bg-destructive/10 text-destructive hover:bg-destructive/20'
+            : 'bg-primary text-primary-foreground hover:bg-primary/90',
         )}
         title={isScanning ? '停止扫描' : '扫描'}
         data-testid="toolbar-scan-button"
         aria-label={isScanning ? '停止扫描' : '扫描'}
       >
         {isScanning ? (
-          <StopCircle className="w-3.5 h-3.5" />
+          <>
+            <StopCircle className="w-3 h-3" />
+            <span>停止</span>
+          </>
         ) : (
-          <Play className="w-3.5 h-3.5" />
+          <>
+            <Play className="w-3 h-3" />
+            <span>扫描</span>
+          </>
         )}
       </button>
 
@@ -325,6 +367,21 @@ export default function AssetsModuleView() {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [showBatchDialog, setShowBatchDialog] = useState(false);
 
+  // 25-asset-deduplication (T13): 3 个 Dialog 状态机
+  //   preview → confirm → result
+  //   任意时刻仅 1 个 dialog open
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [showResultDialog, setShowResultDialog] = useState(false);
+  // 25 (T14→T15): 跨 dialog 传递 strategy + preview 数据
+  const [dedupeStrategy, setDedupeStrategy] = useState<import('@/shared/types/asset').DedupeStrategy>('keep_newest');
+  const [dedupePreviewData, setDedupePreviewData] = useState<import('@/shared/types/asset').DedupeResponse | null>(null);
+  // 25 (T16): result dialog 状态
+  const [dedupeResult, setDedupeResult] = useState<import('@/shared/types/asset').DedupeResponse | null>(null);
+  const [dedupeError, setDedupeError] = useState<{ code: number; message: string } | null>(null);
+  // 25 (T13): 正在执行去重（confirm dialog 显示中）→ 灰雾遮罩
+  const [dedupeRunning, setDedupeRunning] = useState(false);
+
   // Store
   const viewMode = useAssetStore((s) => s.viewMode);
   const setViewMode = useAssetStore((s) => s.setViewMode);
@@ -352,18 +409,22 @@ export default function AssetsModuleView() {
     }
   }, [isScanning]);
 
-  // 数据查询
+  // 25-asset-deduplication (T13): 构造 query — 包含 duplicates_only
+  // 文档契约: api-contracts.md §2 GET /assets?duplicates_only=1
+  const fileTypeCsv = filters.fileTypes.length > 0 ? filters.fileTypes.join(',') : undefined;
   const query = useMemo(
     () => ({
       page,
       page_size: pageSize,
       search: filters.search || undefined,
-      file_type: filters.fileTypes.length > 0 ? filters.fileTypes.join(',') : undefined,
+      file_type: fileTypeCsv,
       favorite_only: filters.favoriteOnly || undefined,
       sort_by: filters.sortBy,
       sort_order: filters.sortOrder,
+      // 25: 启用重复过滤时传 duplicates_only=1（后端契约对齐）
+      ...(filters.duplicatesOnly && { duplicates_only: '1' as const }),
     }),
-    [filters, page],
+    [filters, page, fileTypeCsv],
   );
 
   const { data, isLoading, isError, refetch } = useAssets(query);
@@ -371,6 +432,44 @@ export default function AssetsModuleView() {
   const assets = data?.assets ?? [];
   const total = data?.total ?? 0;
   const hasMore = assets.length < total;
+
+  // 25-asset-deduplication (T13): 单独拉一次重复组用于 banner 顶部统计 + 跨盘数据
+  // 不阻塞主列表 — 即使失败也不影响显示
+  const duplicatesQueryEnabled = filters.duplicatesOnly;
+  const [duplicatesMeta, setDuplicatesMeta] = useState<{
+    totalGroups: number;
+    totalDuplicates: number;
+    totalSize: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!duplicatesQueryEnabled) {
+      setDuplicatesMeta(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { getDuplicateGroups } = await import('@/shared/api/asset/dedupe');
+        const resp = await getDuplicateGroups(fileTypeCsv, 1, 1);
+        if (!cancelled) {
+          setDuplicatesMeta({
+            totalGroups: resp.total_groups,
+            totalDuplicates: resp.total_duplicates,
+            totalSize: resp.groups.reduce(
+              (sum, g) => sum + (g.total_size - Math.min(...g.items.map((i) => i.file_size))),
+              0,
+            ),
+          });
+        }
+      } catch {
+        // 静默失败 — banner 不显示统计即可
+        if (!cancelled) setDuplicatesMeta(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [duplicatesQueryEnabled, fileTypeCsv]);
 
   // 触底加载
   const handleLoadMore = useCallback(() => {
@@ -381,7 +480,7 @@ export default function AssetsModuleView() {
   // 搜索/筛选变更时重置页码
   useEffect(() => {
     setPage(1);
-  }, [filters.search, filters.fileTypes, filters.favoriteOnly, filters.sortBy, filters.sortOrder]);
+  }, [filters.search, filters.fileTypes, filters.favoriteOnly, filters.sortBy, filters.sortOrder, filters.duplicatesOnly]);
 
   // 卡片点击
   const handleCardClick = useCallback(
@@ -431,9 +530,68 @@ export default function AssetsModuleView() {
     exitSelectionMode();
   }, [exitSelectionMode]);
 
+  // 25-asset-deduplication (T13): Dialog 流转
+  // preview → confirm:  保存 strategy + preview 数据
+  const handlePreviewNext = useCallback(
+    (strategy: import('@/shared/types/asset').DedupeStrategy, previewData: import('@/shared/types/asset').DedupeResponse) => {
+      setDedupeStrategy(strategy);
+      setDedupePreviewData(previewData);
+      setShowPreviewDialog(false);
+      // keep_all: 直接关闭，跳过 confirm
+      if (strategy === 'keep_all') {
+        return;
+      }
+      setShowConfirmDialog(true);
+    },
+    [],
+  );
+
+  // confirm → result: 接收执行结果
+  const handleExecuted = useCallback(
+    (response: import('@/shared/types/asset').DedupeResponse) => {
+      setDedupeRunning(false);
+      setDedupeResult(response);
+      setDedupeError(null);
+      setShowConfirmDialog(false);
+      setShowResultDialog(true);
+      // 刷新资产列表
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+    },
+    [queryClient],
+  );
+
+  // result → 重试：重新打开 preview
+  const handleResultRetry = useCallback(() => {
+    setShowResultDialog(false);
+    setDedupeError(null);
+    setShowPreviewDialog(true);
+  }, []);
+
+  // 「查看列表」：关闭 result，刷新并滚动到顶部
+  const handleViewList = useCallback(() => {
+    setShowResultDialog(false);
+    queryClient.invalidateQueries({ queryKey: ['assets'] });
+    // 滚动到顶部
+    const gallery = document.querySelector('[data-testid="assets-gallery"]');
+    if (gallery) gallery.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [queryClient]);
+
+  // confirm → 返回: 回到 preview
+  const handleConfirmBack = useCallback(() => {
+    setShowConfirmDialog(false);
+    setShowPreviewDialog(true);
+  }, []);
+
+  // 启动批量去重流程
+  const handleOpenDedupe = useCallback(() => {
+    setShowPreviewDialog(true);
+  }, []);
+
   // ── 渲染 ──
   const hasAssets = assets.length > 0;
   const hasNoData = !isLoading && !isError && !hasAssets;
+  // 25: 「勾选重复但无结果」空态
+  const isEmptyDuplicates = filters.duplicatesOnly && hasNoData;
 
   return (
     <div className="h-full flex flex-col">
@@ -457,7 +615,60 @@ export default function AssetsModuleView() {
       />
 
       {/* Gallery 区域 */}
-      <div className="flex-1 overflow-auto p-4 min-h-0 relative">
+      <div
+        className="flex-1 overflow-auto p-3 min-h-0 relative"
+        data-testid="assets-gallery"
+      >
+        {/* 25-asset-deduplication (T13): 「重复模式」顶部条 + 「批量去重」按钮 */}
+        {filters.duplicatesOnly && (
+          <div
+            className="mb-3 flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-yellow-500/10 border border-yellow-500/30"
+            data-testid="duplicates-banner"
+          >
+            <div className="flex items-center gap-2 text-sm">
+              <Copy className="w-4 h-4 text-yellow-500" />
+              <span>
+                显示重复模式
+                {duplicatesMeta && (
+                  <>
+                    {' · '}
+                    <strong>{duplicatesMeta.totalGroups}</strong> 个分组
+                    {' · '}
+                    共 <strong>{duplicatesMeta.totalDuplicates}</strong> 项
+                  </>
+                )}
+              </span>
+            </div>
+            <button
+              onClick={handleOpenDedupe}
+              disabled={
+                (duplicatesMeta !== null && duplicatesMeta.totalGroups === 0) ||
+                dedupeRunning
+              }
+              className={cn(
+                'px-3 py-1 text-xs rounded-md transition-colors',
+                'bg-primary text-primary-foreground hover:bg-primary/90',
+                'disabled:opacity-50 disabled:cursor-not-allowed',
+              )}
+              title={
+                duplicatesMeta && duplicatesMeta.totalGroups === 0
+                  ? '无重复可去重'
+                  : '打开批量去重对话框'
+              }
+              data-testid="open-dedupe-button"
+            >
+              {dedupeRunning ? (
+                <>
+                  <Loader2 className="w-3 h-3 inline animate-spin mr-1" />
+                  正在执行…
+                </>
+              ) : (
+                '批量去重 →'
+              )}
+            </button>
+          </div>
+        )}
+
         {/* 批量操作栏 */}
         {selectionMode && (
           <BatchToolbar
@@ -473,8 +684,22 @@ export default function AssetsModuleView() {
         {/* 错误状态 */}
         {isError && !isLoading && <ErrorState onRetry={() => refetch()} />}
 
-        {/* 空状态 */}
-        {hasNoData && (
+        {/* 25: 「重复模式」空态（区别于一般空态） */}
+        {isEmptyDuplicates && (
+          <div
+            className="flex flex-col items-center justify-center p-12 text-center"
+            data-testid="empty-duplicates-state"
+          >
+            <div className="p-3 rounded-full bg-green-500/10 mb-3">
+              <Copy className="w-8 h-8 text-green-500" />
+            </div>
+            <h3 className="text-base font-medium text-foreground">没有重复资产</h3>
+            <p className="text-xs text-muted-foreground mt-1">所有 file_hash 唯一</p>
+          </div>
+        )}
+
+        {/* 一般空态（非重复模式） */}
+        {hasNoData && !filters.duplicatesOnly && (
           <EmptyState
             onAction={() => {
               // 聚焦到 Sidebar Explorer 的添加挂载点按钮
@@ -510,6 +735,23 @@ export default function AssetsModuleView() {
             <div className="flex items-center justify-center py-2">
               <span className="text-xs text-muted-foreground">
                 已加载 {assets.length} / {total} 项
+                {filters.duplicatesOnly && duplicatesMeta && (
+                  <>
+                    {' · 重复 '}
+                    <strong>{duplicatesMeta.totalGroups}</strong>
+                    {' 组'}
+                    {' · 可释放 '}
+                    <strong>
+                      {(() => {
+                        const bytes = duplicatesMeta.totalSize;
+                        if (bytes === 0) return '0 B';
+                        const units = ['B', 'KB', 'MB', 'GB'];
+                        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+                        return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+                      })()}
+                    </strong>
+                  </>
+                )}
               </span>
             </div>
           </>
@@ -524,6 +766,48 @@ export default function AssetsModuleView() {
         onCancel={() => setShowBatchDialog(false)}
         loading={batchDeleting}
       />
+
+      {/* 25-asset-deduplication T14/T15/T16: 三个 Dialog (React.lazy) */}
+      {showPreviewDialog && (
+        <Suspense fallback={null}>
+          <DedupePreviewDialog
+            open={showPreviewDialog}
+            onOpenChange={setShowPreviewDialog}
+            fileType={fileTypeCsv}
+            onNext={handlePreviewNext}
+          />
+        </Suspense>
+      )}
+
+      {showConfirmDialog && dedupePreviewData && (
+        <Suspense fallback={null}>
+          <DedupeConfirmDialog
+            open={showConfirmDialog}
+            onOpenChange={(o) => {
+              setShowConfirmDialog(o);
+              if (!o) setDedupeRunning(false);
+            }}
+            strategy={dedupeStrategy}
+            deletedIds={dedupePreviewData.deleted_ids}
+            fileType={fileTypeCsv}
+            onExecuted={handleExecuted}
+            onBack={handleConfirmBack}
+          />
+        </Suspense>
+      )}
+
+      {showResultDialog && (
+        <Suspense fallback={null}>
+          <DedupeResultDialog
+            open={showResultDialog}
+            onOpenChange={setShowResultDialog}
+            response={dedupeResult}
+            error={dedupeError}
+            onRetry={handleResultRetry}
+            onViewList={handleViewList}
+          />
+        </Suspense>
+      )}
 
       {/* Lightbox */}
       <AssetLightbox />

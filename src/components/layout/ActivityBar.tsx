@@ -32,12 +32,15 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Settings,
 };
 
-export default function ActivityBar({ modules, activeModuleId, onActivate }: ActivityBarProps) {
+export default function ActivityBar({ modules, activeModuleId, breakpoint, onActivate }: ActivityBarProps) {
   return (
     <nav
+      data-testid="activity-bar"
+      data-breakpoint={breakpoint}
       className="w-12 shrink-0 flex flex-col items-center py-1.5 gap-0.5 bg-card border-r border-border"
       role="navigation"
       aria-label="模块导航"
+      tabIndex={-1}
     >
       {modules.map((mod) => {
         const isActive = activeModuleId === mod.id;
@@ -46,6 +49,7 @@ export default function ActivityBar({ modules, activeModuleId, onActivate }: Act
           <button
             key={mod.id}
             type="button"
+            data-testid={`activity-bar-btn-${mod.id}`}
             onClick={() => onActivate(mod.id)}
             aria-label={mod.name}
             aria-current={isActive ? 'true' : undefined}

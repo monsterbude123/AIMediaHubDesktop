@@ -11,12 +11,16 @@
 //   - POST /api/v1/assets/batch — 批量删除 (Phase 2)
 //   - GET /api/v1/assets/:id/thumbnail — 缩略图文件服务 (WebView fix)
 //   - GET /api/v1/assets/:id/file — 原始文件服务 (WebView fix)
+//   - GET /api/v1/assets/duplicates — 重复组查询 (25-asset-deduplication T5)
+//   - POST /api/v1/assets/dedupe — 去重执行/预览 (25-asset-deduplication T5)
 
 use crate::models::asset::{
     AigcMetaSummary, AssetDetail, AssetListQuery, AssetRow, AssetSummary, BatchDeleteFailure,
     BatchDeleteRequest, BatchDeleteResponse, FavoriteRequest,
 };
+use crate::models::dedup::{DedupeRequest, DedupeResponse, DuplicateGroupList};
 use crate::models::scanner::ScanEvent;
+use crate::services::dedup::{dedupe_execute, dedupe_preview, list_duplicate_groups};
 use crate::utils::error::AppError;
 use crate::AppState;
 use axum::extract::{Path, Query, State};
@@ -191,6 +195,18 @@ pub async fn list_assets(
             conditions.push("a.mount_id = ?".to_string());
             params.push(mount_id.clone());
         }
+    }
+
+    // duplicates_only (25-asset-deduplication: api-contracts §2.4)
+    if query.duplicates_only.unwrap_or(false) {
+        conditions.push(
+            "a.file_hash IN (\
+             SELECT file_hash FROM assets \
+             WHERE file_hash IS NOT NULL \
+             GROUP BY file_hash HAVING COUNT(*) > 1\
+             )"
+            .to_string(),
+        );
     }
 
     let where_clause = if conditions.is_empty() {
@@ -677,6 +693,71 @@ pub async fn batch_delete(
     }
 
     let response = BatchDeleteResponse { deleted, failed };
+
+    Ok(Json(json!({
+        "success": true,
+        "data": response,
+        "request_id": uuid::Uuid::new_v4().to_string(),
+    })))
+}
+
+// ── 25-asset-deduplication T5: 重复组查询 + 去重执行/预览 ──
+
+/// 重复组查询参数 (GET /api/v1/assets/duplicates)
+#[derive(Debug, serde::Deserialize)]
+pub struct ListDuplicatesQuery {
+    pub file_type: Option<String>,
+    #[serde(default = "default_dup_page")]
+    pub page: u32,
+    #[serde(default = "default_dup_page_size")]
+    pub page_size: u32,
+}
+
+fn default_dup_page() -> u32 {
+    1
+}
+fn default_dup_page_size() -> u32 {
+    50
+}
+
+/// GET /api/v1/assets/duplicates — 重复组查询
+///
+/// 返回按 `count DESC, total_size DESC` 排序的重复组列表。
+pub async fn list_duplicates(
+    State(state): State<AppState>,
+    Query(query): Query<ListDuplicatesQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let list: DuplicateGroupList = list_duplicate_groups(
+        &state.pool,
+        query.file_type.as_deref(),
+        query.page,
+        query.page_size,
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "success": true,
+        "data": list,
+        "request_id": uuid::Uuid::new_v4().to_string(),
+    })))
+}
+
+/// POST /api/v1/assets/dedupe — 去重执行/预览
+///
+/// - `preview=true` → 纯查询,不修改 DB,不持锁
+/// - `preview=false` (默认) → 持 dedupe_lock,事务内全量 DELETE,事务外缩略图清理
+/// - `strategy=keep_all` → 走 preview no-op 路径
+pub async fn dedupe(
+    State(state): State<AppState>,
+    Json(req): Json<DedupeRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let response: DedupeResponse = if req.is_preview() || req.strategy == crate::models::dedup::DedupeStrategy::KeepAll {
+        // preview 模式 + keep_all 都走 preview 路径
+        dedupe_preview(&state.pool, &req).await?
+    } else {
+        // execute 模式
+        dedupe_execute(&state.pool, &state.dedupe_lock, &req).await?
+    };
 
     Ok(Json(json!({
         "success": true,

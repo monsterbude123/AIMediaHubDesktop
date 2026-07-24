@@ -191,9 +191,9 @@ describe('AssetToolbar', () => {
     render(
       <AssetToolbar viewMode="grid" onViewModeChange={vi.fn()} />,
     );
-    // 两个视图按钮存在
+    // 2 视图切换 + 6 FilterPills + 2 右侧操作按钮 = 10
     const buttons = screen.getAllByRole('button');
-    expect(buttons.length).toBe(2);
+    expect(buttons.length).toBe(10);
   });
 });
 

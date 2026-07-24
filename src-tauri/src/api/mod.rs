@@ -5,6 +5,7 @@ pub mod plugins;
 pub mod assets;
 pub mod storage_mounts;
 pub mod diagnostic;
+pub mod config;
 
 use crate::AppState;
 use axum::Router;
@@ -32,6 +33,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/assets/stream", get(assets::scan_stream))
         .route("/api/v1/assets", get(assets::list_assets))
         .route("/api/v1/assets/batch", axum::routing::post(assets::batch_delete))
+        .route(
+            "/api/v1/assets/duplicates",
+            get(assets::list_duplicates),
+        )
+        .route(
+            "/api/v1/assets/dedupe",
+            axum::routing::post(assets::dedupe),
+        )
         .route("/api/v1/assets/{id}", get(assets::get_asset).delete(assets::delete_asset))
         .route("/api/v1/assets/{id}/favorite", axum::routing::patch(assets::toggle_favorite))
         // Asset file serving (WebView fix: replaces file:/// references)
@@ -43,6 +52,12 @@ pub fn build_router(state: AppState) -> Router {
         .merge(logs::router())
         // 18-diagnostic-issues-api: 诊断问题持久化（4 端点 + ZIP 导出）
         .merge(diagnostic::build_routes())
+        // Config API: GET/PUT models config (05-model-management-rootpath)
+        .route("/api/v1/config/models", get(config::get_models_config).put(config::put_models_config))
+        // 09-model-management: Phase A mock-first 6 闭环端到端
+        .merge(crate::modules::models::api::build_routes())
+        // 03-task-queue (T22-A): 任务队列 REST + SSE
+        .merge(crate::modules::task_queue::api::build_routes())
         // Tower layers
         .layer(tower_http::cors::CorsLayer::permissive())
         .layer(tower_http::trace::TraceLayer::new_for_http())

@@ -30,6 +30,7 @@ export default function BottomPanel({
 }: BottomPanelProps) {
   return (
     <div
+      data-testid="bottom-panel"
       className="shrink-0 flex flex-col bg-card border-t border-border"
       style={{ height: expanded ? `${height}px` : undefined }}
     >
@@ -44,6 +45,7 @@ export default function BottomPanel({
                 key={tab.id}
                 type="button"
                 role="tab"
+                data-testid={`bottom-panel-tab-${tab.id}`}
                 aria-selected={isActive}
                 onClick={() => onSetActiveTab(tab.id)}
                 className={`h-full flex items-center gap-1 px-2.5 text-xs transition-colors relative ${
@@ -70,6 +72,7 @@ export default function BottomPanel({
         {/* Collapse button */}
         <button
           type="button"
+          data-testid="bottom-panel-toggle"
           onClick={onToggle}
           className="p-0.5 rounded transition-colors hover:bg-hover text-muted-foreground"
           aria-label="折叠面板"

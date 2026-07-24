@@ -40,16 +40,21 @@ mod tests {
 
         let config = AppConfig::default();
         let (scan_event_tx, _) = tokio::sync::broadcast::channel(256);
-        let state = AppState {
-            pool: pool.clone(),
+        let (task_service, scheduler, sse_broadcaster) =
+            crate::make_task_queue_components(pool.clone());
+        let state = AppState::new(
+            pool.clone(),
             config,
-            plugin_registry: std::sync::Arc::new(tokio::sync::RwLock::new(
+            std::sync::Arc::new(tokio::sync::RwLock::new(
                 crate::services::plugin_registry::PluginRegistry::new(pool),
             )),
             scan_event_tx,
-            logs_buffer: crate::services::logs::create_shared_buffer(),
-            logs_broadcaster: crate::services::logs::create_shared_broadcaster(),
-        };
+            crate::services::logs::create_shared_buffer(),
+            crate::services::logs::create_shared_broadcaster(),
+            task_service,
+            scheduler,
+            sse_broadcaster,
+        );
 
         build_router(state)
     }
@@ -90,16 +95,21 @@ mod tests {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         let config = AppConfig::default();
         let (scan_event_tx, _) = tokio::sync::broadcast::channel(256);
-        let state = AppState {
-            pool: pool.clone(),
+        let (task_service, scheduler, sse_broadcaster) =
+            crate::make_task_queue_components(pool.clone());
+        let state = AppState::new(
+            pool.clone(),
             config,
-            plugin_registry: std::sync::Arc::new(tokio::sync::RwLock::new(
+            std::sync::Arc::new(tokio::sync::RwLock::new(
                 crate::services::plugin_registry::PluginRegistry::new(pool),
             )),
             scan_event_tx,
-            logs_buffer: crate::services::logs::create_shared_buffer(),
-            logs_broadcaster: crate::services::logs::create_shared_broadcaster(),
-        };
+            crate::services::logs::create_shared_buffer(),
+            crate::services::logs::create_shared_broadcaster(),
+            task_service,
+            scheduler,
+            sse_broadcaster,
+        );
 
         let response = health_check(axum::extract::State(state)).await;
         assert!(response.success);

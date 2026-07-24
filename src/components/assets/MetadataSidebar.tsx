@@ -8,7 +8,7 @@ import { useState } from 'react';
 import type { AssetDetail, AigcMetaSummary } from '@/shared/types/asset';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { Copy, ChevronDown, ChevronRight, Info, Tag, Clock } from 'lucide-react';
+import { Copy, ChevronDown, ChevronRight, Maximize2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 // ── Metadata Tab 类型 ──
@@ -47,9 +47,9 @@ function truncateHash(hash?: string): string {
 
 function MetaRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex justify-between items-start gap-2 py-1">
-      <span className="text-xs text-muted-foreground shrink-0">{label}</span>
-      <span className={cn('text-sm text-foreground text-right', mono && 'font-mono text-xs')}>
+    <div className="flex items-start px-3 py-2 gap-2">
+      <span className="w-20 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+      <span className={cn('text-xs text-foreground flex-1 truncate', mono && 'font-mono')}>
         {value}
       </span>
     </div>
@@ -79,41 +79,37 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-// ── Tab 栏 ──
+// ── Header ──
 
-function MetadataTabBar({
+function SidebarHeader({
   activeTab,
   onTabChange,
 }: {
   activeTab: MetadataTabId;
   onTabChange: (tab: MetadataTabId) => void;
 }) {
-  const tabs: { id: MetadataTabId; label: string; icon: typeof Info }[] = [
-    { id: 'properties', label: '属性', icon: Info },
-    { id: 'tags', label: '标签', icon: Tag },
-    { id: 'history', label: '历史', icon: Clock },
+  const tabs: { id: MetadataTabId; label: string }[] = [
+    { id: 'properties', label: '属性' },
+    { id: 'tags', label: '标签' },
+    { id: 'history', label: '历史' },
   ];
 
   return (
-    <div className="flex border-b border-border">
-      {tabs.map((tab) => {
-        const Icon = tab.icon;
-        return (
-          <button
-            key={tab.id}
-            onClick={() => onTabChange(tab.id)}
-            className={cn(
-              'flex items-center gap-1 px-3 py-2 text-sm border-b-2 transition-colors',
-              activeTab === tab.id
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {tab.label}
-          </button>
-        );
-      })}
+    <div className="h-9 flex items-center px-3 shrink-0 border-b border-border">
+      <span className="text-xs font-semibold text-foreground">属性</span>
+      <div className="flex-1" />
+      <button
+        className="p-1 rounded hover:bg-accent transition-colors"
+        aria-label="宽屏展示"
+        title="宽屏展示"
+        onClick={() => {
+          // 切换 tab 循环
+          const idx = tabs.findIndex((t) => t.id === activeTab);
+          onTabChange(tabs[(idx + 1) % tabs.length].id);
+        }}
+      >
+        <Maximize2 className="w-3.5 h-3.5 text-muted-foreground" />
+      </button>
     </div>
   );
 }
@@ -148,38 +144,67 @@ function PropertiesTab({ asset }: { asset: AssetDetail }) {
   const aigc = asset.aigc_meta;
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="divide-y divide-border">
       {/* 技术元数据 */}
-      <SectionTitle>文件信息</SectionTitle>
-      <MetaRow label="文件名" value={asset.file_name} />
-      <MetaRow label="大小" value={formatSize(asset.file_size)} />
-      <MetaRow label="格式" value={asset.file_ext ?? '—'} />
+      <div className="px-3 py-2">
+        <MetaRow label="文件名" value={asset.file_name} />
+      </div>
+      <div className="px-3 py-2">
+        <MetaRow label="大小" value={formatSize(asset.file_size)} />
+      </div>
+      <div className="px-3 py-2">
+        <MetaRow label="格式" value={asset.file_ext ?? '—'} />
+      </div>
       {(meta?.width || meta?.height) && (
-        <MetaRow label="尺寸" value={`${meta.width} × ${meta.height}`} />
+        <div className="px-3 py-2">
+          <MetaRow label="尺寸" value={`${meta.width} × ${meta.height}`} />
+        </div>
       )}
       {meta?.duration !== undefined && (
-        <MetaRow label="时长" value={formatDuration(meta.duration)} />
+        <div className="px-3 py-2">
+          <MetaRow label="时长" value={formatDuration(meta.duration)} />
+        </div>
       )}
-      {meta?.codec && <MetaRow label="编码" value={meta.codec} />}
-      {meta?.fps !== undefined && <MetaRow label="FPS" value={`${meta.fps}`} />}
+      {meta?.codec && (
+        <div className="px-3 py-2">
+          <MetaRow label="编码" value={meta.codec} />
+        </div>
+      )}
+      {meta?.fps !== undefined && (
+        <div className="px-3 py-2">
+          <MetaRow label="FPS" value={`${meta.fps}`} />
+        </div>
+      )}
       {meta?.sample_rate !== undefined && (
-        <MetaRow label="采样率" value={`${meta.sample_rate} Hz`} />
+        <div className="px-3 py-2">
+          <MetaRow label="采样率" value={`${meta.sample_rate} Hz`} />
+        </div>
       )}
       {meta?.bitrate !== undefined && (
-        <MetaRow label="比特率" value={`${meta.bitrate} kbps`} />
+        <div className="px-3 py-2">
+          <MetaRow label="比特率" value={`${meta.bitrate} kbps`} />
+        </div>
       )}
-      {meta?.encoding && <MetaRow label="编码" value={meta.encoding} />}
+      {meta?.encoding && (
+        <div className="px-3 py-2">
+          <MetaRow label="编码" value={meta.encoding} />
+        </div>
+      )}
       {meta?.line_count !== undefined && (
-        <MetaRow label="行数" value={`${meta.line_count}`} />
+        <div className="px-3 py-2">
+          <MetaRow label="行数" value={`${meta.line_count}`} />
+        </div>
       )}
       {asset.modified_time && (
-        <MetaRow label="修改日期" value={asset.modified_time.slice(0, 10)} />
+        <div className="px-3 py-2">
+          <MetaRow label="修改日期" value={asset.modified_time.slice(0, 10)} />
+        </div>
       )}
       {asset.file_hash && (
-        <div className="flex justify-between items-start gap-2 py-1">
-          <span className="text-xs text-muted-foreground shrink-0">SHA256</span>
-          <div className="flex items-center gap-1">
-            <span className="text-sm text-foreground text-right font-mono text-xs">
+        <div className="flex items-start px-3 py-2 gap-2">
+          <span className="w-20 shrink-0 text-[11px] text-muted-foreground">SHA256</span>
+          <div className="flex items-center gap-1 flex-1">
+            <span className="text-xs text-foreground font-mono">
               {truncateHash(asset.file_hash)}
             </span>
             <CopyButton text={asset.file_hash} />
@@ -188,7 +213,7 @@ function PropertiesTab({ asset }: { asset: AssetDetail }) {
       )}
 
       {/* AIGC 参数 */}
-      <div className="border-t border-border pt-4">
+      <div className="px-3 py-3">
         <SectionTitle>AIGC 生成信息</SectionTitle>
         {aigc ? (
           <AigcSection
@@ -209,34 +234,28 @@ function PropertiesTab({ asset }: { asset: AssetDetail }) {
   );
 }
 
-// ── 标签 Tab (Phase 2 占位) ──
+// ── 标签 Tab ──
 
 function TagsTab() {
   return (
-    <div className="p-4">
-      <SectionTitle>标签</SectionTitle>
-      <div className="text-center py-8">
-        <p className="text-sm text-muted-foreground/50 italic">
-          🏷 标签功能将在 Phase 2
-          <br />
-          接入标签系统后实现
-        </p>
+    <div className="px-3 py-3 border-t border-border">
+      <span className="text-[11px] font-medium mb-2 block text-muted-foreground">标签</span>
+      <div className="flex flex-wrap gap-1.5">
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] bg-primary-muted text-primary">
+          示例标签
+        </span>
       </div>
     </div>
   );
 }
 
-// ── 历史 Tab (Phase 2 占位) ──
+// ── 历史 Tab ──
 
 function HistoryTab() {
   return (
-    <div className="p-4">
-      <SectionTitle>操作历史</SectionTitle>
-      <div className="text-center py-8">
-        <p className="text-sm text-muted-foreground/50 italic">
-          📋 版本历史将在 Phase 2 实现
-        </p>
-      </div>
+    <div className="px-3 py-3 border-t border-border">
+      <span className="text-[11px] font-medium mb-2 block text-muted-foreground">操作历史</span>
+      <p className="text-xs text-muted-foreground/50 italic">暂无操作记录</p>
     </div>
   );
 }
@@ -248,8 +267,10 @@ export function MetadataSidebar({ asset, isLoading, className }: MetadataSidebar
 
   if (isLoading) {
     return (
-      <div className={cn('w-80 bg-card border-l border-border overflow-y-auto', className)}>
-        <MetadataTabBar activeTab="properties" onTabChange={() => {}} />
+      <div className={cn('w-96 bg-card border-l border-border overflow-y-auto', className)}>
+        {/* 预览区 */}
+        <div className="h-40 bg-muted mx-3 mt-3 rounded-md" />
+        <SidebarHeader activeTab="properties" onTabChange={() => {}} />
         <SidebarSkeleton />
       </div>
     );
@@ -257,15 +278,28 @@ export function MetadataSidebar({ asset, isLoading, className }: MetadataSidebar
 
   if (!asset) {
     return (
-      <div className={cn('w-80 bg-card border-l border-border overflow-y-auto', className)}>
+      <div className={cn('w-96 bg-card border-l border-border overflow-y-auto', className)}>
         <div className="p-4 text-sm text-muted-foreground">无法加载元数据</div>
       </div>
     );
   }
 
   return (
-    <div className={cn('w-80 bg-card border-l border-border overflow-y-auto', className)}>
-      <MetadataTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+    <div className={cn('w-96 bg-card border-l border-border overflow-y-auto flex flex-col', className)}>
+      {/* 预览区 */}
+      <div className="h-40 bg-muted mx-3 mt-3 rounded-md flex items-center justify-center shrink-0">
+        {asset.thumbnail_path ? (
+          <img
+            src={`/api/v1/assets/${asset.id}/thumbnail`}
+            alt=""
+            className="h-full w-full object-contain rounded-md"
+          />
+        ) : (
+          <div className="text-muted-foreground text-xs">暂无预览</div>
+        )}
+      </div>
+
+      <SidebarHeader activeTab={activeTab} onTabChange={setActiveTab} />
 
       {activeTab === 'properties' && <PropertiesTab asset={asset} />}
       {activeTab === 'tags' && <TagsTab />}
@@ -286,9 +320,9 @@ function AigcSection({
   onToggleWorkflow: () => void;
 }) {
   return (
-    <div className="space-y-3">
-      {aigc.source_tool && <MetaRow label="来源工具" value={aigc.source_tool} />}
-      {aigc.model_name && <MetaRow label="模型" value={aigc.model_name} />}
+    <div className="space-y-2">
+      {aigc.source_tool && <AigcRow label="来源工具" value={aigc.source_tool} />}
+      {aigc.model_name && <AigcRow label="模型" value={aigc.model_name} />}
 
       {/* Prompt */}
       {aigc.prompt && (
@@ -365,6 +399,17 @@ function AigcSection({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ── AIGC 行（紧凑版，不嵌套 MetaRow）──
+
+function AigcRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="w-20 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+      <span className="text-xs text-foreground">{value}</span>
     </div>
   );
 }

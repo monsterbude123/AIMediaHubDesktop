@@ -1,7 +1,7 @@
 // src/shared/hooks/useUrlSearchParams.ts
 // URL ↔ useAssetStore 双向同步（v4.1 增量 M5 / D5 决策）
 //
-// 8 个 query param（对齐 assets-module-view.md §3.5）:
+// 9 个 query param（25-asset-deduplication 增量 1 个）:
 //   - ?search=xxx          搜索框值
 //   - ?file_type=image,video  类型多选（逗号分隔）
 //   - ?favorite_only=true  收藏过滤
@@ -10,9 +10,10 @@
 //   - ?mount_id=xxx        挂载点过滤
 //   - ?view=grid|list      视图模式
 //   - ?select=true         批量选择模式
+//   - ?duplicates=1        25 增量 — 仅显示重复资产
 //
 // 实现契约:
-//   - 启动时从 window.location.search 读取 8 param → 同步到 useAssetStore
+//   - 启动时从 window.location.search 读取 9 param → 同步到 useAssetStore
 //   - useAssetStore 变更时 debounce 300ms → history.replaceState 写回（不污染 history stack）
 //   - 监听 popstate 事件 → 重新读取 URL → 更新 store（浏览器前进/后退）
 
@@ -42,6 +43,8 @@ interface ParsedUrlState {
   mountId: string | null;
   viewMode: 'grid' | 'list';
   selectionMode: boolean;
+  // 25-asset-deduplication: URL param → store 双向绑定（T11.1）
+  duplicatesOnly: boolean;
 }
 
 function readFromUrl(search: string): ParsedUrlState {
@@ -75,6 +78,8 @@ function readFromUrl(search: string): ParsedUrlState {
     mountId: params.get('mount_id') || null,
     viewMode,
     selectionMode: params.get('select') === 'true',
+    // 25-asset-deduplication: 容错解析（仅 '1' → true，其他/缺省 → false）
+    duplicatesOnly: params.get('duplicates') === '1',
   };
 }
 
@@ -88,6 +93,8 @@ function buildQueryString(state: ParsedUrlState): string {
   if (state.mountId) params.set('mount_id', state.mountId);
   if (state.viewMode !== 'grid') params.set('view', state.viewMode);
   if (state.selectionMode) params.set('select', 'true');
+  // 25-asset-deduplication: 仅在启用时写出
+  if (state.duplicatesOnly) params.set('duplicates', '1');
   return params.toString();
 }
 
@@ -102,6 +109,8 @@ function snapshotFromStore(): ParsedUrlState {
     mountId: s.filters.mountId,
     viewMode: s.viewMode,
     selectionMode: s.selectionMode,
+    // 25-asset-deduplication: 必须把 store 字段映射进 snapshot，否则 buildQueryString 不会写出 ?duplicates=1（T11.4 修复）
+    duplicatesOnly: s.filters.duplicatesOnly,
   };
 }
 
@@ -133,6 +142,10 @@ function applyToStore(parsed: ParsedUrlState): void {
   if (store.selectionMode !== parsed.selectionMode) {
     if (parsed.selectionMode) store.enterSelectionMode();
     else store.exitSelectionMode();
+  }
+  // 25-asset-deduplication
+  if (store.filters.duplicatesOnly !== parsed.duplicatesOnly) {
+    store.setDuplicatesOnly(parsed.duplicatesOnly);
   }
 }
 

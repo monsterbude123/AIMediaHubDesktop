@@ -39,12 +39,21 @@ semver = "1"
 futures = "0.3"
 tokio-stream = { version = "0.1", features = ["sync"] }
 dotenvy = "0.15"
+async-trait = "0.1"  # T22-A: CapabilityHandler trait dyn-compatible
 
 # 02-asset-management: 文件扫描 + 哈希 + 缩略图
 walkdir = "2"
 sha2 = "0.10"
 image = "0.25"
+# 09-model-management Phase B: BLAKE3 流式 hash（D-3 强制）
+blake3 = "1"
 
 # 18-diagnostic-issues-api: ZIP 导出（meta.json + incidents.json + system.log）
 # 需 default-features 启用 ExtendedFileOptions（compression_method / unix_permissions）
 zip = { version = "2", features = ["deflate"] }
+
+# 09-model-management: 联网同步元数据（D-Fix 4 治本: civitai/huggingface/modelscope API）
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
+
+# 04-model-management-rootpath: 跨平台数据目录查询
+dirs = "5"

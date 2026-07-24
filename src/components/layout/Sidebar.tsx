@@ -25,10 +25,12 @@ export default function Sidebar({ moduleId, moduleName, sidebarTabs, width }: Si
 
   return (
     <aside
+      data-testid="sidebar"
       className="shrink-0 flex flex-col bg-sidebar border-r border-border"
       style={{ width: `${width}px` }}
       role="complementary"
       aria-label="侧边栏"
+      tabIndex={-1}
     >
       {/* Header */}
       <div className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-border-subtle">

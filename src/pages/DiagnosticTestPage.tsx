@@ -1,5 +1,6 @@
 // src/pages/DiagnosticTestPage.tsx
 // 诊断测试页面 — 验证 ErrorBoundary / ApiClient / Toast / 诊断包等诊断反馈功能
+// T7 视觉对齐: Health 仪表盘 (HealthGrid + RealtimeMetrics) 新增
 //
 // ponytail: 后续功能测试扩展通过添加 TestSection 实现 | 触发条件: 新功能需要集成测试入口 | 添加日期: 2026-07-06
 
@@ -14,6 +15,12 @@ import {
   Trash2,
   Play,
   ShieldAlert,
+  Activity,
+  HeartPulse,
+  Cpu,
+  HardDrive,
+  Download,
+  RotateCw,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -223,6 +230,15 @@ export default function DiagnosticTestPage() {
 
       <Separator />
 
+      {/* T7: Health 仪表盘 — 系统健康总览 */}
+      <HealthGrid />
+
+      {/* T7: RealtimeMetrics — 实时指标 */}
+      <RealtimeMetrics />
+
+      {/* T7: 诊断工具按钮 */}
+      <DiagnosticTools />
+
       {/* 测试场景面板 */}
       <Card>
         <CardHeader>
@@ -394,7 +410,168 @@ function IncidentCard({ incident }: { incident: FeedbackIncident }) {
   );
 }
 
+// ── T7 Health 仪表盘 ──
+
+interface HealthItem {
+  name: string;
+  status: 'healthy' | 'warning' | 'error';
+  detail: string;
+  uptime?: string;
+}
+
+const MOCK_HEALTH: HealthItem[] = [
+  { name: 'API Server', status: 'healthy', detail: 'axum 0.8 运行中，端口 18080', uptime: '3d 12h' },
+  { name: 'SQLite DB', status: 'healthy', detail: 'WAL 模式，延迟 < 1ms', uptime: '3d 12h' },
+  { name: 'File System', status: 'healthy', detail: '3 个挂载点正常', uptime: '—' },
+  { name: 'Plugin Engine', status: 'warning', detail: '1 个插件需更新', uptime: '2d 8h' },
+  { name: 'Task Queue', status: 'healthy', detail: '10 活跃 / 队列 0', uptime: '3d 12h' },
+  { name: 'SSE Stream', status: 'healthy', detail: '3 客户端连接中', uptime: '1d 5h' },
+];
+
+interface MetricItem {
+  label: string;
+  value: number; // 0-100
+  unit: string;
+  barColor: string;
+  Icon: LucideIcon;
+}
+
+const MOCK_METRICS: MetricItem[] = [
+  { label: 'CPU', value: 23, unit: '%', barColor: 'bg-primary', Icon: Cpu },
+  { label: '内存', value: 56, unit: '%', barColor: 'bg-state-info', Icon: HardDrive },
+  { label: 'GPU', value: 78, unit: '%', barColor: 'bg-state-warning', Icon: Cpu },
+  { label: '磁盘', value: 42, unit: '%', barColor: 'bg-state-success', Icon: HardDrive },
+];
+
+function HealthGrid() {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <HeartPulse className="w-4 h-4 text-state-success" />
+          系统健康
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-3 gap-3" data-testid="health-grid">
+          {MOCK_HEALTH.map((h) => {
+            const statusColor =
+              h.status === 'healthy'
+                ? 'text-state-success'
+                : h.status === 'warning'
+                  ? 'text-state-warning'
+                  : 'text-state-error';
+            const dotColor =
+              h.status === 'healthy'
+                ? 'bg-state-success'
+                : h.status === 'warning'
+                  ? 'bg-state-warning'
+                  : 'bg-state-error';
+            const borderClass =
+              h.status === 'error' ? 'border-state-error/30' : 'border-border';
+            return (
+              <div
+                key={h.name}
+                className={`border ${borderClass} bg-card rounded-lg p-4`}
+                data-testid={`health-card-${h.name}`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+                  <span className={`text-sm font-medium ${statusColor}`}>{h.name}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">{h.detail}</p>
+                {h.uptime && (
+                  <p className="text-[11px] text-muted-foreground mt-1">{h.uptime}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RealtimeMetrics() {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Activity className="w-4 h-4 text-state-info" />
+          实时指标
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-4 gap-3" data-testid="realtime-metrics">
+          {MOCK_METRICS.map((m) => (
+            <div
+              key={m.label}
+              className="border border-border bg-card rounded-lg p-3"
+              data-testid={`metric-card-${m.label}`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-muted-foreground">{m.label}</span>
+                <m.Icon className="w-3.5 h-3.5 text-muted-foreground" />
+              </div>
+              <span className="text-lg font-semibold text-foreground">
+                {m.value}
+                <span className="text-xs text-muted-foreground ml-0.5">{m.unit}</span>
+              </span>
+              <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${m.barColor} transition-all duration-500`}
+                  style={{ width: `${m.value}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** 故意崩溃的组件，用于测试 ErrorBoundary */
 function CrashComponent(): ReactNode {
   throw new Error('测试：组件渲染异常 — 这将被 ErrorBoundary 捕获');
+}
+
+// ── T7 诊断工具按钮 ──
+
+function DiagnosticTools() {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Activity className="w-4 h-4 text-primary" />
+          诊断工具
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => toast.info('正在运行连接检测...')}>
+            <Activity className="w-3.5 h-3.5 mr-1.5" />
+            运行连接检测
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => toast.info('正在导出诊断报告...')}>
+            <Download className="w-3.5 h-3.5 mr-1.5" />
+            导出诊断报告
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => toast.info('正在清理缓存...')}>
+            <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+            清理缓存
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-state-warning/30 text-state-warning hover:bg-state-warning/10"
+            onClick={() => toast.warning('正在重启后端...')}
+          >
+            <RotateCw className="w-3.5 h-3.5 mr-1.5" />
+            重启后端
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

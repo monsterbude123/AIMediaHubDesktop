@@ -1,6 +1,7 @@
 use figment::providers::{Env, Format, Serialized, Toml};
 use figment::Figment;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// 应用配置（figment 四层合并）
 ///
@@ -23,6 +24,11 @@ pub struct AppConfig {
     /// 启动时自动创建 is_default=1 挂载点
     #[serde(default)]
     pub default_assets_dir: Option<String>,
+    /// T22-B: 模型下载配置 (09-model-management)
+    /// - root_path: <root>/<model_type>/<base_model>/<filename> 路径规则的 root
+    /// - max_concurrent_downloads: 同时下载上限 (T22-C worker 阶段使用)
+    #[serde(default)]
+    pub models: ModelsConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -57,6 +63,17 @@ pub struct PluginConfig {
     pub auto_enable: bool,
 }
 
+/// T22-B: 模型下载配置 (09-model-management)
+/// - root_path: 模型下载根目录,路径规则 <root>/<model_type>/<base_model>/<filename>
+/// - max_concurrent_downloads: 同时下载任务上限 (T22-C worker 阶段使用)
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ModelsConfig {
+    #[serde(default = "default_models_root_path")]
+    pub root_path: PathBuf,
+    #[serde(default = "default_max_concurrent_downloads")]
+    pub max_concurrent_downloads: u32,
+}
+
 // ── 默认值函数 ──
 
 fn default_host() -> String {
@@ -89,6 +106,21 @@ fn default_plugin_dir() -> String {
 
 fn default_plugin_auto_enable() -> bool {
     false
+}
+
+/// 默认 models.root_path = dirs::data_dir()/AIGCMediaDesktop/models
+/// 生产环境: C:\Users\xxx\AppData\Roaming\AIGCMediaDesktop\models (Windows)
+///           ~/.local/share/AIGCMediaDesktop/models (Linux)
+///           ~/Library/Application Support/AIGCMediaDesktop/models (macOS)
+/// 测试时 (无 Tauri context / dirs 不可用) 退化到 "data/models" 相对路径
+fn default_models_root_path() -> PathBuf {
+    dirs::data_dir()
+        .map(|d| d.join("AIGCMediaDesktop").join("models"))
+        .unwrap_or_else(|| PathBuf::from("data/models"))
+}
+
+fn default_max_concurrent_downloads() -> u32 {
+    2
 }
 
 impl Default for ServerConfig {
@@ -127,6 +159,15 @@ impl Default for PluginConfig {
     }
 }
 
+impl Default for ModelsConfig {
+    fn default() -> Self {
+        Self {
+            root_path: default_models_root_path(),
+            max_concurrent_downloads: default_max_concurrent_downloads(),
+        }
+    }
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -135,6 +176,7 @@ impl Default for AppConfig {
             logging: LoggingConfig::default(),
             plugins: PluginConfig::default(),
             default_assets_dir: None,
+            models: ModelsConfig::default(),
         }
     }
 }
@@ -181,6 +223,42 @@ mod tests {
         assert_eq!(config.plugins.dir, "src/plugins");
         assert!(!config.plugins.auto_enable);
         assert!(config.default_assets_dir.is_none());
+    }
+
+    /// T22-B: ModelsConfig 默认值
+    #[test]
+    fn test_default_models_config() {
+        let config = AppConfig::default();
+        // 验证 root_path 以 "AIGCMediaDesktop/models" 结尾（dirs::data_dir 前缀因平台而异）
+        let root_str = config.models.root_path.to_string_lossy();
+        assert!(
+            root_str.ends_with("AIGCMediaDesktop\\models")
+                || root_str.ends_with("AIGCMediaDesktop/models")
+                || root_str == "data\\models"
+                || root_str == "data/models",
+            "root_path 应以 AIGCMediaDesktop/models 结尾或退化到 data/models, 实际: {}",
+            root_str
+        );
+        assert_eq!(
+            config.models.max_concurrent_downloads, 2,
+            "T22-B 默认 max_concurrent_downloads 应为 2"
+        );
+    }
+
+    /// T22-B: ModelsConfig 显式设置能覆盖默认
+    #[test]
+    fn test_models_config_toml_override() {
+        let figment = Figment::new()
+            .merge(Serialized::defaults(AppConfig::default()))
+            .merge(Serialized::defaults(serde_json::json!({
+                "models": {
+                    "root_path": "D:/AIGC/models",
+                    "max_concurrent_downloads": 5
+                }
+            })));
+        let config: AppConfig = figment.extract().unwrap();
+        assert_eq!(config.models.root_path, PathBuf::from("D:/AIGC/models"));
+        assert_eq!(config.models.max_concurrent_downloads, 5);
     }
 
     /// 测试从 config.toml 加载

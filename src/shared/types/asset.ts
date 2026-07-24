@@ -162,4 +162,67 @@ export interface AssetListQuery {
   sort_by?: SortBy;
   sort_order?: SortOrder;
   mount_id?: string;
+  // 25-asset-deduplication: 重复资产过滤
+  // 契约: api-contracts.md §2 — GET /assets?duplicates_only=1
+  // 仅在启用时由前端写 '1'，缺省/false 不传
+  duplicates_only?: '1';
+}
+
+// ── 25-asset-deduplication: 去重域类型（与 docs/contracts/changes/25-asset-deduplication/domain-models.md §1 一致） ──
+
+/** 重复组单条资产（GET /duplicates items[*]） */
+export interface DuplicateGroupItem {
+  id: number;
+  file_path: string;
+  file_size: number;
+  modified_time: string;
+  tag_count: number;
+  mount_id: string;
+  thumbnail_path: string | null;
+}
+
+/** 重复组（GET /duplicates groups[*]） */
+export interface DuplicateGroup {
+  file_hash: string;
+  count: number;
+  total_size: number;
+  earliest_modified: string;
+  latest_modified: string;
+  mount_ids: string[];
+  items: DuplicateGroupItem[];
+}
+
+/** 重复组列表响应 */
+export interface DuplicateGroupList {
+  groups: DuplicateGroup[];
+  total_groups: number;
+  total_duplicates: number;
+}
+
+/** 去重策略（snake_case 字符串 union，与 Rust enum 序列化对齐） */
+export type DedupeStrategy = 'keep_newest' | 'keep_oldest' | 'keep_all';
+
+/** 跨挂载点跳过项 */
+export interface DedupeSkipped {
+  file_hash: string;
+  reason: string;
+  item_ids: number[];
+}
+
+/** 去重请求（POST /dedupe body） */
+export interface DedupeRequest {
+  strategy: DedupeStrategy;
+  file_type?: string;
+  preview?: boolean;
+}
+
+/** 去重响应（POST /dedupe response.data） */
+export interface DedupeResponse {
+  deleted_ids: number[];
+  kept_ids: number[];
+  skipped: DedupeSkipped[];
+  failed: BatchDeleteFailure[];
+  freed_bytes: number;
+  thumbnail_cleanup_warnings: number;
+  note: string | null;
 }

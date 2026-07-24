@@ -219,6 +219,7 @@ export default function WorkbenchTabBar(props: WorkbenchTabBarProps = {}) {
 
   return (
     <div
+      data-testid="workbench-tabbar"
       className="h-9 shrink-0 flex items-end bg-muted overflow-x-auto"
       onDragOver={handleDragOver}
       onDrop={handleDrop}

@@ -1,18 +1,25 @@
 // src/components/bottom-panel/queue/BottomPanelQueueView.tsx
 // 16-bottom-panel-queue: 主容器 (4 状态分发 + 协调 hooks + 批量操作)
+// T23-C (2026-07-19): 接入 useAigcTaskStream, 合并 useTaskPlatformStore.model 任务
+//   - 用户痛点: 提交 model-download 后底部队列面板看不到任务
+//   - 根因: BottomPanelQueueView 只读 useQueueStore, 未订阅 useTaskPlatformStore
+//   - 修复: 同时订阅两个 store, 合并 tasks (platform.model 覆盖 queue 同 id 任务)
 // Authority: spec §S1 + §S7 + prototypes/queue-view.md §4-5
 // 设计: 4 状态互斥分发 (loading/error/empty/ready)
 
 import { useCallback, useMemo, useState } from 'react';
 import { usePanelStore } from '@shared/stores/panelStore';
-import { useQueueStore, selectTasks, selectLoadStatus, selectError, selectTasksCount } from '@stores/queueStore';
+import { useQueueStore, selectTasks, selectLoadStatus, selectError } from '@stores/queueStore';
+import { useTaskPlatformStore } from '@stores/taskPlatformStore';
 import { useQueueSortStore, selectSortBy } from '@stores/queueSortStore';
 import { useQueueData } from '@/hooks/useQueueData';
 import { useQueueSse } from '@/hooks/useQueueSse';
+import { useAigcTaskStream } from '@/hooks/useAigcTaskStream';
 import { useQueueActions } from '@/hooks/useQueueActions';
 import { deriveQueueViewState } from '@shared/validators/queueView';
 import { isValidTaskStatus } from '@shared/validators/task';
 import type { Task, TaskStatus } from '@shared/types/task';
+import type { GenericTask } from '@shared/queue/types';
 import QueueToolbar from './QueueToolbar';
 import QueueFilter from './QueueFilter';
 import QueueList from './QueueList';
@@ -21,15 +28,62 @@ import EmptyQueueState from './EmptyQueueState';
 import QueueErrorState from './QueueErrorState';
 import BatchConfirmDialog, { type BatchOpType } from './BatchConfirmDialog';
 
+// ============================================================================
+// T23-C: GenericTask (model kind) → Task 转换 + 合并工具
+// ============================================================================
+
+/** T23-C: 把 GenericTask (model kind) 转为 Task 用于 QueueList 渲染
+ *  仅桥接 model kind (其他 kind 由各自模块处理, 不在底部队列展示)
+ *  返回 null 表示不桥接
+ */
+function genericModelTaskToQueueTask(generic: GenericTask): Task | null {
+  if (generic.moduleKind !== 'model') return null;
+  const payload = generic.payload;
+  return {
+    id: generic.id,
+    name: generic.name,
+    // model 字段: 优先用 modelId, 兜底用 id (16 Task.model 必填)
+    model: payload.modelId || generic.id,
+    status: generic.status,
+    priority: generic.priority,
+    progress: generic.progress,
+    createdAt: generic.createdAt,
+    startedAt: generic.startedAt,
+    completedAt: generic.completedAt,
+    // GenericTask.errorMessage 是 string | null, Task.errorMessage 是 string | undefined
+    errorMessage: generic.errorMessage ?? undefined,
+  };
+}
+
+/** T23-C: 合并 useQueueStore.tasks + useTaskPlatformStore.tasks (model kind)
+ *  - 同 id 时以 platform 为准 (SSE 最新数据覆盖 queue 旧数据)
+ *  - 只桥接 platform 中的 model kind 任务 (task/asset/diagnostic 不桥接)
+ *  - queue 任务保留原样
+ */
+function mergeQueueAndPlatformTasks(
+  queueTasks: Map<string, Task>,
+  platformTasks: Map<string, GenericTask>,
+): Map<string, Task> {
+  const merged = new Map<string, Task>(queueTasks);
+  for (const [id, generic] of platformTasks) {
+    if (generic.moduleKind !== 'model') continue;
+    const queueTask = genericModelTaskToQueueTask(generic);
+    if (queueTask) merged.set(id, queueTask);
+  }
+  return merged;
+}
+
 export default function BottomPanelQueueView() {
   // ── Stores (精确订阅, 避免无关 re-render) ──
   const tasks = useQueueStore(selectTasks);
   const loadStatus = useQueueStore(selectLoadStatus);
   const error = useQueueStore(selectError);
-  const totalCount = useQueueStore(selectTasksCount);
   const sortBy = useQueueSortStore(selectSortBy);
   const activeTab = usePanelStore((s) => s.activeBottomPanelTab);
   const sseConnected = useQueueStore((s) => s.sseConnected);
+
+  // T23-C: 订阅 useTaskPlatformStore (model-download 任务通过 useAigcTaskStream 写入)
+  const platformTasks = useTaskPlatformStore((s) => s.tasks);
 
   // ── 状态过滤 (P1, 默认空 = 全部) ──
   const [filter, setFilter] = useState<Set<TaskStatus>>(() => new Set());
@@ -56,18 +110,28 @@ export default function BottomPanelQueueView() {
   const sseActive = activeTab === 'queue';
   const { refresh } = useQueueData({ active: sseActive });
   useQueueSse({ active: sseActive });
+  // T23-C: 订阅 T23-A 全平台 SSE, model-download 任务通过此 hook 写入 useTaskPlatformStore
+  useAigcTaskStream({ active: sseActive });
+
+  // T23-C: 合并 queue tasks + platform model tasks (platform 覆盖 queue 同 id 任务)
+  // 用户痛点修复: model-download 任务现在能在底部队列面板可见
+  const mergedTasks = useMemo(
+    () => mergeQueueAndPlatformTasks(tasks, platformTasks),
+    [tasks, platformTasks],
+  );
+  const totalCount = mergedTasks.size;
 
   // ── 派生视图状态 (INV-004 严格判定) ──
   const viewState = useMemo(
-    () => deriveQueueViewState(tasks.size, loadStatus, error),
-    [tasks.size, loadStatus, error],
+    () => deriveQueueViewState(mergedTasks.size, loadStatus, error),
+    [mergedTasks.size, loadStatus, error],
   );
 
   // ── 过滤后任务 (P1) ──
   const filteredTasks = useMemo<Task[]>(() => {
-    if (filter.size === 0) return Array.from(tasks.values());
-    return Array.from(tasks.values()).filter((t) => filter.has(t.status));
-  }, [tasks, filter]);
+    if (filter.size === 0) return Array.from(mergedTasks.values());
+    return Array.from(mergedTasks.values()).filter((t) => filter.has(t.status));
+  }, [mergedTasks, filter]);
 
   // ── 批量操作 handlers ──
   const openBatchDialog = useCallback((op: BatchOpType, ids: string[]) => {
@@ -152,7 +216,7 @@ export default function BottomPanelQueueView() {
       case 'empty':
         return <EmptyQueueState />;
       case 'ready': {
-        const allTasks = Array.from(tasks.values());
+        const allTasks = Array.from(mergedTasks.values());
         return (
           <>
             <QueueToolbar

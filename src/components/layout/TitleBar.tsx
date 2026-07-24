@@ -11,7 +11,7 @@ export interface TitleBarProps {
 
 export default function TitleBar({ version, onSearchFocus }: TitleBarProps) {
   return (
-    <header className="h-11 shrink-0 flex items-center px-4 gap-3 bg-card border-b border-border" role="banner">
+    <header data-testid="titlebar" className="h-11 shrink-0 flex items-center px-4 gap-3 bg-card border-b border-border" role="banner">
       {/* AppIcon */}
       <button
         type="button"
