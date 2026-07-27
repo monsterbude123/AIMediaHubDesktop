@@ -6,7 +6,7 @@
 -- ============================================================================
 
 -- ============================================================================
--- 1. 文件资产 (modules/01-asset-management.md)
+-- 1. 文件资产 (modules/01-03-asset-management.md)
 -- ============================================================================
 CREATE TABLE assets (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -34,7 +34,7 @@ CREATE INDEX idx_assets_file_type ON assets(file_type);
 CREATE INDEX idx_assets_mount_id ON assets(mount_id);
 
 -- ============================================================================
--- 2. AIGC 元数据 — 1:1 assets (modules/01-asset-management.md)
+-- 2. AIGC 元数据 — 1:1 assets (modules/01-03-asset-management.md)
 -- ============================================================================
 CREATE TABLE aigc_meta (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,7 +59,7 @@ CREATE TABLE aigc_meta (
 CREATE INDEX idx_aigc_meta_asset_id ON aigc_meta(asset_id);
 
 -- ============================================================================
--- 3. AI 服务配置 — OpenAI 兼容端点 (modules/02-ai-services.md)
+-- 3. AI 服务配置 — OpenAI 兼容端点 (modules/01-01-ai-services.md)
 -- ============================================================================
 CREATE TABLE ai_service_configs (
     id              TEXT PRIMARY KEY,
@@ -80,7 +80,7 @@ CREATE TABLE ai_service_configs (
 CREATE INDEX idx_ai_svc_enabled ON ai_service_configs(enabled);
 
 -- ============================================================================
--- 4. AI 服务 API Key (modules/02-ai-services.md)
+-- 4. AI 服务 API Key (modules/01-01-ai-services.md)
 -- ============================================================================
 CREATE TABLE ai_service_keys (
     id                TEXT PRIMARY KEY,
@@ -98,7 +98,7 @@ CREATE TABLE ai_service_keys (
 CREATE INDEX idx_ai_keys_service ON ai_service_keys(service_id);
 
 -- ============================================================================
--- 5. 标签维度 — 分类树 (modules/04-tag-system.md)
+-- 5. 标签维度 — 分类树 (modules/01-02-tag-system.md)
 -- ============================================================================
 CREATE TABLE tag_categories (
     key         TEXT PRIMARY KEY,                   -- "drama_role", "content_type"
@@ -116,7 +116,7 @@ CREATE TABLE tag_categories (
 CREATE INDEX idx_tag_categories_parent ON tag_categories(parent_key);
 
 -- ============================================================================
--- 6. 标签值 (modules/04-tag-system.md)
+-- 6. 标签值 (modules/01-02-tag-system.md)
 -- ============================================================================
 CREATE TABLE tags (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -133,7 +133,7 @@ CREATE TABLE tags (
 CREATE INDEX idx_tags_category ON tags(category_key);
 
 -- ============================================================================
--- 7. 资产-标签关联 (modules/04-tag-system.md)
+-- 7. 资产-标签关联 (modules/01-02-tag-system.md)
 -- ============================================================================
 CREATE TABLE asset_tags (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -146,7 +146,7 @@ CREATE TABLE asset_tags (
 );
 
 -- ============================================================================
--- 8. AIGC 任务队列 (modules/03-task-queue.md)
+-- 8. AIGC 任务队列 (modules/00-05-task-queue.md)
 --   status: pending → processing → completed/failed/cancelled
 --           failed → pending (retry)
 -- ============================================================================
@@ -180,7 +180,7 @@ CREATE INDEX idx_tasks_pool ON aigc_tasks(pool_key);
 CREATE INDEX idx_tasks_priority ON aigc_tasks(status, priority, created_at);
 
 -- ============================================================================
--- 9. 任务池配置 (modules/03-task-queue.md)
+-- 9. 任务池配置 (modules/00-05-task-queue.md)
 -- ============================================================================
 CREATE TABLE pool_configs (
     id              TEXT PRIMARY KEY,
@@ -192,7 +192,7 @@ CREATE TABLE pool_configs (
 );
 
 -- ============================================================================
--- 10. 插件注册表 (modules/00-plugin-system.md)
+-- 10. 插件注册表 (modules/03-01-plugin-system.md)
 -- ============================================================================
 CREATE TABLE plugin_registry (
     id              TEXT PRIMARY KEY,
@@ -206,7 +206,7 @@ CREATE TABLE plugin_registry (
 );
 
 -- ============================================================================
--- 11. 存储挂载点 (modules/01-asset-management.md)
+-- 11. 存储挂载点 (modules/01-03-asset-management.md)
 -- 03-default-asset-mount 增量 (ADR-XXX): is_default 列 + 唯一/辅助索引
 -- ============================================================================
 CREATE TABLE storage_mounts (
@@ -247,8 +247,8 @@ CREATE TABLE system_settings (
 );
 
 -- ============================================================================
--- 13. 诊断问题持久化（modules/08-diagnostic.md — 18-diagnostic-issues-api 增量）
---   消费方: 15-bottom-panel-problems (React UI)
+-- 13. 诊断问题持久化（modules/00-03-diagnostic.md — 18-diagnostic-issues-api 增量）
+--   消费方: 03-06-bottom-panel-problems (React UI)
 --   提供方: /api/diagnostic/issues (GET/DELETE/POST?resolved=true) + /api/diagnostic/export (ZIP)
 --   emit 公共 API: services::diagnostic::emit_diagnostic_issue()
 -- ============================================================================

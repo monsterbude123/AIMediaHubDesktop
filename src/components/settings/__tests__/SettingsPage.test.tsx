@@ -11,6 +11,13 @@ import {
   type ModuleConfigContribution,
 } from '@shared/stores/appConfigStore';
 
+vi.mock('@shared/api/config', () => ({
+  getConfig: vi.fn().mockResolvedValue({ key: '', value: '' }),
+  setConfig: vi.fn().mockResolvedValue(undefined),
+  getConfigBulk: vi.fn().mockResolvedValue([]),
+  setConfigBulk: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe('SettingsPage (Integration)', () => {
   beforeEach(() => {
     __resetAppConfigForTest();

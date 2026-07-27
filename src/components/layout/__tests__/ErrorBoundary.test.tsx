@@ -64,7 +64,7 @@ describe('ErrorBoundary (layout — Phase 4 ADDED)', () => {
       throw new Error('retry test');
     };
 
-    const { rerender } = render(
+    render(
       <ErrorBoundary onRetry={onRetry}>
         <CrashComponent />
       </ErrorBoundary>,

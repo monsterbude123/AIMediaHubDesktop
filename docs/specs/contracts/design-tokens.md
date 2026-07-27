@@ -40,12 +40,12 @@
 
 | Token | 值 | 用途 | 来源 |
 |-------|-----|------|------|
-| **`--aigc-accent`** | `rgba(34, 197, 94, 0.10)` | hover/active 背景（合法令牌） | prototypes/01-app-shell ActivityBarIcon active: `bg-accent` |
+| **`--aigc-accent`** | `rgba(34, 197, 94, 0.10)` | hover/active 背景（合法令牌） | prototypes/00-02-app-shell ActivityBarIcon active: `bg-accent` |
 | **`--aigc-elevated`** | `#191E28` | 抬升表面（卡片/对话框） | 已存在 `--color-elevated` → 映射 |
 | **`--aigc-elevated-foreground`** | `#E2E8F0` | 抬升表面文字 | — |
 | **`--aigc-input`** | `#161B24` | 输入框背景 | 已 = `--color-input` |
 | **`--aigc-ring`** | `#22C55E` | 聚焦环 | 已 = `--color-ring` |
-| **`--aigc-sidebar-accent`** | `rgba(34, 197, 94, 0.08)` | 侧栏选中背景 | prototypes/00-foundation NavLink active: `bg-sidebar-accent` |
+| **`--aigc-sidebar-accent`** | `rgba(34, 197, 94, 0.08)` | 侧栏选中背景 | prototypes/00-01-foundation NavLink active: `bg-sidebar-accent` |
 | **`--aigc-hover`** | `rgba(255, 255, 255, 0.04)` | 通用 hover 背景 | prototypes 全模块 |
 | **`--aigc-active`** | `rgba(255, 255, 255, 0.06)` | 通用 active 背景 | — |
 | **`--aigc-overlay`** | `rgba(0, 0, 0, 0.60)` | 模态遮罩 | — |

@@ -391,6 +391,14 @@ export function ModelsPage() {
       {/* 工具栏 — prototype models.html L373: h-10, bg-card, border-b */}
       <div className="sticky top-0 z-40 border-b border-border bg-card">
         <div className="flex h-10 items-center gap-2 px-3">
+          {/* H2 标题 — V3-A 修复: 不应被 truncate, 需 shrink-0 防 flex 挤压 */}
+          <h2
+            data-testid="models-page-title"
+            className="shrink-0 text-sm font-semibold text-foreground"
+          >
+            模型管理
+          </h2>
+          <div className="w-px h-4 bg-border mx-1" />
           {/* 搜索: w-56 */}
           <div className="relative w-56">
             <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />

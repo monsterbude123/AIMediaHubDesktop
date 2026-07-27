@@ -4,7 +4,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
-import type { KeyboardShortcutHandlers } from '../useKeyboardShortcuts';
 
 function fireKeyDown(key: string, options: Partial<KeyboardEventInit> = {}) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...options }));

@@ -355,7 +355,7 @@
 - **后果**:
   - ARCHITECTURE.md §0.1 增加四层架构图、§2 重命名为"编排层"
   - scaffold-roadmap 阶段需要重排：任务队列从"阶段 3"前移到"基座层阶段 1e"
-  - 需要新增两个 change：`03-system-settings` 和 `08-deepagents-infra`
+  - 需要新增两个 change：`00-04-system-settings` 和 `02-01-deepagents-infra`
 - **索引**: → [ARCHITECTURE.md §0.1](ARCHITECTURE.md#01-四层架构)
 ---
 
@@ -368,31 +368,36 @@
 
 ```
 基座层 (Phase 0+1)：
-  Phase 1a: 00-foundation       ✅      DB/migrations/Cargo.toml/package.json
-  Phase 1b: 01-app-shell         ✅      AppShell + Workbench + 模块注册表
-  Phase 1c: 02-diagnostic        ✅      诊断/日志/反馈
-  Phase 1d: 03-system-settings  ❌ 新建  KV 配置中心（含 LLM 默认 model）+ SystemSettingsPage
-  Phase 1e: 05-task-queue        🟡 提级  任务队列引擎（基座层，非业务）+ SSE 管道
+  Phase 1a: 00-01-foundation        ✅      DB/migrations/Cargo.toml/package.json
+  Phase 1b: 00-02-app-shell        ✅      AppShell + Workbench + 模块注册表
+  Phase 1c: 00-03-diagnostic       ✅      诊断/日志/反馈
+  Phase 1d: 00-04-system-settings  ❌ 新建  KV 配置中心（含 LLM 默认 model）+ SystemSettingsPage
+  Phase 1e: 00-05-task-queue       🟡 提级  任务队列引擎（基座层，非业务）+ SSE 管道
 平台能力层 (Phase 2)：
-  Phase 2a: 02-ai-services       🟡      AI 网关（Provider/Key/轮询/故障转移）+ 模型发现
-  Phase 2b: 06-tag-system        🟡      标签维度 + scope 隔离 + 多维筛选
-  Phase 2c: 07-asset-management  ✅      资产管理（已完成，重新编号为 07）
-  Phase 2d: 09-model-management  📐 Plan 模型管理
+  Phase 2a: 01-01-ai-services      🟡      AI 网关（Provider/Key/轮询/故障转移）+ 模型发现
+  Phase 2b: 01-02-tag-system       🟡      标签维度 + scope 隔离 + 多维筛选
+  Phase 2c: 01-03-asset-management ✅      资产管理（已完成，重新编号为 01-03）
+  Phase 2d: 01-04-mcp-tools        ❌ 可选 MCP 工具源（视需要）
 编排层 (Phase 3)：
-  Phase 3a: 08-deepagents-infra  ❌ 新建  Python sidecar + AgentManager + checkpointer
+  Phase 3a: 02-01-deepagents-infra ❌ 新建  Python sidecar + AgentManager + checkpointer
                                         + skills 加载器 + AGENTS.md / Rules / Skills 三层知识沉淀
 应用层 (Phase 4)：
-  Phase 4a: 04-plugin-system     ❌ 新建  插件注册表 + manifest.agent_config 协议
-  Phase 4b: 11-comfyui-integration ❌    ComfyUI 集成
-  Phase 4c: 12-aigc-capabilities  ❌    AIGC 能力
-  Phase 4d: 13-mvp-integration    ❌    MVP 整合（E2E / 打包 / 性能基准）
+  Phase 4a: 03-01-plugin-system    ❌ 新建  插件注册表 + manifest.agent_config 协议
+  Phase 4b: 03-03-comfyui          ❌      ComfyUI 集成
+  Phase 4c: 03-04-aigc-capabilities ❌     AIGC 能力
+  Phase 4d: 13-mvp-integration     ❌      MVP 整合（E2E / 打包 / 性能基准）
+
+跨层辅助：
+  Phase 2e: 03-02-model-management 📐 Plan  模型管理（被 ComfyUI/AIGC/插件消费）
+  Phase 4x: 03-05-queue-platform   ✅      统一队列平台页（消费 task/model/asset/diagnostic 任务流）
+  Phase 4y: 03-06-bottom-panel     ✅      固定 5-Tab 底部面板（logs / terminal / output / problems / queue）
 ```
 
   关键变化：
   1. **任务队列提级**：从"业务模块"提升到"基座层"。原因：SSE 管道是 agent streaming 的物理依赖。
   2. **AI 服务 → Agent 工具源**：从"业务模块"重新定位为"编排层的上游"。原因：Agent 必须有 LLM 才能跑，ai-services 必须先就绪。
-  3. **新增 03-system-settings**：补原计划的 KV 配置中心空缺，agent 读 LLM 默认配置走 system_settings（不重复建 Key 池）。
-  4. **新增 08-deepagents-infra**：单独编排层 change，不与 plugin-system 合并。manifest 的 agent_config 协议在 04-plugin-system 阶段定义，但执行能力由 08-deepagents-infra 提供。
+  3. **新增 00-04-system-settings**：补原计划的 KV 配置中心空缺，agent 读 LLM 默认配置走 system_settings（不重复建 Key 池）。
+  4. **新增 02-01-deepagents-infra**：单独编排层 change，不与 plugin-system 合并。manifest 的 agent_config 协议在 04-plugin-system 阶段定义，但执行能力由 02-01-deepagents-infra 提供。
   5. **agent_config 与 plugin 的关系**：plugin-system 加载 manifest → 解析 agent_config → 调用 deepagents-infra 创建 SubAgent（单向：plugin → deepagents）。
 - **替代方案**:
   - A) 维持原 6 阶段次序 → 拒绝：因果关系颠倒
@@ -404,7 +409,7 @@
   - 让 ADR-018（DeepAgents 决策）有可执行的落地路径
 - **后果**:
   - docs/scaffold-roadmap.md 重写阶段表
-  - docs/specs/.state-card.md 活跃变更列表新增 03-system-settings / 08-deepagents-infra
+  - docs/specs/.state-card.md 活跃变更列表新增 00-04-system-settings / 02-01-deepagents-infra
   - docs/INDEX.md / docs/README.md 模块表格补新模块
 - **索引**: → [scaffold-roadmap.md](scaffold-roadmap.md)
 ---

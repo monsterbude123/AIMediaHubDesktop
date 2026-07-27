@@ -2,7 +2,7 @@
 
 > **何时读这份**: 不知道读哪份文档 / 第一次进入项目 / 跨阶段切换
 > **不读这份**: 已经知道要读什么文档（直接 cd 到目标文件）
-> **大小上限**: 10KB（INV-INDEX-01 硬约束）| **22 治理变更**（2026-07-13）
+> **大小上限**: 10KB（INV-INDEX-01 硬约束）| **24 治理变更**（2026-07-24）
 
 ---
 
@@ -12,25 +12,25 @@
 |------|------|--------|------|
 | ARCHITECTURE | 平台+插件架构全景 / 设计模式 / 模块依赖 / 通信矩阵 | 任何架构决策前 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 
-## 2. 模块文档（13 个，按需读）
+## 2. 模块文档（13 个 + 1 横切，按需读）
 
 | 编号 | 模块 | 何时读 | 链接 |
 |------|------|--------|------|
-| 00 | 插件系统 | 写插件 / 理解 SDK 边界 | [modules/00-plugin-system.md](modules/00-plugin-system.md) |
-| 01 | 资产管理（含 25 增量：重复检测 + 去重）| 改资产扫描/索引/缩略图/去重 | [modules/01-asset-management.md](modules/01-asset-management.md) |
-| 02 | AI 服务 | 加 AI 端点 / 改 Key 轮询 | [modules/02-ai-services.md](modules/02-ai-services.md) |
-| 03 | 任务队列 | 改 AIGC 任务状态机 | [modules/03-task-queue.md](modules/03-task-queue.md) |
-| 03' | **系统设置**（规划） | 改运行时 KV 配置 / agent LLM 默认项 | → [ADR-029](adr.md#adr-029) + [state-card](specs/.state-card.md) |
-| 04 | 标签系统 | 改标签维度 / scope | [modules/04-tag-system.md](modules/04-tag-system.md) |
-| 05 | 共享模块 | 改 src/shared/ | [modules/05-shared-module.md](modules/05-shared-module.md) |
-| 06 | AIGC 能力 | 注册新 AIGC 应用 | [modules/06-aigc-capabilities.md](modules/06-aigc-capabilities.md) |
-| 07 | ComfyUI | 接 ComfyUI 后端 | [modules/07-comfyui-integration.md](modules/07-comfyui-integration.md) |
-| 08 | 诊断 | 读 diagnostic_issues / 加诊断 | [modules/08-diagnostic.md](modules/08-diagnostic.md) |
-| 08' | **DeepAgents 编排层**（规划） | 接 agent / 改 SubAgent 注册表 / 改 Skills | → [ADR-018](adr.md#adr-018) + [ADR-030](adr.md#adr-030) + [ARCHITECTURE §2](ARCHITECTURE.md#2-编排层编排agent-框架与知识定义) |
-| 09 | 模型管理 | 改模型索引 / hash / 推荐 | [modules/09-model-management.md](modules/09-model-management.md) |
-| 10 | App Shell | 改 Workbench 容器 | [modules/10-app-shell.md](modules/10-app-shell.md) |
-| 15 | 问题面板 | 改 BottomPanel Problems Tab | [modules/15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) |
-| 16 | 队列面板 | 改 BottomPanel Queue Tab | [modules/16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) |
+| 00-00 | 共享模块 | 改 src/shared/ | [modules/00-00-shared-module.md](modules/00-00-shared-module.md) |
+| 00-02 | App Shell | 改 Workbench 容器 | [modules/00-02-app-shell.md](modules/00-02-app-shell.md) |
+| 00-03 | 诊断 | 读 diagnostic_issues / 加诊断 | [modules/00-03-diagnostic.md](modules/00-03-diagnostic.md) |
+| 00-04 | **系统设置**（实现中 / spec 🟢 review） | 改运行时 KV 配置 / agent LLM 默认项 | [modules/00-04-system-settings.md](modules/00-04-system-settings.md) |
+| 00-05 | 任务队列 | 改 AIGC 任务状态机 | [modules/00-05-task-queue.md](modules/00-05-task-queue.md) |
+| 01-01 | AI 服务 | 加 AI 端点 / 改 Key 轮询 | [modules/01-01-ai-services.md](modules/01-01-ai-services.md) |
+| 01-02 | 标签系统 | 改标签维度 / scope | [modules/01-02-tag-system.md](modules/01-02-tag-system.md) |
+| 01-03 | 资产管理（含 25 增量：重复检测 + 去重）| 改资产扫描/索引/缩略图/去重 | [modules/01-03-asset-management.md](modules/01-03-asset-management.md) |
+| 02-01 | **DeepAgents 编排层**（规划） | 接 agent / 改 SubAgent 注册表 / 改 Skills | → [ADR-018](adr.md#adr-018) + [ADR-030](adr.md#adr-030) + [ARCHITECTURE §2](ARCHITECTURE.md#2-编排层编排agent-框架与知识定义) |
+| 03-01 | 插件系统 | 写插件 / 理解 SDK 边界 | [modules/03-01-plugin-system.md](modules/03-01-plugin-system.md) |
+| 03-02 | 模型管理 | 改模型索引 / hash / 推荐 | [modules/03-02-model-management.md](modules/03-02-model-management.md) |
+| 03-03 | ComfyUI | 接 ComfyUI 后端 | [modules/03-03-comfyui.md](modules/03-03-comfyui.md) |
+| 03-04 | AIGC 能力 | 注册新 AIGC 应用 | [modules/03-04-aigc-capabilities.md](modules/03-04-aigc-capabilities.md) |
+| 03-05 | 队列平台 | 改 GenericTask / SSE 命名空间 | [modules/03-05-queue-platform.md](modules/03-05-queue-platform.md) |
+| 03-06 | 问题面板 / 队列面板 | 改 BottomPanel Problems/Queue Tab | [modules/03-06-bottom-panel-problems.md](modules/03-06-bottom-panel-problems.md) · [modules/03-06-bottom-panel-queue.md](modules/03-06-bottom-panel-queue.md) |
 
 ## 3. 契约与规范（先读这 4 份）
 
@@ -46,7 +46,7 @@
 | 文档 | 用途 | 何时读 | 链接 |
 |------|------|--------|------|
 | scaffold-roadmap | 6 阶段任务拆解 | 了解全局计划 | [scaffold-roadmap.md](scaffold-roadmap.md) |
-| adr | 28 个架构决策记录 | 找技术选型理由 | [adr.md](adr.md) |
+| adr | 30 个架构决策记录 | 找技术选型理由 | [adr.md](adr.md) |
 | prd | 产品需求 [只读] | 了解产品定位 | [prd.md](prd.md) |
 
 ## 5. 代码地图（机器索引）
@@ -61,7 +61,6 @@
 | 文档 | 用途 | 何时读 | 链接 |
 |------|------|--------|------|
 | 项目驾驶舱 | 当前进度+所有阶段+健康度 | 任何会话启动时 | [specs/.state-card.md](specs/.state-card.md) |
-| 施工历史档案 | 已 Accept 变更的归档详情 | 查历史决策 | [specs/changes/.history.md](specs/changes/.history.md) |
 | 文档地图（机器索引）| 全文搜索 / 模糊查询 | 按关键词找文档 | 用 `doc-map-manager` 技能（ChromaDB 向量）|
 
 ---
@@ -69,4 +68,3 @@
 > **不复制任何 doc 内容**（INV-INDEX-02）— 本表仅作入口，事实唯一源在各文件。
 > **大小**: ≤10KB（INV-INDEX-01）| **CI 检查**: `scripts/check-index-size.ps1`
 > **维护**: 任何新模块/契约更新 → 本表对应行 +1（每行 ~300 bytes，增量 ≤0.5KB）
-> **索引范围**: 21 独立文档（1 ARCH + 13 modules + 2 CODEMAPS + 1 adr + 1 prd + 1 standards + 1 test-plan + 1 scaffold-roadmap = 21）

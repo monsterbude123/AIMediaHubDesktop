@@ -1,23 +1,17 @@
 // src/shared/stores/diagnosticStore.ts
-// Phase B: 诊断反馈 Zustand Store — 环形缓冲 + 去重 + 问题管理 + 源健康配置
+// 诊断 Zustand Store — 问题管理 + 源健康配置 + 连通性数据
 //
-// ponytail: Zustand persist, ringBuffer FIFO 20, dedupMap 50上限 3s窗口 | 触发条件: 诊断子系统扩展 | 添加日期: 2026-07-23
+// 单一来源: 反馈环形缓冲/去重由 `src/support/feedback.ts` 模块级 state 维护
+// 权威源: docs/specs/changes/00-03-diagnostic/contracts/store-contracts.md
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { FeedbackIncident } from '@/support/feedback';
 import type { DiagnosticIssue } from '@/types/diagnostic';
 import type { SourceHealthMap } from '@shared/types/sourceHealth';
 import {
   DEFAULT_SOURCE_HEALTH_CONFIG,
   validateSourceHealthConfig,
 } from '@shared/types/sourceHealthConfig';
-
-// ── 常量 ──
-
-const RING_BUFFER_CAPACITY = 20;
-const DEDUP_MAP_MAX = 50;
-const DEDUP_WINDOW_MS = 3000;
 
 // ── SH-CONFIG 约束 (tasks.md B1.7) ──
 
@@ -72,10 +66,6 @@ function validateShConfig(
 // ── Store 接口 ──
 
 export interface DiagnosticState {
-  // 反馈环形缓冲
-  ringBuffer: FeedbackIncident[];
-  dedupMap: Map<string, number>;
-
   // 诊断问题
   issues: DiagnosticIssue[];
   selectedIssueId: string | null;
@@ -89,11 +79,6 @@ export interface DiagnosticState {
   connectivity: SourceHealthMap;
   connectivityCheckedAt: string | null;
   connectivityError: string | null;
-
-  // Actions — 环形缓冲
-  pushFeedbackEntry: (entry: FeedbackIncident) => void;
-  isDup: (key: string) => boolean;
-  gcDedupMap: () => void;
 
   // Actions — 配置
   setThresholdMs: (ms: number) => void;
@@ -113,35 +98,11 @@ export interface DiagnosticState {
   clearResolved: () => void;
 }
 
-// ── 去重 Map 持久化辅助 ──
-
-function serializeMap(map: Map<string, number>): Record<string, number> {
-  const obj: Record<string, number> = {};
-  for (const [k, v] of map) {
-    obj[k] = v;
-  }
-  return obj;
-}
-
-function deserializeMap(obj: unknown): Map<string, number> {
-  const map = new Map<string, number>();
-  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-    for (const [k, v] of Object.entries(obj as Record<string, number>)) {
-      if (typeof v === 'number') {
-        map.set(k, v);
-      }
-    }
-  }
-  return map;
-}
-
 // ── Store 实现 ──
 
 export const useDiagnosticStore = create<DiagnosticState>()(
   persist(
     (set, get) => ({
-      ringBuffer: [],
-      dedupMap: new Map(),
       issues: [],
       selectedIssueId: null,
       sourceHealthThresholdMs: DEFAULT_SOURCE_HEALTH_CONFIG.sourceHealthThresholdMs,
@@ -150,59 +111,6 @@ export const useDiagnosticStore = create<DiagnosticState>()(
       connectivity: {} as SourceHealthMap,
       connectivityCheckedAt: null,
       connectivityError: null,
-
-      // ── 环形缓冲 ──
-
-      pushFeedbackEntry: (entry: FeedbackIncident): void => {
-        const { ringBuffer } = get();
-        const next = [...ringBuffer, entry];
-        // FIFO 淘汰
-        if (next.length > RING_BUFFER_CAPACITY) {
-          next.shift();
-        }
-        set({ ringBuffer: next });
-      },
-
-      isDup: (key: string): boolean => {
-        const { dedupMap } = get();
-        const lastTime = dedupMap.get(key);
-        if (lastTime !== undefined && Date.now() - lastTime < DEDUP_WINDOW_MS) {
-          return true;
-        }
-        // 标记当前时间
-        const next = new Map(dedupMap);
-        next.set(key, Date.now());
-        // 上限保护
-        if (next.size > DEDUP_MAP_MAX) {
-          let oldestKey = '';
-          let oldestTime = Infinity;
-          for (const [k, t] of next) {
-            if (t < oldestTime) {
-              oldestTime = t;
-              oldestKey = k;
-            }
-          }
-          if (oldestKey) {
-            next.delete(oldestKey);
-          }
-        }
-        set({ dedupMap: next });
-        return false;
-      },
-
-      gcDedupMap: (): void => {
-        const { dedupMap } = get();
-        const now = Date.now();
-        const next = new Map(dedupMap);
-        for (const [k, t] of next) {
-          if (now - t > 5000) {
-            next.delete(k);
-          }
-        }
-        if (next.size !== dedupMap.size) {
-          set({ dedupMap: next });
-        }
-      },
 
       // ── 配置（带 SH-CONFIG 约束校验）──
 
@@ -335,7 +243,7 @@ export const useDiagnosticStore = create<DiagnosticState>()(
           };
         }
       }),
-      // 仅持久化配置字段（环形缓冲和问题列表不持久化）
+      // 仅持久化配置字段（问题列表和连通性数据不持久化）
       partialize: (state) => ({
         sourceHealthThresholdMs: state.sourceHealthThresholdMs,
         sourceHealthCheckIntervalMs: state.sourceHealthCheckIntervalMs,
@@ -361,8 +269,6 @@ export const useDiagnosticStore = create<DiagnosticState>()(
 
 export function __resetDiagnosticStoreForTest(): void {
   useDiagnosticStore.setState({
-    ringBuffer: [],
-    dedupMap: new Map(),
     issues: [],
     selectedIssueId: null,
     sourceHealthThresholdMs: DEFAULT_SOURCE_HEALTH_CONFIG.sourceHealthThresholdMs,

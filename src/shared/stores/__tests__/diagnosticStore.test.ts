@@ -1,22 +1,9 @@
 // src/shared/stores/__tests__/diagnosticStore.test.ts
-// TDD: diagnosticStore — ringBuffer FIFO, dedupMap, SH-CONFIG 约束, persist
+// TDD: diagnosticStore — SH-CONFIG 约束, 问题管理, 连通性, persist
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useDiagnosticStore, __resetDiagnosticStoreForTest } from '../diagnosticStore';
-import type { FeedbackIncident } from '@/support/feedback';
-
-function makeIncident(overrides: Partial<FeedbackIncident> = {}): FeedbackIncident {
-  return {
-    timestamp: new Date().toISOString(),
-    level: 'error',
-    source: 'api',
-    method: 'GET',
-    url: '/api/test',
-    status: 503,
-    message: 'Test error',
-    ...overrides,
-  };
-}
+import type { SourceHealthMap } from '@shared/types/sourceHealth';
 
 function makeIssue(overrides: Record<string, unknown> = {}) {
   return {
@@ -33,88 +20,6 @@ function makeIssue(overrides: Record<string, unknown> = {}) {
 describe('diagnosticStore', () => {
   beforeEach(() => {
     __resetDiagnosticStoreForTest();
-  });
-
-  // ── ringBuffer 测试 ──
-
-  it('pushFeedbackEntry 正常推入单条', () => {
-    const store = useDiagnosticStore.getState();
-    store.pushFeedbackEntry(makeIncident());
-
-    expect(useDiagnosticStore.getState().ringBuffer).toHaveLength(1);
-    expect(useDiagnosticStore.getState().ringBuffer[0].message).toBe('Test error');
-  });
-
-  it('pushFeedbackEntry FIFO 淘汰 — 超过 20 条 shift 最旧', () => {
-    const store = useDiagnosticStore.getState();
-    // 推入 25 条
-    for (let i = 0; i < 25; i++) {
-      store.pushFeedbackEntry(makeIncident({ message: `msg-${i}` }));
-    }
-
-    const buffer = useDiagnosticStore.getState().ringBuffer;
-    expect(buffer).toHaveLength(20);
-    // 前 5 条被淘汰
-    expect(buffer[0].message).toBe('msg-5');
-    expect(buffer[19].message).toBe('msg-24');
-  });
-
-  it('ringBuffer 保持 capacity=20', () => {
-    const store = useDiagnosticStore.getState();
-    for (let i = 0; i < 50; i++) {
-      store.pushFeedbackEntry(makeIncident());
-    }
-    expect(useDiagnosticStore.getState().ringBuffer).toHaveLength(20);
-  });
-
-  // ── dedupMap 测试 ──
-
-  it('isDup 首次调用返回 false', () => {
-    expect(useDiagnosticStore.getState().isDup('GET:/api/test:503')).toBe(false);
-  });
-
-  it('isDup 3s 窗口内重复返回 true', () => {
-    const store = useDiagnosticStore.getState();
-    store.isDup('GET:/api/test:503');
-    // 立即再次调用
-    expect(useDiagnosticStore.getState().isDup('GET:/api/test:503')).toBe(true);
-  });
-
-  it('isDup 不同 key 不冲突', () => {
-    const store = useDiagnosticStore.getState();
-    store.isDup('GET:/api/a:503');
-    expect(useDiagnosticStore.getState().isDup('POST:/api/b:500')).toBe(false);
-  });
-
-  it('dedupMap 上限 50 条时淘汰最旧', () => {
-    const store = useDiagnosticStore.getState();
-    // 推入 55 个不同 key
-    for (let i = 0; i < 55; i++) {
-      store.isDup(`GET:/api/test:${i}`);
-    }
-    // Map 不应超过 50
-    const dedupMap = useDiagnosticStore.getState().dedupMap;
-    expect(dedupMap.size).toBeLessThanOrEqual(50);
-    // 最旧的 key 应被淘汰
-    expect(dedupMap.has('GET:/api/test:0')).toBe(false);
-  });
-
-  it('gcDedupMap 清除超过 5s 的条目', () => {
-    const store = useDiagnosticStore.getState();
-    // 手动设置一个过期条目
-    const dedupMap = new Map(store.dedupMap);
-    dedupMap.set('GET:/api/old:500', Date.now() - 6000);
-    useDiagnosticStore.setState({ dedupMap });
-
-    store.gcDedupMap();
-    expect(useDiagnosticStore.getState().dedupMap.has('GET:/api/old:500')).toBe(false);
-  });
-
-  it('gcDedupMap 保留 5s 内的条目', () => {
-    const store = useDiagnosticStore.getState();
-    store.isDup('GET:/api/fresh:200');
-    store.gcDedupMap();
-    expect(useDiagnosticStore.getState().dedupMap.has('GET:/api/fresh:200')).toBe(true);
   });
 
   // ── 配置 SH-CONFIG 约束 ──
@@ -185,14 +90,22 @@ describe('diagnosticStore', () => {
   });
 
   it('persist partialize 仅含配置字段', () => {
-    // 通过 Zustand persist 内部机制，partialize 的输出只应含配置
+    // 通过 Zustand persist 的 getOptions API 访问 partialize
     const state = useDiagnosticStore.getState();
-    const partialized = (useDiagnosticStore as unknown as {
-      persist?: { partialize?: (s: unknown) => unknown };
-    }).persist?.partialize?.(state);
-    // persist 中间件在创建时就已配置 partialize，此处测试部分逻辑的语义
-    expect(state.sourceHealthThresholdMs).toBeDefined();
-    expect(state.ringBuffer).toHaveLength(0);
+    const persistApi = (
+      useDiagnosticStore as unknown as {
+        persist?: { getOptions?: () => { partialize?: (s: unknown) => unknown } };
+      }
+    ).persist;
+    const partialized = persistApi?.getOptions?.().partialize?.(state);
+    expect(partialized).toBeDefined();
+    const p = partialized as Record<string, unknown>;
+    expect(p.sourceHealthThresholdMs).toBeDefined();
+    expect(p.sourceHealthCheckIntervalMs).toBeDefined();
+    expect(p.sourceHealthDiagCooldownMs).toBeDefined();
+    // 运行时态字段不参与持久化
+    expect(p.issues).toBeUndefined();
+    expect(p.connectivity).toBeUndefined();
   });
 
   // ── 问题管理 ──
@@ -245,7 +158,18 @@ describe('diagnosticStore', () => {
   // ── 连通性 ──
 
   it('setConnectivity 设置连通性数据', () => {
-    const data = { axum: 'healthy' as const, scanner: 'idle' as const, db: 'healthy' as const };
+    const data: SourceHealthMap = {
+      axum: 'healthy',
+      scanner: 'idle',
+      db: 'healthy',
+      asset: 'healthy',
+      plugin: 'healthy',
+      aigc: 'healthy',
+      http: 'healthy',
+      diagnostic: 'healthy',
+      sse: 'healthy',
+      workbench: 'healthy',
+    };
     useDiagnosticStore.getState().setConnectivity(data);
     const state = useDiagnosticStore.getState();
     expect(state.connectivity.axum).toBe('healthy');

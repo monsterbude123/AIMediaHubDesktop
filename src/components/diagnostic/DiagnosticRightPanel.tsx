@@ -4,11 +4,9 @@
 
 import { X, Maximize2, FileText } from 'lucide-react';
 import type { DiagnosticIssue } from '@/types/diagnostic';
-import type { SourceHealthMap } from '@shared/types/sourceHealth';
 
 export interface DiagnosticRightPanelProps {
   issue: DiagnosticIssue | null;
-  connectivity: SourceHealthMap | null;
   isLoading?: boolean;
   onClose?: () => void;
   onRetry?: (source: string) => void;
@@ -24,7 +22,6 @@ const SEVERITY_CONFIG: Record<string, { label: string; color: string; borderColo
 
 export function DiagnosticRightPanel({
   issue,
-  connectivity,
   isLoading = false,
   onClose,
   onRetry,

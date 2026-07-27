@@ -1,7 +1,6 @@
 // DiagnosticBottomTab — BottomPanel 诊断 Tab 内容
 // Phase C5: 三个子 Tab: "实时日志" / "问题(N)" / "事件"
 
-import { useState } from 'react';
 import { Circle } from 'lucide-react';
 import type { DiagnosticIssue } from '@/types/diagnostic';
 
@@ -16,11 +15,6 @@ const LEVEL_ICON_CONFIG: Record<string, { color: string; label: string }> = {
   error: { color: 'text-destructive', label: 'ERROR' },
   warning: { color: 'text-[#F59E0B]', label: 'WARN' },
   info: { color: 'text-[#3B82F6]', label: 'INFO' },
-};
-
-const BADGE_COLOR_MAP: Record<string, string> = {
-  error: '#EF4444',
-  info: '#3B82F6',
 };
 
 export function DiagnosticBottomTab({

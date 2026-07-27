@@ -18,8 +18,6 @@ import { _resetForTest, peekRecentIncidents } from '@/support/feedback';
 import {
   normalizeApiError,
   reportApiError,
-  reportReactError,
-  reportUnhandledRejection,
 } from '@/support/feedbackNotifier';
 
 function makeApiError(overrides: Partial<ConstructorParameters<typeof ApiRequestError>[0]> = {}) {

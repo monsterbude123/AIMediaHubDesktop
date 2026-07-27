@@ -11,6 +11,7 @@ import { useLayoutStore } from '@shared/stores/layoutStore';
 import { useWorkbenchStore } from '@shared/stores/workbenchStore';
 import { useModuleRegistryStore } from '@shared/stores/moduleRegistryStore';
 import { usePanelStore } from '@shared/stores/panelStore';
+import type { BottomPanelTab } from '@shared/types/workbench';
 
 const ActivityBar = lazy(() => import('./ActivityBar'));
 const Sidebar = lazy(() => import('./Sidebar'));
@@ -156,7 +157,7 @@ function DesktopShell() {
             visible={rightPanelVisible}
             width={rightPanelWidth}
             onClose={toggleRightPanel}
-            onResize={(w) => {}} // ponytail: resize 由 ResizeHandle 统一管理
+            onResize={(_w) => {}} // ponytail: resize 由 ResizeHandle 统一管理
           />
         </Suspense>
         )}

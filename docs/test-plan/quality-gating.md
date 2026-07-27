@@ -91,11 +91,11 @@ wildcard_enum_match_arm = "deny"
 }
 ```
 
-#### L1-AppConfig 5 控件单测要求（10-app-shell 增量 C12/C13 — 2026-07-07）
+#### L1-AppConfig 5 控件单测要求（00-02-app-shell 增量 C12/C13 — 2026-07-07）
 
 > 适用范围：`src/components/settings/SettingItem.tsx` 的 5 控件分支。
 > 工件路径：`src/components/settings/__tests__/SettingItem.test.tsx`（7 个测试）。
-> 契约来源：`docs/modules/10-app-shell.md` §6.6（4 Store 隔离 + 严格 action 边界）+ Zustand 5 文档 § useShallow。
+> 契约来源：`docs/modules/00-02-app-shell.md` §6.6（4 Store 隔离 + 严格 action 边界）+ Zustand 5 文档 § useShallow。
 
 | # | 控件 | 验证点 | 校验失败处理 | 路径 |
 |---|------|--------|-------------|------|
@@ -123,7 +123,7 @@ wildcard_enum_match_arm = "deny"
 | 循环依赖检查 | `cargo tree --invert` | 无循环 |
 | 设计原则检查 | 人工 Code Review | 对照原则清单逐条通过 |
 
-#### L2-AppConfig 持久化集成测试（10-app-shell 增量 C12/C13 — 2026-07-07）
+#### L2-AppConfig 持久化集成测试（00-02-app-shell 增量 C12/C13 — 2026-07-07）
 
 > 适用范围：`useAppConfigStore` 持久化与跨标签页同步集成测试。
 > 工件路径：`src/__tests__/integration/appConfig.persist.test.ts`（7 个测试）。
@@ -182,7 +182,7 @@ wildcard_enum_match_arm = "deny"
 
 ### L3-DIAG BottomPanel 问题 Tab 后端（增量 — 2026-07-10）
 
-> **来源**: `docs/modules/18-diagnostic-issues-api.md`（2026-07-10 Archive 迁移）+ 15 消费方契约  
+> **来源**: `docs/modules/00-03-diagnostic.md`（2026-07-10 Archive 迁移）+ 消费方契约  
 > **实施状态**: 📐 Plan + Closure-Define 完成（待 Implement）  
 > **验收路径**: src-tauri/src/api/diagnostic.rs + src/services/diagnostic.rs
 
@@ -192,7 +192,7 @@ wildcard_enum_match_arm = "deny"
 | SQLite 持久化 | `diagnostic_issues` 1 表 + 2 索引 + 9 列 | V-DIAG-DB-01 (3 用例：插入/查询/索引使用 explain query plan) |
 | emit 公共 API | `services::diagnostic::emit_diagnostic_issue()` 不阻塞 | V-DIAG-EMIT-01 (5 用例：4 source 覆盖 / level 枚举 / context_json 序列化 / 异步非阻塞) |
 | ZIP 导出 | meta.json + incidents.json + logs.txt LIMIT 10000 + 单文件 ≤ 1MB | V-DIAG-EXPORT-01 (3 用例：3 文件齐全 / LIMIT 应用 / 1MB 截断) |
-| 消费方契约零回流 | 15-bottom-panel-problems 路由/字段/错误码 100% 对齐 18 字面契约 | V-DIAG-CONSUMER-01 (1 用例：grep 比对 15 引用与 18 字面契约) |
+| 消费方契约零回流 | 03-06-bottom-panel-problems 路由/字段/错误码 100% 对齐 18 字面契约 | V-DIAG-CONSUMER-01 (1 用例：grep 比对 15 引用与 18 字面契约) |
 
 **L3 验收标准**: 5 维度全部 PASS + 16 用例 100% 通过 + 0 严重 DRIFT + 4 端点零回流 15 消费方契约
 

@@ -13,8 +13,13 @@ export interface ApiClientConfig {
 }
 
 // ponytail: 默认 baseUrl 仅作为 local dev 回退，生产由调用方通过 constructor 注入 | 触发条件: API 基础地址变更 | 添加日期: 2026-07-05
+const DEFAULT_BASE_URL: string =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL)
+    ? import.meta.env.VITE_API_BASE_URL
+    : 'http://127.0.0.1:18080/api/v1';
+
 const DEFAULT_CONFIG: ApiClientConfig = {
-  baseUrl: 'http://127.0.0.1:18080/api/v1',
+  baseUrl: DEFAULT_BASE_URL,
   timeout: 30000,
   pluginId: null,
 };

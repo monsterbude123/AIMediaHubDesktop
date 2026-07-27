@@ -192,7 +192,7 @@ interface ModuleRegistryState {
 
 ## 6. recentItemsStore（ADDED）
 
-> 原型要求：00-foundation §3.1 `recentItemsStore` — 最近打开资产列表
+> 原型要求：00-01-foundation §3.1 `recentItemsStore` — 最近打开资产列表
 
 ```typescript
 interface RecentItemsState {
@@ -229,7 +229,7 @@ interface RecentItem {
 | healthy/idle/unhealthy 三态 | ✅ | — |
 | cooldown / firstSeenIdleAtMs 幂等 | ✅ | — |
 
-### 7.2 useDiagnosticIssues（ADDED — 原型 02-diagnostic 要求）
+### 7.2 useDiagnosticIssues（ADDED — 原型 00-03-diagnostic 要求）
 
 ```typescript
 interface UseDiagnosticIssuesReturn {
@@ -260,7 +260,7 @@ function useDiagnosticIssues(options?: {
 | refresh / clear / disconnect / reconnect | ✅ | — |
 | SSE 重连 3 次 + backoff | ✅ | — |
 
-### 7.4 useProblemsStore（MODIFIED — 原型 06-bottom-panel 要求）
+### 7.4 useProblemsStore（MODIFIED — 原型 03-06-bottom-panel 要求）
 
 ```typescript
 interface ProblemsState {
@@ -292,12 +292,12 @@ interface ProblemsState {
 | 现状 | 位置 | 评估 |
 |------|------|------|
 | `useTaskPlatformSortStore` | `src/stores/taskPlatformSortStore.ts` | ✅ 已实现 |
-| viewMode / module / sortBy / filter / groupBy | ✅ | 原型 05-queue-platform 要求全部覆盖 |
+| viewMode / module / sortBy / filter / groupBy | ✅ | 原型 03-05-queue-platform 要求全部覆盖 |
 | persist + v1→v2 迁移 | ✅ | — |
 
 ---
 
-## 8. Store 通信规则（不变 — 来自 prototypes/01-app-shell §Store 间通信规则）
+## 8. Store 通信规则（不变 — 来自 prototypes/00-02-app-shell §Store 间通信规则）
 
 | 方向 | 机制 | 规则 |
 |------|------|------|

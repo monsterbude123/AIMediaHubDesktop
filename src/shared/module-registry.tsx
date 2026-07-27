@@ -207,7 +207,7 @@ const MODULE_DEFS: ModuleDef[] = [
     name: '系统设置',
     icon: 'Settings',
     order: 999,
-    component: React.lazy(() => import('@/pages/SettingsPage')),
+    component: React.lazy(() => import('@/pages/SystemSettingsPage')),
   },
 ];
 

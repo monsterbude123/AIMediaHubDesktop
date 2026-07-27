@@ -5,11 +5,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingItem } from '../SettingItem';
-import {
-  useAppConfigStore,
-  __resetAppConfigForTest,
-  type SettingItemDef,
-} from '@shared/stores/appConfigStore';
+import { useAppConfigStore, __resetAppConfigForTest, type SettingItemDef } from '@shared/stores/appConfigStore';
+
+vi.mock('@shared/api/config', () => ({
+  getConfig: vi.fn().mockResolvedValue({ key: '', value: '' }),
+  setConfig: vi.fn().mockResolvedValue(undefined),
+  getConfigBulk: vi.fn().mockResolvedValue([]),
+  setConfigBulk: vi.fn().mockResolvedValue(undefined),
+}));
 
 describe('SettingItem — 5 控件分支', () => {
   beforeEach(() => {

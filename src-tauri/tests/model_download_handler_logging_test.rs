@@ -110,7 +110,9 @@ async fn t23d_handler_emits_tracing_events() {
     let broadcaster = create_shared_broadcaster();
     let layer = LogsLayer::new(buffer.clone(), broadcaster);
     let _guard = tracing::subscriber::set_default(
-        tracing_subscriber::registry().with(layer),
+        tracing_subscriber::registry()
+            .with(tracing_subscriber::filter::LevelFilter::INFO)
+            .with(layer),
     );
 
     let (state, _root) = make_test_state().await;

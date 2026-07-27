@@ -45,7 +45,7 @@ export default function App() {
         <Route element={<AppShell />}>
           {/* ★ 默认路由：重定向到 workbench */}
           <Route path="/" element={<Navigate to="/workbench" replace />} />
-          <Route path="/workbench" element={<div />} />
+          <Route path="/workbench" element={<ErrorBoundary key="workbench"><WelcomePage /></ErrorBoundary>} />
           {/* ★ 09-model-management Phase C UI 接入：路由 + ModelsPage 命名导入（workbenchStore.openModule('models') 跳转目标） */}
           <Route path="/models" element={<ErrorBoundary key="models"><ModelsPage /></ErrorBoundary>} />
           {/* ★ 保留：诊断测试页面 */}

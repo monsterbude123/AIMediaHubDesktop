@@ -3,14 +3,17 @@
 // 与 contracts/domain-models.md §9 AppConfig 对齐
 // 与 contracts/validation-rules.md §X 字段级验证规则表对齐
 //
+// 00-04-system-settings: 持久化从 localStorage 改为 /api/v1/config 后端
+//
 // 设计要点：
 // 1. 纯 TypeScript 校验（不依赖 zod，避免引入新依赖）
-// 2. 持久化：Zustand persist → localStorage 'aigc-app-config-v1'
-// 3. 路径 API：getSetting('ui.theme') / setSetting('ui.theme', 'dark')
-// 4. 细粒度订阅：subscribeSetting('ui.theme', cb) 在该设置变更时触发
+// 2. 持久化: /api/v1/config REST API (system_settings 表)
+// 3. 路径 API: getSetting('ui.theme') / setSetting('ui.theme', 'dark') → 保持兼容
+// 4. 细粒度订阅: subscribeSetting('ui.theme', cb) 在该设置变更时触发
+// 5. 跨标签页同步: W3C StorageEvent → reloadFromApi（4 边界处理）
+// 6. localStorage 残留数据不污染 (spec.md REQ-4 scenario)
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 import {
   E_CONFIG_SETTING_ID_INVALID,
   E_CONFIG_THEME_INVALID,
@@ -26,6 +29,8 @@ import {
 } from '@shared/errors/codes';
 // 19-source-health-monitor: 源健康度配置 migrate 校验（clamp + 步长圆整 + 整体降级）
 import { validateSourceHealthConfig } from '@shared/types/sourceHealthConfig';
+// 00-04-system-settings: Config API client
+import { getConfig as apiGetConfig, setConfig as apiSetConfig } from '@shared/api/config';
 
 // ── 类型定义 ──
 
@@ -132,7 +137,6 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
       fontSize: 14,
     },
     diagnostic: {
-      // 19-source-health-monitor: 与 contracts/domain-models.md §2.2 + validation-rules §1 字面一致
       sourceHealthThresholdMs: 30000,
       sourceHealthCheckIntervalMs: 5000,
       sourceHealthDiagCooldownMs: 60000,
@@ -144,14 +148,10 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
 // ── 设置项路径注册表（白名单） ──
 
 interface SettingMeta {
-  /** 字段类型 */
   type: 'enum' | 'boolean' | 'number';
-  /** 合法取值（仅 type=enum） */
   options?: string[];
-  /** 范围（仅 type=number） */
   min?: number;
   max?: number;
-  /** 字段错误码（仅 type=number 范围越界时使用） */
   outOfRangeCode?: string;
 }
 
@@ -189,12 +189,11 @@ const SETTING_REGISTRY: Record<string, SettingMeta> = {
     max: 32,
     outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE,
   },
-  // ── 19-source-health-monitor: 源健康度配置 (contracts/domain-models.md §2.2) ──
   'diagnostic.sourceHealthThresholdMs': {
     type: 'number',
     min: 5000,
     max: 300000,
-    outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE, // 复用 out-of-range 错误码
+    outOfRangeCode: E_CONFIG_FONT_SIZE_OUT_OF_RANGE,
   },
   'diagnostic.sourceHealthCheckIntervalMs': {
     type: 'number',
@@ -329,13 +328,89 @@ function notifySubscribers(path: string, value: unknown): void {
       try {
         sub.callback(value);
       } catch (err) {
-        // 订阅者异常不阻塞其他订阅者
         if (typeof console !== 'undefined') {
           console.error(`[appConfigStore] subscriber for "${path}" threw:`, err);
         }
       }
     }
   });
+}
+
+// ── JSON 值序列化/反序列化 ──
+
+/** 将 JS 值序列化为 JSON 字符串（用于存入 API） */
+function serializeValue(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+/** 将 API 返回的 JSON 字符串反序列化为 JS 值 */
+function deserializeValue(raw: string): unknown {
+  return JSON.parse(raw);
+}
+
+// ── 跨标签页同步常量（前置声明，setSetting 与 storage event 处理器共用） ──
+
+const SYNC_STORAGE_KEY = 'settings:broadcast';
+
+interface SettingsBroadcastPayload {
+  changedKey: string;
+  newValue: string;
+  operation: 'set' | 'delete';
+  timestamp: string;
+}
+
+// ── 从 API 恢复配置 ──
+
+/** 需要持久化的 key 列表 */
+const PERSISTED_KEYS = Object.keys(SETTING_REGISTRY);
+
+/**
+ * 从 API 加载所有持久化配置，合并到 ContainerConfig。
+ * API 无数据的 key 使用默认值。
+ */
+async function loadConfigFromApi(): Promise<ContainerConfig> {
+  let container: ContainerConfig = { ...DEFAULT_APP_CONFIG.container };
+
+  // 并行加载所有持久化配置
+  await Promise.allSettled(
+    PERSISTED_KEYS.map(async (key) => {
+      try {
+        const item = await apiGetConfig(key);
+        const value = deserializeValue(item.value);
+        const meta = SETTING_REGISTRY[key];
+        if (!meta) return;
+
+        // 校验类型
+        if (meta.type === 'enum' && typeof value === 'string' && meta.options?.includes(value)) {
+          container = setValueAtPath(container, key, value);
+        } else if (meta.type === 'boolean' && typeof value === 'boolean') {
+          container = setValueAtPath(container, key, value);
+        } else if (meta.type === 'number' && typeof value === 'number') {
+          // 边界校验
+          if ((meta.min === undefined || value >= meta.min) &&
+              (meta.max === undefined || value <= meta.max)) {
+            container = setValueAtPath(container, key, value);
+          }
+        }
+      } catch {
+        // API 404 / 网络错误 → 使用默认值，静默
+      }
+    }),
+  );
+
+  // diagnostic 段额外校验
+  if (container.diagnostic) {
+    const validated = validateSourceHealthConfig({
+      sourceHealthThresholdMs: container.diagnostic.sourceHealthThresholdMs,
+      sourceHealthCheckIntervalMs: container.diagnostic.sourceHealthCheckIntervalMs,
+      sourceHealthDiagCooldownMs: container.diagnostic.sourceHealthDiagCooldownMs,
+    });
+    if (validated.ok) {
+      container.diagnostic = validated.value;
+    }
+  }
+
+  return container;
 }
 
 // ── Store 接口 ──
@@ -350,14 +425,14 @@ export interface AppConfigState {
   getSetting: <T = unknown>(path: string) => T;
 
   /**
-   * 写入设置值。
+   * 写入设置值（同步更新本地状态 + 异步 PUT 到 API）。
    * @throws {Error} E_CONFIG_SETTING_ID_INVALID — 路径不存在或格式不合法
    * @throws {Error} E_CONFIG_THEME_INVALID / E_CONFIG_BOOLEAN_INVALID / E_CONFIG_*_OUT_OF_RANGE — 值越界
    */
   setSetting: <T = unknown>(path: string, value: T) => void;
 
-  /** 重置所有设置为默认值（contributions 不重置） */
-  resetAll: () => void;
+  /** 重置所有设置为默认值（contributions 不重置），并同步到 API */
+  resetAll: () => Promise<void>;
 
   /**
    * 订阅指定设置的变更。
@@ -369,36 +444,60 @@ export interface AppConfigState {
   ) => () => void;
 
   // === ModuleConfigContribution 协议 ===
-  /** 注册业务模块贡献的配置。重复注册抛 E_CONFIG_MODULE_DUPLICATE */
   registerContribution: (contribution: ModuleConfigContribution) => void;
-  /** 注销业务模块贡献的配置。模块不存在静默忽略 */
   unregisterContribution: (moduleId: string) => void;
+
+  /** 从 API 重新加载配置（跨标签页同步入口） */
+  reloadFromApi: () => Promise<void>;
 }
 
 // ── Store 实现 ──
 
-export const useAppConfigStore = create<AppConfigState>()(
-  persist(
-    (set, get) => ({
-      config: DEFAULT_APP_CONFIG,
+export const useAppConfigStore = create<AppConfigState>()((set, get) => ({
+  config: DEFAULT_APP_CONFIG,
 
-      getSetting: <T = unknown>(path: string): T => {
-        validateSettingId(path);
-        const value = getValueAtPath(get().config.container, path);
-        return value as T;
+  getSetting: <T = unknown>(path: string): T => {
+    validateSettingId(path);
+    const value = getValueAtPath(get().config.container, path);
+    return value as T;
+  },
+
+  setSetting: <T = unknown>(path: string, value: T): void => {
+    validateSettingId(path);
+    validateSettingValue(path, value);
+
+    // 记录旧值用于 API 失败回滚（F5）
+    const previousValue = getValueAtPath(get().config.container, path);
+
+    // 同步更新本地状态（optimistic）
+    set((state) => ({
+      config: {
+        ...state.config,
+        container: setValueAtPath(state.config.container, path, value),
       },
+    }));
 
-      setSetting: <T = unknown>(path: string, value: T): void => {
-        validateSettingId(path);
-        validateSettingValue(path, value);
-        set((state) => ({
-          config: {
-            ...state.config,
-            container: setValueAtPath(state.config.container, path, value),
-          },
-        }));
+    // 异步持久化到 API；失败时回滚到 previousValue
+    const jsonValue = serializeValue(value);
+    apiSetConfig(path, jsonValue)
+      .then(() => {
+        // 持久化成功：写入 localStorage 广播信号（用于跨标签页 storage event 同步）
+        if (typeof window !== 'undefined') {
+          try {
+            const broadcastPayload: SettingsBroadcastPayload = {
+              changedKey: path,
+              newValue: jsonValue,
+              operation: 'set',
+              timestamp: new Date().toISOString(),
+            };
+            window.localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(broadcastPayload));
+          } catch {
+            // localStorage 不可用（隐私模式、配额耗尽）→ 静默，不影响主功能
+          }
+        }
+
+        // F5 修复: 持久化成功后再通知订阅者 + 派发 app-config:change 事件
         notifySubscribers(path, value);
-        // 派发 app-config:change 事件（与 events.md §X 对齐）
         if (typeof window !== 'undefined') {
           try {
             window.dispatchEvent(
@@ -410,26 +509,29 @@ export const useAppConfigStore = create<AppConfigState>()(
             // 静默
           }
         }
-      },
-
-      resetAll: (): void => {
+      })
+      .catch((err) => {
+        // F5: API 失败 → 回滚乐观更新 + 通知订阅者
+        if (typeof console !== 'undefined') {
+          console.error(`[appConfigStore] setSetting "${path}" API failed, rolling back:`, err);
+        }
         set((state) => ({
           config: {
-            ...DEFAULT_APP_CONFIG,
-            contributions: state.config.contributions, // contributions 不重置
+            ...state.config,
+            container: setValueAtPath(state.config.container, path, previousValue),
           },
         }));
-        // 通知所有订阅者（值已变回默认）
-        Object.keys(SETTING_REGISTRY).forEach((path) => {
-          const value = getValueAtPath(DEFAULT_APP_CONFIG.container, path);
-          notifySubscribers(path, value);
-        });
+        notifySubscribers(path, previousValue);
+
+        // F5 修复: 回滚时也派发 app-config:change 事件，带 rolledBack: true
         if (typeof window !== 'undefined') {
           try {
             window.dispatchEvent(
-              new CustomEvent('app-config:reset', {
+              new CustomEvent('app-config:change', {
                 detail: {
-                  scope: 'all',
+                  id: path,
+                  value: previousValue,
+                  rolledBack: true,
                   timestamp: new Date().toISOString(),
                 },
               }),
@@ -438,220 +540,233 @@ export const useAppConfigStore = create<AppConfigState>()(
             // 静默
           }
         }
-      },
+      });
+  },
 
-      subscribeSetting: <T = unknown>(
-        path: string,
-        callback: (value: T) => void,
-      ): (() => void) => {
-        const id = ++subscriberIdCounter;
-        subscribers.set(id, { path, callback: callback as (value: unknown) => void });
-        return () => {
-          subscribers.delete(id);
-        };
+  resetAll: (): Promise<void> => {
+    // F5 修复: 同步重置 state（用户即时反馈），异步持久化到 API
+    set((state) => ({
+      config: {
+        ...DEFAULT_APP_CONFIG,
+        contributions: state.config.contributions,
       },
+    }));
 
-      registerContribution: (contribution: ModuleConfigContribution): void => {
-        const state = get();
-        if (state.config.contributions[contribution.moduleId]) {
-          throw makeConfigError(
-            E_CONFIG_MODULE_DUPLICATE,
-            `Module "${contribution.moduleId}" has already contributed config`,
-          );
-        }
-        set((s) => ({
-          config: {
-            ...s.config,
-            contributions: {
-              ...s.config.contributions,
-              [contribution.moduleId]: contribution,
-            },
-          },
-        }));
-        if (typeof window !== 'undefined') {
-          try {
-            window.dispatchEvent(
-              new CustomEvent('module-config:contribute', {
-                detail: {
-                  moduleId: contribution.moduleId,
-                  itemCount: contribution.items.length,
-                  timestamp: new Date().toISOString(),
-                },
-              }),
-            );
-          } catch {
-            // 静默
-          }
-        }
-      },
+    // 异步持久化所有 key 到默认值；任一失败不影响本地状态回滚
+    const persistPromises = PERSISTED_KEYS.map((key) => {
+      const defaultValue = getValueAtPath(DEFAULT_APP_CONFIG.container, key);
+      return apiSetConfig(key, JSON.stringify(defaultValue));
+    });
 
-      unregisterContribution: (moduleId: string): void => {
-        set((s) => {
-          if (!s.config.contributions[moduleId]) return s;
-          const next = { ...s.config.contributions };
-          delete next[moduleId];
-          return {
-            config: {
-              ...s.config,
-              contributions: next,
-            },
-          };
-        });
-        if (typeof window !== 'undefined') {
-          try {
-            window.dispatchEvent(
-              new CustomEvent('module-config:uncontribute', {
-                detail: { moduleId, timestamp: new Date().toISOString() },
-              }),
-            );
-          } catch {
-            // 静默
-          }
-        }
-      },
-    }),
-    {
-      name: 'aigc-app-config-v1',
-      storage: createJSONStorage(() => localStorage),
-      // 仅持久化 container 段（contributions 在运行时注册，无需持久化）
-      partialize: (state) => ({ config: { container: state.config.container } }),
-      // 反序列化时合并默认值，防止旧版本缺失字段
-      merge: (persisted, current) => {
-        const persistedAny = persisted as Partial<AppConfigState> | undefined;
-        const persistedContainer =
-          (persistedAny?.config as AppConfig | undefined)?.container;
-        return {
-          ...current,
-          config: {
-            ...DEFAULT_APP_CONFIG,
-            ...(persistedAny?.config ?? {}),
-            container: {
-              ...DEFAULT_APP_CONFIG.container,
-              ...(persistedContainer ?? {}),
-              ui: { ...DEFAULT_APP_CONFIG.container.ui, ...(persistedContainer?.ui ?? {}) },
-              workbench: {
-                ...DEFAULT_APP_CONFIG.container.workbench,
-                ...(persistedContainer?.workbench ?? {}),
-              },
-              editor: {
-                ...DEFAULT_APP_CONFIG.container.editor,
-                ...(persistedContainer?.editor ?? {}),
-              },
-              // 19-source-health-monitor: 新增 diagnostic 段（缺失字段用 DEFAULT 填充 — INV-SHC-04）
-              // 持久化时校验（SH-CONFIG-001/002：任何字段越界/NaN/负数 → 整体降级为 DEFAULT）
-              diagnostic: (() => {
-                const raw = {
-                  sourceHealthThresholdMs: persistedContainer?.diagnostic?.sourceHealthThresholdMs,
-                  sourceHealthCheckIntervalMs: persistedContainer?.diagnostic?.sourceHealthCheckIntervalMs,
-                  sourceHealthDiagCooldownMs: persistedContainer?.diagnostic?.sourceHealthDiagCooldownMs,
-                };
-                const validated = validateSourceHealthConfig(raw);
-                return validated.ok
-                  ? validated.value
-                  : DEFAULT_APP_CONFIG.container.diagnostic;
-              })(),
-            },
-            contributions:
-              (persistedAny?.config as AppConfig | undefined)?.contributions ?? {},
-          },
-        };
-      },
-    },
-  ),
-);
-
-// ── 跨标签页同步 ──
-// T29 (2026-07-07): 监听 window 'storage' 事件，当其他标签页修改 localStorage 时同步更新本标签的 store
-// 仅同步 container 段（contributions 由各标签页独立注册）
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key !== 'aigc-app-config-v1' || !e.newValue) return;
-    try {
-      const parsed = JSON.parse(e.newValue);
-      const persistedContainer = parsed?.state?.config?.container;
-      if (!persistedContainer) return;
-      // 合并默认值（防旧版本缺字段）
-      useAppConfigStore.setState((s) => ({
-        config: {
-          ...s.config,
-          container: {
-            ...DEFAULT_APP_CONFIG.container,
-            ...persistedContainer,
-            ui: { ...DEFAULT_APP_CONFIG.container.ui, ...(persistedContainer.ui ?? {}) },
-            workbench: {
-              ...DEFAULT_APP_CONFIG.container.workbench,
-              ...(persistedContainer.workbench ?? {}),
-            },
-            editor: {
-              ...DEFAULT_APP_CONFIG.container.editor,
-              ...(persistedContainer.editor ?? {}),
-            },
-            // 19-source-health-monitor: 跨标签同步 diagnostic 段（同样走 migrate 校验）
-            diagnostic: (() => {
-              const raw = {
-                sourceHealthThresholdMs: persistedContainer.diagnostic?.sourceHealthThresholdMs,
-                sourceHealthCheckIntervalMs: persistedContainer.diagnostic?.sourceHealthCheckIntervalMs,
-                sourceHealthDiagCooldownMs: persistedContainer.diagnostic?.sourceHealthDiagCooldownMs,
-              };
-              const validated = validateSourceHealthConfig(raw);
-              return validated.ok
-                ? validated.value
-                : DEFAULT_APP_CONFIG.container.diagnostic;
-            })(),
-          },
-        },
-      }));
-      if (typeof console !== 'undefined') {
-        console.info('[appConfigStore] cross-tab sync applied');
+    return Promise.allSettled(persistPromises).then((results) => {
+      const failed = results.filter((r) => r.status === 'rejected');
+      if (failed.length > 0 && typeof console !== 'undefined') {
+        console.warn(
+          `[appConfigStore] resetAll: ${failed.length}/${PERSISTED_KEYS.length} keys failed to persist to API`,
+        );
       }
-    } catch (err) {
-      if (typeof console !== 'undefined') {
-        console.warn('[appConfigStore] cross-tab sync parse failed:', err);
+
+      // 通知所有订阅者（使用重置后的值）
+      PERSISTED_KEYS.forEach((path) => {
+        const value = getValueAtPath(DEFAULT_APP_CONFIG.container, path);
+        notifySubscribers(path, value);
+      });
+
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(
+            new CustomEvent('app-config:reset', {
+              detail: { scope: 'all', timestamp: new Date().toISOString() },
+            }),
+          );
+        } catch {
+          // 静默
+        }
+      }
+    });
+  },
+
+  subscribeSetting: <T = unknown>(
+    path: string,
+    callback: (value: T) => void,
+  ): (() => void) => {
+    const id = ++subscriberIdCounter;
+    subscribers.set(id, { path, callback: callback as (value: unknown) => void });
+    return () => {
+      subscribers.delete(id);
+    };
+  },
+
+  registerContribution: (contribution: ModuleConfigContribution): void => {
+    const state = get();
+    if (state.config.contributions[contribution.moduleId]) {
+      throw makeConfigError(
+        E_CONFIG_MODULE_DUPLICATE,
+        `Module "${contribution.moduleId}" has already contributed config`,
+      );
+    }
+    set((s) => ({
+      config: {
+        ...s.config,
+        contributions: {
+          ...s.config.contributions,
+          [contribution.moduleId]: contribution,
+        },
+      },
+    }));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('module-config:contribute', {
+            detail: {
+              moduleId: contribution.moduleId,
+              itemCount: contribution.items.length,
+              timestamp: new Date().toISOString(),
+            },
+          }),
+        );
+      } catch {
+        // 静默
       }
     }
-  });
+  },
+
+  unregisterContribution: (moduleId: string): void => {
+    set((s) => {
+      if (!s.config.contributions[moduleId]) return s;
+      const next = { ...s.config.contributions };
+      delete next[moduleId];
+      return {
+        config: { ...s.config, contributions: next },
+      };
+    });
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('module-config:uncontribute', {
+            detail: { moduleId, timestamp: new Date().toISOString() },
+          }),
+        );
+      } catch {
+        // 静默
+      }
+    }
+  },
+
+  reloadFromApi: async (): Promise<void> => {
+    try {
+      const container = await loadConfigFromApi();
+      set((state) => ({
+        config: { ...state.config, container },
+      }));
+      // 通知所有订阅者
+      PERSISTED_KEYS.forEach((path) => {
+        const value = getValueAtPath(container, path);
+        notifySubscribers(path, value);
+      });
+    } catch (err) {
+      if (typeof console !== 'undefined') {
+        console.error('[appConfigStore] reloadFromApi failed:', err);
+      }
+    }
+  },
+}));
+
+// ── 初始化：从 API 加载配置 ──
+
+if (typeof window !== 'undefined') {
+  // 忽略 localStorage 旧数据（spec.md REQ-4: localStorage 残留数据不污染）
+  loadConfigFromApi()
+    .then((container) => {
+      useAppConfigStore.setState((state) => ({
+        config: { ...state.config, container },
+      }));
+    })
+    .catch((err) => {
+      if (typeof console !== 'undefined') {
+        console.warn('[appConfigStore] init from API failed, using defaults:', err);
+      }
+    });
+}
+
+// ── 跨标签页同步 ──
+// 00-04-system-settings (B2): 使用 W3C StorageEvent 实现跨标签页同步
+// 权威源: docs/specs/changes/00-04-system-settings/contracts/event-contracts.md §1-§4
+//
+// 流程：
+//   1. 本标签页 setSetting → 乐观更新 + PUT /api/v1/config/{key} + localStorage 广播
+//   2. 其他标签页通过 window 'storage' 事件接收广播信号
+//   3. 4 边界处理：key 不匹配 / null / 非法 JSON / payload 缺字段
+//   4. 合法信号触发 reloadFromApi() → react-query invalidation → UI 反映新值
+//
+// 关键差异（vs BroadcastChannel）：W3C storage 事件是浏览器原生，
+//   同一 storage 区域下的不同标签页无需显式 channel 名称，浏览器自动派发。
+
+if (typeof window !== 'undefined') {
+  const handleStorageEvent = (event: StorageEvent) => {
+    // 边界 1: 非 settings 域 → 忽略
+    if (event.key !== SYNC_STORAGE_KEY) return;
+    // 边界 2: null → 忽略（localStorage.removeItem 信号，不是同步信号）
+    if (event.newValue === null) return;
+    // 边界 3: 非法 JSON → 静默忽略
+    let payload: SettingsBroadcastPayload;
+    try {
+      payload = JSON.parse(event.newValue) as SettingsBroadcastPayload;
+    } catch {
+      if (typeof console !== 'undefined') {
+        console.warn('[appConfigStore] storage sync: invalid JSON, ignored');
+      }
+      return;
+    }
+    // 边界 4: payload 结构校验
+    if (!payload.changedKey || !payload.timestamp || !payload.operation) {
+      if (typeof console !== 'undefined') {
+        console.warn('[appConfigStore] storage sync: incomplete payload, ignored');
+      }
+      return;
+    }
+
+    if (typeof console !== 'undefined') {
+      console.info('[appConfigStore] cross-tab sync: key=', payload.changedKey, 'op=', payload.operation);
+    }
+
+    // 触发 reloadFromApi() 拉取最新值（避免回环：同标签页不会触发 storage 事件）
+    useAppConfigStore.getState().reloadFromApi();
+  };
+
+  window.addEventListener('storage', handleStorageEvent);
 }
 
 // ── Selectors ──
 
-/** 直接读取 useAppConfigStore 中 ui 段（容器配置） */
 export function selectUIConfig(state: AppConfigState): UIConfig {
   return state.config.container.ui;
 }
 
-/** 直接读取 useAppConfigStore 中 workbench 段（容器配置） */
 export function selectWorkbenchConfig(state: AppConfigState): WorkbenchConfig {
   return state.config.container.workbench;
 }
 
-/** 直接读取 useAppConfigStore 中 editor 段（容器配置） */
 export function selectEditorConfig(state: AppConfigState): EditorConfig {
   return state.config.container.editor;
 }
 
-/** 获取诊断模块开关状态 */
 export function selectDiagnosticEnabled(state: AppConfigState): boolean {
   return state.config.container.ui.diagnosticModuleEnabled;
 }
 
-/** 19-source-health-monitor: 获取源健康度配置（3 字段） */
 export function selectDiagnosticHealthConfig(
   state: AppConfigState,
 ): DiagnosticHealthConfig {
   return state.config.container.diagnostic;
 }
 
-/** 获取所有 contributions 数组 */
 export function selectContributions(state: AppConfigState): ModuleConfigContribution[] {
   return Object.values(state.config.contributions);
 }
 
 // ── 工具：用于测试重置 ──
 
-/**
- * 完全重置 Store 到默认状态（包括 contributions 和所有订阅者）。
- * 仅供测试 / 调试使用。
- */
 export function __resetAppConfigForTest(): void {
   useAppConfigStore.setState({
     config: {
@@ -663,5 +778,4 @@ export function __resetAppConfigForTest(): void {
   subscriberIdCounter = 0;
 }
 
-// 抑制「未使用」警告（这些常量在外部被消费时不会触发）
 export { E_CONFIG_SETTING_ID_INVALID, E_CONFIG_THEME_INVALID, E_CONFIG_BOOLEAN_INVALID, E_CONFIG_CATEGORY_INVALID, E_CONFIG_CONTROL_INVALID };

@@ -51,6 +51,7 @@ export function HealthCard({
       data-status={status}
       onClick={onClick}
       disabled={!isClickable}
+      aria-label={`${label} 健康状态 ${STATUS_TEXT_MAP[status]}`}
       className="flex flex-col gap-1.5 p-3 rounded-md border bg-card text-left transition-colors hover:bg-accent"
       style={borderColor ? { borderColor } : { borderColor: 'var(--color-border)' }}
     >

@@ -186,8 +186,9 @@ describe('MSW diagnostic handlers (4 端点集成测试)', () => {
         'amh-diagnostic-test.zip',
       );
       const blob = await res.blob();
-      expect(blob).toBeInstanceOf(Blob);
+      // ponytail: 跨环境 Blob 检查不用 instanceof，改用属性验证 | 添加日期: 2026-07-25
       expect(blob.type).toBe('application/zip');
+      expect(blob.size).toBeGreaterThan(0);
     });
 
     it('空 store 返回 404', async () => {

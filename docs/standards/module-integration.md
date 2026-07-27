@@ -148,8 +148,8 @@ export function registerAllModules(): void {
 | `tags` | B | TagsModule | DimensionTree + AutoRules | TagDetailPanel | 2026-07-21 | 26-ui-redesign T6: 完整 TagsTable + DimensionTree + TagDetail |
 | `plugins` | B | PluginManager | — | — | 2026-07-06 | 插件管理已实现，无 sidebar |
 | `diagnostic` | N/A | 独立路由 `/diagnostic-test` | — | — | — | 不接入 Workbench |
-| `aigc` | — | 未实现 | — | — | — | 待 modules/06-aigc-capabilities.md |
-| `comfyui` | — | 未实现 | — | — | — | 待 modules/07-comfyui-integration.md |
+| `aigc` | — | 未实现 | — | — | — | 待 modules/03-04-aigc-capabilities.md |
+| `comfyui` | — | 未实现 | — | — | — | 待 modules/03-03-comfyui.md |
 | `models` | B | ModelsPage | ModelSidebar | ModelDetailRightPanel | 2026-07-21 | 26-ui-redesign T7: 已建 Sidebar + RightPanel 组件 |
 
 ---

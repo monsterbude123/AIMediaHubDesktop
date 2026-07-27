@@ -48,7 +48,7 @@ pub fn generate_target_path(
 
     // 2) filename sanitize: 非法字符 → _
     let safe_filename = sanitize_filename(filename);
-    if safe_filename.is_empty() {
+    if safe_filename.is_empty() || safe_filename.chars().all(|c| c == '_') {
         return Err(format!("filename is empty after sanitization: '{filename}'"));
     }
 

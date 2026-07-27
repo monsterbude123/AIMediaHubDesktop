@@ -2,7 +2,7 @@
 
 > **项目级标准**: 本文件从 01-scaffold-foundation 和 26-ui-redesign 实现中提炼而来（2026-07-23）— 事实唯一源，所有引用应指向本文件
 > **目的**: 所有 UI 组件的 Props 定义、CSS 令牌、测试、Store 使用的统一规范，防止模式漂移
-> **适用范围**: 全部前端模块（00-foundation, 01-layout, 02-diagnostic, 03-asset, 04-model, 05-queue, 06-bottom-panel...）
+> **适用范围**: 全部前端模块（00-01-foundation, 01-layout, 00-03-diagnostic, 03-asset, 04-model, 05-queue, 03-06-bottom-panel...）
 > **创建日期**: 2026-07-23
 
 ---
@@ -27,7 +27,7 @@
 ### 1.3 代码示例
 
 ```typescript
-// src/components/00-foundation/QuickActionCard.tsx
+// src/components/00-01-foundation/QuickActionCard.tsx
 // ✅ 正确: Props 显式导出 + 零 Store import
 
 import type { LucideIcon } from 'lucide-react';
@@ -50,7 +50,7 @@ export function QuickActionCard({ icon: Icon, title, description, onClick }: Qui
 }
 ```
 
-> 完整源码: `src/components/00-foundation/QuickActionCard.tsx` (30 行)。Props 接口与 `docs/specs/contracts/component-props.md` §6.3 完全一致。
+> 完整源码: `src/components/00-01-foundation/QuickActionCard.tsx` (30 行)。Props 接口与 `docs/specs/contracts/component-props.md` §6.3 完全一致。
 
 ---
 
@@ -93,7 +93,7 @@ export function QuickActionCard({ icon: Icon, title, description, onClick }: Qui
 />
 ```
 
-> 正例来源: `src/components/00-foundation/ActivityBarIcon.tsx` 第 28-32 行，全程使用 `bg-accent` / `text-primary` / `text-muted-foreground` / `hover:bg-hover`。
+> 正例来源: `src/components/00-01-foundation/ActivityBarIcon.tsx` 第 28-32 行，全程使用 `bg-accent` / `text-primary` / `text-muted-foreground` / `hover:bg-hover`。
 
 ---
 
@@ -143,7 +143,7 @@ describe('{NN}-{name} components — Contract: 合法 Props 不抛异常', () =>
 | getByRole / getByText | 验证渲染产出存在 |
 | vi.fn() | 回调 Props 必须传 mock |
 
-> 参考: `src/components/00-foundation/__tests__/contract.test.tsx` — 9 个组件逐一验证，含 loading/empty/error 三态覆盖。
+> 参考: `src/components/00-01-foundation/__tests__/contract.test.tsx` — 9 个组件逐一验证，含 loading/empty/error 三态覆盖。
 
 ---
 
@@ -200,9 +200,9 @@ describe('layoutStore — Persist', () => {
 
 > 5 态矩阵定义 → `docs/specs/contracts/interaction-states.md` §1。
 
-### 5.2 00-foundation 5 态对照
+### 5.2 00-01-foundation 5 态对照
 
-| 状态 | 00-foundation 对应 | 测试文件 |
+| 状态 | 00-01-foundation 对应 | 测试文件 |
 |------|-------------------|---------|
 | Default | NavLink 非 active: `text-sidebar-foreground` | `NavLink.test.tsx` L24-28 |
 | Hover | QuickActionCard hover: `hover:border-primary/30 hover:bg-accent` | `QuickActionCard.test.tsx` (CSS class 声明) |
@@ -223,7 +223,7 @@ describe('layoutStore — Persist', () => {
 Hover 状态: 如无法用 jsdom 模拟，至少验证 className 包含对应 Tailwind hover: 前缀
 ```
 
-> 00-foundation 组件测试文件列表: `ActivityBarIcon.test.tsx`, `NavLink.test.tsx`, `QuickActionCard.test.tsx`, `WelcomeHeader.test.tsx`, `RecentItemsList.test.tsx`, `RecentItem.test.tsx`, `QuickStartTips.test.tsx`, `EmptyState.test.tsx`, `ConnectionStatus.test.tsx`, `contract.test.tsx`。
+> 00-01-foundation 组件测试文件列表: `ActivityBarIcon.test.tsx`, `NavLink.test.tsx`, `QuickActionCard.test.tsx`, `WelcomeHeader.test.tsx`, `RecentItemsList.test.tsx`, `RecentItem.test.tsx`, `QuickStartTips.test.tsx`, `EmptyState.test.tsx`, `ConnectionStatus.test.tsx`, `contract.test.tsx`。
 
 ---
 
@@ -439,7 +439,7 @@ function MyComponent(props: MyComponentProps) {
 | 设计令牌契约 | `docs/specs/contracts/design-tokens.md` | CSS 令牌权威源 |
 | Store 契约 | `docs/specs/contracts/store-contracts.md` | Store 接口权威源 |
 | 模块接入标准 | `docs/standards/module-integration.md` | 同目录平行标准 |
-| 00-插件系统模块 | `docs/modules/00-plugin-system.md` §9 | 组件接入模式 |
+| 00-插件系统模块 | `docs/modules/03-01-plugin-system.md` §9 | 组件接入模式 |
 
 ---
 
@@ -461,7 +461,7 @@ function MyComponent(props: MyComponentProps) {
 
 ## §12 诊断模块专属模式
 
-> **来源**: 02-diagnostic 模块实现（2026-07-23）— 诊断子系统沉淀的模式，可复用于其他监控/运维类模块。
+> **来源**: 00-03-diagnostic 模块实现（2026-07-23）— 诊断子系统沉淀的模式，可复用于其他监控/运维类模块。
 > **适用场景**: 健康检测面板、配置管理、SSE 实时监控、错误反馈
 
 ### 12.1 ErrorBoundary 两层模式

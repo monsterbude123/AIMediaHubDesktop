@@ -11,13 +11,13 @@
 
 | 模块 | 默认 (Default) | 悬停 (Hover) | 激活 (Active) | 空态 (Empty) | 错误 (Error) |
 |------|:---:|:---:|:---:|:---:|:---:|
-| **01-app-shell** | ActivityBar 图标 `text-muted-foreground`、Sidebar `w-64` 展开、RightPanel 可见、BottomPanel `h-36` 展开 | 图标 `bg-hover`、ResizeHandle hover `bg-primary`、Tab hover `text-foreground` | 图标 `text-primary` + 左竖条、Tab `border-t-2 border-primary`、NavLink `bg-sidebar-accent` | Welcome 页面空态：模块注册表空 → TriangleAlert + "暂无可用模块" | 模块加载失败 → Tab 红色 + alert-triangle 图标 |
-| **00-foundation** | Welcome 内容完整（页头+快速操作卡片+最近打开+快速开始） | QuickActionCard hover: `border-primary/30` + `bg-accent` | NavLink active: `bg-sidebar-accent` | 无最近打开 → 整块隐藏；无模块 → EmptyState | 模块注册表超时(>10s) → EmptyState + "重新加载" 按钮 |
-| **02-diagnostic** | HealthGrid 6 张卡片 green dot、MetricCard 4 列、ToolButton 可用 | 卡片 hover 浅背景、ToolButton hover 亮色 | 选中卡片 → RightPanel 加载问题详情 | 无诊断问题 → "暂无诊断问题" 居中 | API 503 → "无法加载日志" + 重试按钮 |
+| **00-02-app-shell** | ActivityBar 图标 `text-muted-foreground`、Sidebar `w-64` 展开、RightPanel 可见、BottomPanel `h-36` 展开 | 图标 `bg-hover`、ResizeHandle hover `bg-primary`、Tab hover `text-foreground` | 图标 `text-primary` + 左竖条、Tab `border-t-2 border-primary`、NavLink `bg-sidebar-accent` | Welcome 页面空态：模块注册表空 → TriangleAlert + "暂无可用模块" | 模块加载失败 → Tab 红色 + alert-triangle 图标 |
+| **00-01-foundation** | Welcome 内容完整（页头+快速操作卡片+最近打开+快速开始） | QuickActionCard hover: `border-primary/30` + `bg-accent` | NavLink active: `bg-sidebar-accent` | 无最近打开 → 整块隐藏；无模块 → EmptyState | 模块注册表超时(>10s) → EmptyState + "重新加载" 按钮 |
+| **00-03-diagnostic** | HealthGrid 6 张卡片 green dot、MetricCard 4 列、ToolButton 可用 | 卡片 hover 浅背景、ToolButton hover 亮色 | 选中卡片 → RightPanel 加载问题详情 | 无诊断问题 → "暂无诊断问题" 居中 | API 503 → "无法加载日志" + 重试按钮 |
 | **03-asset** | Gallery 网格 5 列、AssetCard 默认 `bg-card border-border` | 卡片 hover overlay `opacity-100`、列表行 hover `bg-accent` | 卡片选中 `border-primary ring-1`、行选中 `bg-elevated ring-1` | 7 种空态（见 §3）→ 居中图标+文案+CTA | 缩略图失败 → 占位图标；API 超时 → "加载超时" + 重试 |
 | **04-model** | ModelGrid 4 列、ModelCard 默认、Sidebar TypeTree 展开 | 卡片 hover overlay + 详情按钮、ImportDropZone DragOver: `border-primary` | 卡片选中 → RightPanel 加载详情、NavLink active | 无模型 → 扫描按钮 + ImportDropZone 居中放大 | 扫描失败 → 跳过文件 + StatGrid.failed +1；下载失败 → 重试 3 次 |
 | **05-queue** | TaskList 分组（进行中/排队中/已完成/失败）、TaskCard 按状态渲染 | 卡片 hover 浅背景、StatusBar ViewSwitcher hover | 选中任务 → 绿色左边框 + RightPanel 加载详情 | 无活动任务 → "暂无活动任务" 居中 | SSE 断连 → SseReconnectBanner 黄色滑入 + 3 次自动重连 |
-| **06-bottom-panel** | BottomTab 5 个（logs/terminal/output/problems/queue）、LogList 虚拟滚动 | Tab hover 亮色、LogRow hover `bg-[#1E2430]/50`、DragHandle hover `bg-[#22C55E]` | Tab active: `border-b-2 border-primary`、LogRow selected: `bg-accent/20 border-l-2 border-accent` | 日志空: "暂无日志记录" 居中；任务空: "暂无活动任务" | SSE 断连 → 4 变体横幅（黄色/蓝色/绿色/红色） |
+| **03-06-bottom-panel** | BottomTab 5 个（logs/terminal/output/problems/queue）、LogList 虚拟滚动 | Tab hover 亮色、LogRow hover `bg-[#1E2430]/50`、DragHandle hover `bg-[#22C55E]` | Tab active: `border-b-2 border-primary`、LogRow selected: `bg-accent/20 border-l-2 border-accent` | 日志空: "暂无日志记录" 居中；任务空: "暂无活动任务" | SSE 断连 → 4 变体横幅（黄色/蓝色/绿色/红色） |
 
 ---
 
@@ -64,7 +64,7 @@
 | `Ctrl+A` | 全选 (批量模式) | `batchMode = true` |
 | `Escape` | 退出批量模式 / 关闭 Lightbox | `batchMode = true` 或 Lightbox 打开 |
 
-### 4.2 诊断（02-diagnostic）
+### 4.2 诊断（00-03-diagnostic）
 
 | 快捷键 | 行为 |
 |--------|------|
@@ -72,7 +72,7 @@
 | `Ctrl+Shift+E` | 导出诊断报告 |
 | `Escape` | 关闭问题详情 |
 
-### 4.3 底部面板（06-bottom-panel）
+### 4.3 底部面板（03-06-bottom-panel）
 
 | 快捷键 | 行为 |
 |--------|------|
@@ -149,9 +149,9 @@
 | 1 | 无资产（首次使用） | 03-asset | `FolderOpen` 64px | "添加挂载点" primary |
 | 2 | 有挂载点未扫描 | 03-asset | `ScanSearch` 64px | "扫描" primary |
 | 3 | 搜索无结果 | 03-asset | `SearchX` 64px | "清除搜索" link |
-| 4 | 无模块注册 | 00-foundation | `TriangleAlert` 48px | "重新加载" outline |
-| 5 | 无最近打开 | 00-foundation | 组件隐藏 | — |
-| 6 | 无诊断问题 | 02-diagnostic | `FileText` | 无操作 |
+| 4 | 无模块注册 | 00-01-foundation | `TriangleAlert` 48px | "重新加载" outline |
+| 5 | 无最近打开 | 00-01-foundation | 组件隐藏 | — |
+| 6 | 无诊断问题 | 00-03-diagnostic | `FileText` | 无操作 |
 | 7 | 无活动任务 | 05-queue | `Clock` | — |
-| 8 | 日志为空 | 06-bottom-panel | — | "暂无日志记录" |
+| 8 | 日志为空 | 03-06-bottom-panel | — | "暂无日志记录" |
 | 9 | 模型为空（首次） | 04-model | scanner + ImportDropZone | 扫描/拖拽 |

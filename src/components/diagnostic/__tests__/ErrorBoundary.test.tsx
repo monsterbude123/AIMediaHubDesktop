@@ -2,12 +2,13 @@
 // TDD: ErrorBoundary — route/global 级渲染/崩溃 fallback/复制诊断状态机
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ErrorBoundary } from '../ErrorBoundary';
 
 // ── 辅助: 会抛错的组件 ──
 
-function Thrower({ message = 'Test crash' }: { message?: string }) {
+function Thrower({ message = 'Test crash' }: { message?: string }): React.JSX.Element {
   throw new Error(message);
 }
 

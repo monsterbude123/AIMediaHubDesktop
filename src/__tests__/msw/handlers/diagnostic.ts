@@ -98,10 +98,8 @@ export const diagnosticHandlers = [
       );
     }
     // 简化为返回空 zip（实际测试不解析内容）
-    const zip = new Blob([new Uint8Array([0x50, 0x4b, 0x05, 0x06])], {
-      type: 'application/zip',
-    });
-    return new HttpResponse(zip, {
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x05, 0x06]);
+    return HttpResponse.arrayBuffer(zipBytes.buffer, {
       headers: {
         'Content-Type': 'application/zip',
         'Content-Disposition': 'attachment; filename="amh-diagnostic-test.zip"',

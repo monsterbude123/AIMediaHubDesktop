@@ -1,118 +1,140 @@
 // src/__tests__/integration/appConfig.persist.test.ts
 // T29 — appConfigStore 持久化集成测试
 // 验证:
-//   1. setSetting 后刷新页面（重新构造 store），配置保持
-//   2. storage 事件触发跨标签同步
-//   3. resetAll 后 localStorage 同步更新
+//   1. setSetting 后 API 收到 PUT 请求（不再是 localStorage 写入）
+//   2. storage 事件触发跨标签同步（通过 @shared/api/config 重新读取）
+//   3. resetAll 后所有 key 通过 API 恢复默认值
+//
+// F3 修复: 持久化已从 localStorage 迁移到 /api/v1/config 后端
+//   - 废弃 STORAGE_KEY = 'aigc-app-config-v1'
+//   - 改为 mock @shared/api/config 路径
+//   - 跨标签页同步的 storage 事件 key 改为 'settings:broadcast'（SettingsBroadcastPayload 格式）
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
+import { getConfig as apiGetConfig, setConfig as apiSetConfig } from '@shared/api/config';
+
+vi.mock('@shared/api/config', () => ({
+  getConfig: vi.fn(),
+  setConfig: vi.fn(),
+  deleteConfig: vi.fn(),
+  bulkSetConfig: vi.fn(),
+}));
+
+const mockedApiGetConfig = vi.mocked(apiGetConfig);
+const mockedApiSetConfig = vi.mocked(apiSetConfig);
+
+const SYNC_STORAGE_KEY = 'settings:broadcast';
 
 describe('appConfig.persist (Integration)', () => {
   beforeEach(() => {
-    localStorage.clear();
-    vi.resetModules();
+    // 重置 mock：默认 API 成功
+    mockedApiGetConfig.mockReset();
+    mockedApiSetConfig.mockReset();
+    mockedApiSetConfig.mockResolvedValue({ key: '', value: '', updated_at: '' });
+    mockedApiGetConfig.mockRejectedValue(new Error('not found'));
   });
 
   afterEach(() => {
-    localStorage.clear();
+    // 无需清理 localStorage（不再用 localStorage 持久化）
   });
 
-  it('setSetting 后立即写入 localStorage', async () => {
+  it('setSetting("ui.theme", "dark") 后 API 收到 PUT 请求（带 JSON 序列化值）', async () => {
     const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
     __resetAppConfigForTest();
 
-    act(() => {
+    await act(async () => {
       useAppConfigStore.getState().setSetting('ui.theme', 'dark');
+      // 等待 microtask
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
-    const raw = localStorage.getItem('aigc-app-config-v1');
-    expect(raw).not.toBeNull();
-    const parsed = JSON.parse(raw!);
-    expect(parsed.state.config.container.ui.theme).toBe('dark');
+    // 验证 API 被调用（而非 localStorage）
+    expect(mockedApiSetConfig).toHaveBeenCalledWith('ui.theme', JSON.stringify('dark'));
   });
 
-  it('setSetting("workbench.sidebarWidth", 350) 后 localStorage 含 350', async () => {
+  it('setSetting("workbench.sidebarWidth", 350) 后 API 收到 PUT 请求', async () => {
     const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
     __resetAppConfigForTest();
 
-    act(() => {
+    await act(async () => {
       useAppConfigStore.getState().setSetting('workbench.sidebarWidth', 350);
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
-    const raw = localStorage.getItem('aigc-app-config-v1');
-    const parsed = JSON.parse(raw!);
-    expect(parsed.state.config.container.workbench.sidebarWidth).toBe(350);
+    expect(mockedApiSetConfig).toHaveBeenCalledWith('workbench.sidebarWidth', JSON.stringify(350));
   });
 
-  it('resetAll 后 localStorage 恢复默认值', async () => {
+  it('resetAll 后 API 收到所有 PERSISTED_KEYS 的 PUT 请求（默认值）', async () => {
     const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
     __resetAppConfigForTest();
 
-    act(() => {
-      useAppConfigStore.getState().setSetting('ui.theme', 'dark');
-      useAppConfigStore.getState().setSetting('workbench.sidebarWidth', 350);
+    await act(async () => {
+      await useAppConfigStore.getState().resetAll();
     });
 
-    act(() => {
-      useAppConfigStore.getState().resetAll();
-    });
+    // 验证所有持久化 key 都被 PUT 默认值
+    const calls = mockedApiSetConfig.mock.calls;
+    expect(calls.length).toBeGreaterThanOrEqual(9); // PERSISTED_KEYS 数量
 
-    const raw = localStorage.getItem('aigc-app-config-v1');
-    const parsed = JSON.parse(raw!);
-    expect(parsed.state.config.container.ui.theme).toBe('system');
-    expect(parsed.state.config.container.workbench.sidebarWidth).toBe(260);
+    // 验证 ui.theme 被重置为 'system'
+    const themeCall = calls.find((c) => c[0] === 'ui.theme');
+    expect(themeCall).toBeDefined();
+    expect(themeCall![1]).toBe(JSON.stringify('system'));
   });
 
-  it('storage 事件 → 跨标签同步 store 状态', async () => {
-    const mod1 = await import('@/shared/stores/appConfigStore');
-    mod1.__resetAppConfigForTest();
+  it('storage 事件（SettingsBroadcastPayload 合法）→ 触发 reloadFromApi', async () => {
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
 
-    // 模拟另一标签页修改 localStorage 后派发 storage 事件
-    const otherTabValue = JSON.stringify({
-      state: {
-        config: {
-          container: {
-            ui: { theme: 'dark', diagnosticModuleEnabled: true },
-            workbench: { sidebarWidth: 350, bottomPanelHeight: 200, mobileBreakpoint: 768 },
-            editor: { fontSize: 16 },
-          },
-        },
-      },
-      version: 0,
+    // 1. 模拟另一标签页写入 localStorage 广播信号
+    const broadcastPayload = {
+      changedKey: 'ui.theme',
+      newValue: JSON.stringify('dark'),
+      operation: 'set' as const,
+      timestamp: new Date().toISOString(),
+    };
+
+    // 2. Mock API 在 reloadFromApi 时返回 dark
+    mockedApiGetConfig.mockImplementation(async (key: string) => {
+      if (key === 'ui.theme') {
+        return { key, value: JSON.stringify('dark'), updated_at: '' };
+      }
+      throw new Error('not found');
     });
 
-    act(() => {
+    // 3. 派发 storage 事件
+    await act(async () => {
       window.dispatchEvent(
         new StorageEvent('storage', {
-          key: 'aigc-app-config-v1',
-          newValue: otherTabValue,
+          key: SYNC_STORAGE_KEY,
+          newValue: JSON.stringify(broadcastPayload),
           oldValue: null,
           storageArea: localStorage,
         }),
       );
+      // 等待 reloadFromApi 的 microtask
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
-    // 本 store 应已同步
-    const theme = mod1.useAppConfigStore.getState().getSetting<string>('ui.theme');
-    const width = mod1.useAppConfigStore.getState().getSetting<number>('workbench.sidebarWidth');
-    const fontSize = mod1.useAppConfigStore.getState().getSetting<number>('editor.fontSize');
-
+    // 4. 验证 reloadFromApi 被触发，store 同步到 dark
+    const theme = useAppConfigStore.getState().getSetting<string>('ui.theme');
     expect(theme).toBe('dark');
-    expect(width).toBe(350);
-    expect(fontSize).toBe(16);
   });
 
-  it('storage 事件：newValue 为空（清空 localStorage）→ 静默忽略', async () => {
-    const mod1 = await import('@/shared/stores/appConfigStore');
-    mod1.__resetAppConfigForTest();
+  it('storage 事件：newValue 为 null（清空 localStorage）→ 静默忽略', async () => {
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
 
-    const originalTheme = mod1.useAppConfigStore.getState().getSetting<string>('ui.theme');
+    const originalTheme = useAppConfigStore.getState().getSetting<string>('ui.theme');
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(
         new StorageEvent('storage', {
-          key: 'aigc-app-config-v1',
+          key: SYNC_STORAGE_KEY,
           newValue: null,
           oldValue: null,
           storageArea: localStorage,
@@ -121,19 +143,19 @@ describe('appConfig.persist (Integration)', () => {
     });
 
     // 主题保持不变
-    expect(mod1.useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
+    expect(useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
   });
 
   it('storage 事件：JSON 解析失败 → 静默忽略', async () => {
-    const mod1 = await import('@/shared/stores/appConfigStore');
-    mod1.__resetAppConfigForTest();
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
 
-    const originalTheme = mod1.useAppConfigStore.getState().getSetting<string>('ui.theme');
+    const originalTheme = useAppConfigStore.getState().getSetting<string>('ui.theme');
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(
         new StorageEvent('storage', {
-          key: 'aigc-app-config-v1',
+          key: SYNC_STORAGE_KEY,
           newValue: 'invalid json {{{',
           oldValue: null,
           storageArea: localStorage,
@@ -141,26 +163,52 @@ describe('appConfig.persist (Integration)', () => {
       );
     });
 
-    expect(mod1.useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
+    expect(useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
   });
 
   it('storage 事件：key 不匹配 → 静默忽略', async () => {
-    const mod1 = await import('@/shared/stores/appConfigStore');
-    mod1.__resetAppConfigForTest();
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
 
-    const originalTheme = mod1.useAppConfigStore.getState().getSetting<string>('ui.theme');
+    const originalTheme = useAppConfigStore.getState().getSetting<string>('ui.theme');
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(
         new StorageEvent('storage', {
           key: 'some-other-key',
-          newValue: JSON.stringify({ state: { config: { container: { ui: { theme: 'dark' } } } } }),
+          newValue: JSON.stringify({ changedKey: 'ui.theme', newValue: '"dark"', operation: 'set', timestamp: '2026-01-01' }),
           oldValue: null,
           storageArea: localStorage,
         }),
       );
     });
 
-    expect(mod1.useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
+    expect(useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
+  });
+
+  it('storage 事件：payload 缺字段 → 静默忽略', async () => {
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
+
+    const originalTheme = useAppConfigStore.getState().getSetting<string>('ui.theme');
+
+    // 缺 timestamp 和 operation 字段
+    const incompletePayload = {
+      changedKey: 'ui.theme',
+      newValue: '"dark"',
+    };
+
+    await act(async () => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: SYNC_STORAGE_KEY,
+          newValue: JSON.stringify(incompletePayload),
+          oldValue: null,
+          storageArea: localStorage,
+        }),
+      );
+    });
+
+    expect(useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
   });
 });

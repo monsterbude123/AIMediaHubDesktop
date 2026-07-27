@@ -31,7 +31,7 @@ describe('SourceHealthBanner (diagnostic C7)', () => {
       axum: makeHealth('axum', 'healthy'),
       scanner: makeHealth('scanner', 'healthy'),
     };
-    const { container } = render(
+    render(
       <SourceHealthBanner detailedHealth={health as Record<typeof health extends Record<infer K, SourceHealth> ? K : never, SourceHealth>} />,
     );
     expect(screen.queryByTestId('source-health-banner')).toBeNull();

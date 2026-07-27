@@ -30,20 +30,20 @@
 ```
 Phase A 基础层: CSS tokens → layoutStore → panelStore → recentItemsStore
 Phase B 外壳层: DesktopShell → TitleBar → ActivityBar → Sidebar → Welcome → StatusBar
-Phase C 内容层: 02-diagnostic → 03-asset → 04-model → 05-queue → 06-bottom-panel
+Phase C 内容层: 00-03-diagnostic → 03-asset → 04-model → 05-queue → 03-06-bottom-panel
 ```
 
 ## Tasks
 
 | 模块 | P | 组件 |
 |------|---|------|
-| 00-foundation | P0 | CSS tokens 补齐 + 4 独立组件提取 (TreeView/FilterPanel/QuickActionCard/RecentItemsList) |
-| 01-app-shell | P0 | DesktopShell/TitleBar/ActivityBar/Sidebar/Welcome/StatusBar/ResizeHandle/DraggableTab |
-| 02-diagnostic | P1 | HealthGrid/MetricCard/ToolButton/DiagnosticPanel |
+| 00-01-foundation | P0 | CSS tokens 补齐 + 4 独立组件提取 (TreeView/FilterPanel/QuickActionCard/RecentItemsList) |
+| 00-02-app-shell | P0 | DesktopShell/TitleBar/ActivityBar/Sidebar/Welcome/StatusBar/ResizeHandle/DraggableTab |
+| 00-03-diagnostic | P1 | HealthGrid/MetricCard/ToolButton/DiagnosticPanel |
 | 03-asset | P1 | Gallery/AssetCard/AssetDetail + TreeView+FilterPanel 集成 |
 | 04-model | P2 | ModelGrid/ModelCard/ModelDetail/ImportDropZone |
 | 05-queue | P2 | TaskList/TaskCard/QueuePanel/SseReconnectBanner |
-| 06-bottom-panel | P2 | BottomPanel/LogList/BottomTab/DragHandle |
+| 03-06-bottom-panel | P2 | BottomPanel/LogList/BottomTab/DragHandle |
 
 ## Closure
 

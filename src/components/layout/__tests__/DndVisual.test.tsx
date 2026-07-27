@@ -34,7 +34,7 @@ describe('DnD Visual — DragGhost (Phase 5)', () => {
 
 describe('DnD Visual — DropOverlay (Phase 5)', () => {
   it('visible=false 时不渲染 DropOverlay', () => {
-    const { container } = render(
+    render(
       <DropOverlay
         visible={false}
         targetLeafId={null}
@@ -47,7 +47,7 @@ describe('DnD Visual — DropOverlay (Phase 5)', () => {
   });
 
   it('draggingTab=null 时不渲染 DropOverlay（即使 visible=true）', () => {
-    const { container } = render(
+    render(
       <DropOverlay
         visible={true}
         targetLeafId="leaf-1"

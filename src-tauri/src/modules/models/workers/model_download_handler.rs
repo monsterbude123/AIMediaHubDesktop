@@ -921,7 +921,7 @@ fn infer_model_type(filename: &str) -> String {
         "embedding".to_string()
     } else if lower.contains("upscale") {
         "upscaler".to_string()
-    } else if lower.contains("ipadapter") {
+    } else if lower.contains("ipadapter") || lower.contains("ip-adapter") {
         "ipadapter".to_string()
     } else {
         "checkpoint".to_string()

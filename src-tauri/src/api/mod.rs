@@ -58,6 +58,8 @@ pub fn build_router(state: AppState) -> Router {
         .merge(crate::modules::models::api::build_routes())
         // 03-task-queue (T22-A): 任务队列 REST + SSE
         .merge(crate::modules::task_queue::api::build_routes())
+        // 00-04-system-settings: KV 配置端点 (GET/PUT/DELETE /api/v1/config/{key} + POST /api/v1/config/bulk)
+        .merge(crate::modules::settings::routes::build_routes())
         // Tower layers
         .layer(tower_http::cors::CorsLayer::permissive())
         .layer(tower_http::trace::TraceLayer::new_for_http())

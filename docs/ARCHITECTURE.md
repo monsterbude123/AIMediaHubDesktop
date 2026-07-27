@@ -22,8 +22,8 @@
 | Phase 5: Plan | 15 / **25** | 🟢 Plan |
 | Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 + 21 + **25** + **26** | 🟢 合并执行中 |
 | Phase 5.6: Closure-Define | 15 + 21 + **25** | ✅ closure-checklist |
-| Phase 6: Implement | 09（等待）+ 15（临界）+ **25** + **26** | 🟢 **25 Code 完成**（Phase A 后端 + Phase B 前端 + Phase C E2E 骨架）+ **26 Code 完成**（66 files, 1702+/2055-）|
-| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21 / 25** / **26** | ✅ APPROVE / ⏳ 25 + 26 待 Review |
+| Phase 6: Implement | 09（等待）+ 15（临界）+ **25** + **26** + 00-01 + **00-03-diagnostic** | 🟢 **25 Code 完成**（Phase A 后端 + Phase B 前端 + Phase C E2E 骨架）+ **26 Code 完成**（66 files, 1702+/2055-）+ **00-01** dbe2a3e + **00-03-diagnostic** 32dd7b3 |
+| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21 / 25** / **26** / 00-01 / **00-03-diagnostic** | ✅ APPROVE / ⏳ 25 + 26 待 Review / ✅ **00-01 补审通过 92/100** / ✅ **00-03-diagnostic 补审通过 92/100** |
 | Phase 7.5: DOC SYNC #2 | **21 / 25** | ✅ 5 持久化文档 + 1 模块 §实施状态 + 索引重建 |
 | Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ Accept |
 | Phase 9: Archive | 02 / 03 / 10 / 12 / 15 / 18 / 19 / **21** | 📦 已归档 11 个 |
@@ -460,20 +460,20 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 
 | 编号 | 模块 | 文档 | 核心业务流 |
 |------|------|------|------------|
-| 0 | 插件系统 | — | 详见 §4.1：扫描→注册→启用→路由挂载→事件通知 |
-| 1 | 资产管理 | [01-asset-management.md](modules/01-asset-management.md) | 挂载存储→扫描文件→提取元数据/缩略图→写入 assets/aigc_meta→SSE 进度推送；[ADDITIVE 03] 含默认挂载点保护（is_default 字段 + 启动自动创建 + 不可删除）；[26-ui-redesign] AssetDetailRightPanel + AssetCard Badge + Sidebar 增强 | ✅ 已完成 (02-asset-management 4.71/5.0 A级 + 03-default-asset-mount 4.43/5.0 B级 + 26-ui-redesign 前端增强) |
-| 2 | AI 服务配置 | [02-ai-services.md](modules/02-ai-services.md) | 配置 OpenAI 兼容端点→加密存储 API Key→Key 轮询策略→模型自动发现→供任务队列消费；[26-ui-redesign] ProviderListSidebar + KeyManagementSidebar + ProviderDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 04-ai-services |
-| 3 | 任务队列 | [03-task-queue.md](modules/03-task-queue.md) | 插件提交→入队→Worker 消费→状态变更 SSE 广播→完成/失败→产出自动入库；[26-ui-redesign] CategoryListSidebar + FilterSidebar + TaskDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 05-task-queue |
-| 4 | 标签系统 | [04-tag-system.md](modules/04-tag-system.md) | 平台预置 system 维度 + 插件注册 app:{id} 维度→多维打标（手动/自动/AI）→筛选资产；[26-ui-redesign] DimensionTreeSidebar + AutoRulesSidebar + TagDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 06-tag-system |
-| 5 | 共享模块 | — | 详见 §4.2：@shared/ 作为插件唯一入口，api-client + hooks + events 事件总线 |
-| 6 | AIGC 能力集成 | [06-aigc-capabilities.md](modules/06-aigc-capabilities.md) | 能力枚举(Chat/Image/TTS/ASR/Vision/Embedding)→端点路由→输出适配→任务队列执行 |
-| 7 | ComfyUI 集成 | [07-comfyui-integration.md](modules/07-comfyui-integration.md) | WebSocket 连接→提交工作流→轮询进度→多类型输出解析→自动入库 |
-| 8 | 诊断问题 API | [08-diagnostic.md](modules/08-diagnostic.md) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（18 提供方，15 消费方 UI）；[26-ui-redesign] DiagnosticSidebar + DiagnosticDetailPanel 独立模块 UI（B 级） | 🟢 已实现 (18-diagnostic-issues-api 4.43/5.0 APPROVE + 26-ui-redesign 前端增强) |
-| 9 | 模型管理 | [09-model-management.md](modules/09-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载；[26-ui-redesign] ModelDetailRightPanel + ModelSidebar 增强 | 📐 Plan 完成 + 🟢 前端 UI 增强（26-ui-redesign） |
-| 15 | 问题面板 | [15-bottom-panel-problems.md](modules/15-bottom-panel-problems.md) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 18 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
-| 16 | 任务队列面板 | [16-bottom-panel-queue.md](modules/16-bottom-panel-queue.md) (新建 2026-07-12) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 05-task-queue 端点，零后端/零 schema）| ✅ 已实现 (批次 A, **Review APPROVE 4.27/5.0**, commit 93b7268, 2026-07-12, 20/20 [NOW] 任务 + 76 测试新增 + L1 编译门 0 errors + tsconfig.json paths 同步 F1 修复 + 4 [BLOCKED-05] 任务等 05 Accept) |
-| 21 | 队列平台（多模块基座）| [21-queue-platform](modules/21-queue-platform.md) | BottomPanel Queue Tab 多模块升级 — `GenericTask<TaskKind,TaskPayload>` 联合类型（4 Kind 判别）+ 32 SSE 事件命名空间（task.* / model.* / asset.* / diagnostic.* + EVENT_ALIAS 桥接）+ `useTaskPlatformStore` 17 actions（11 沿用 + 6 跨 module）+ `TaskPlatformView` 3 视图模式（grouped/switcher/mixed）+ 持久化 v1→v2 迁移 + 09/18/02 接入示例；项目级标准见 [standards/queue-integration.md](standards/queue-integration.md) 5 段必含 | ✅ **Accept 4.04/5.00 CONDITIONAL PASS**（2026-07-13，22 [NOW] 任务 100% + 178/178 单元测试 + 0 硬门禁触发 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 archive，**6 已知遗留 V1 阶段补**）|
-| 25 | 资产去重 | [01-asset-management.md](modules/01-asset-management.md) §25 增量 | 基于 SHA256 `file_hash` 分组去重：3 端点（GET /duplicates + POST /dedupe + GET /assets?duplicates_only）+ `dedupe_lock` try_lock 与扫描互斥 + 单事务整批 + 缩略图 best-effort 清理 + 跨盘保护 + 3 策略（keep_newest/oldest/all）| 🟢 **Code 阶段完成**（2026-07-19，Phase A 后端 2.0d + Phase B 前端 1.8d + Phase C E2E+DocSync 0.5d = 4.3d；12 contract + 8 unit + 5 E2E 场景骨架 + 38 截图代码；待 dev-service 启动后跑通 E2E）|
+| 03-01 | 插件系统 | — | 详见 §4.1：扫描→注册→启用→路由挂载→事件通知 |
+| 01-03 | 资产管理 | [01-03-asset-management.md](modules/01-03-asset-management.md) | 挂载存储→扫描文件→提取元数据/缩略图→写入 assets/aigc_meta→SSE 进度推送；[ADDITIVE 03] 含默认挂载点保护（is_default 字段 + 启动自动创建 + 不可删除）；[26-ui-redesign] AssetDetailRightPanel + AssetCard Badge + Sidebar 增强 | ✅ 已完成 (01-03-asset-management 4.71/5.0 A级 + 25-asset-deduplication 4.43/5.0 B级 + 26-ui-redesign 前端增强) |
+| 01-01 | AI 服务配置 | [01-01-ai-services.md](modules/01-01-ai-services.md) | 配置 OpenAI 兼容端点→加密存储 API Key→Key 轮询策略→模型自动发现→供任务队列消费；[26-ui-redesign] ProviderListSidebar + KeyManagementSidebar + ProviderDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 01-01-ai-services |
+| 00-05 | 任务队列 | [00-05-task-queue.md](modules/00-05-task-queue.md) | 插件提交→入队→Worker 消费→状态变更 SSE 广播→完成/失败→产出自动入库；[26-ui-redesign] CategoryListSidebar + FilterSidebar + TaskDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 00-05-task-queue |
+| 01-02 | 标签系统 | [01-02-tag-system.md](modules/01-02-tag-system.md) | 平台预置 system 维度 + 插件注册 app:{id} 维度→多维打标（手动/自动/AI）→筛选资产；[26-ui-redesign] DimensionTreeSidebar + AutoRulesSidebar + TagDetailPanel 完整 UI（B 级） | 🟢 前端 UI 已完成（26-ui-redesign），后端待 01-02-tag-system |
+| 00-00 | 共享模块 | — | 详见 §4.2：@shared/ 作为插件唯一入口，api-client + hooks + events 事件总线 |
+| 03-04 | AIGC 能力集成 | [03-04-aigc-capabilities.md](modules/03-04-aigc-capabilities.md) | 能力枚举(Chat/Image/TTS/ASR/Vision/Embedding)→端点路由→输出适配→任务队列执行 |
+| 03-03 | ComfyUI 集成 | [03-03-comfyui.md](modules/03-03-comfyui.md) | WebSocket 连接→提交工作流→轮询进度→多类型输出解析→自动入库 |
+| 00-03 | 诊断问题 API | [00-03-diagnostic.md](modules/00-03-diagnostic.md) | emit 公共 API + 4 端点（list/delete/clear/export ZIP）+ diagnostic_issues 表（提供方→消费方 UI）；[26-ui-redesign] DiagnosticSidebar + DiagnosticDetailPanel 独立模块 UI（B 级） | 🟢 已实现 (00-03-diagnostic-issues-api 4.43/5.0 APPROVE + 26-ui-redesign 前端增强) |
+| 03-02 | 模型管理 | [03-02-model-management.md](modules/03-02-model-management.md) | 跨盘符索引→BLAKE3/SHA256 双路径 hash→7 维度评分→依赖图→智能推荐→冷热分层→Civitai 下载；[26-ui-redesign] ModelDetailRightPanel + ModelSidebar 增强 | 📐 Plan 完成 + 🟢 前端 UI 增强（26-ui-redesign） |
+| 03-06 | 问题面板 | [03-06-bottom-panel-problems.md](modules/03-06-bottom-panel-problems.md) | BottomPanel Problems Tab — 4 端点消费（list/delete/clear/export）+ 级别 emoji + 多选 + Zustand 持久化筛选 + 30s React Query 轮询 + StatusBar 联动（消费 00-03-diagnostic 端点，零后端/零 schema）| ✅ 已完成（Review 4.34/5.0 APPROVE, 2026-07-12） |
+| 03-06 | 任务队列面板 | [03-06-bottom-panel-queue.md](modules/03-06-bottom-panel-queue.md) (新建 2026-07-12) | BottomPanel Queue Tab — 5 必需 + 3 可选 API 端点消费（fetch/cancel/retry/pause/batchPause/deleteCompleted/getTask）+ 8 SSE 事件 + 乐观更新 + Zustand 业务态（Map<id,Task>）+ 偏好态（排序持久化）+ StatusBar 联动（消费 00-05-task-queue 端点，零后端/零 schema）| ✅ 已实现 (批次 A, **Review APPROVE 4.27/5.0**, commit 93b7268, 2026-07-12, 20/20 [NOW] 任务 + 76 测试新增 + L1 编译门 0 errors + tsconfig.json paths 同步 F1 修复 + 4 [BLOCKED-05] 任务等 00-05 Accept) |
+| 03-05 | 队列平台（多模块基座）| [03-05-queue-platform](modules/03-05-queue-platform.md) | BottomPanel Queue Tab 多模块升级 — `GenericTask<TaskKind,TaskPayload>` 联合类型（4 Kind 判别）+ 32 SSE 事件命名空间（task.* / model.* / asset.* / diagnostic.* + EVENT_ALIAS 桥接）+ `useTaskPlatformStore` 17 actions（11 沿用 + 6 跨 module）+ `TaskPlatformView` 3 视图模式（grouped/switcher/mixed）+ 持久化 v1→v2 迁移 + 03-02/00-03/01-03 接入示例；项目级标准见 [standards/queue-integration.md](standards/queue-integration.md) 5 段必含 | ✅ **Accept 4.04/5.00 CONDITIONAL PASS**（2026-07-13，22 [NOW] 任务 100% + 178/178 单元测试 + 0 硬门禁触发 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 archive，**6 已知遗留 V1 阶段补**）|
+| 01-03 | 资产去重 | [01-03-asset-management.md](modules/01-03-asset-management.md) §25 增量 | 基于 SHA256 `file_hash` 分组去重：3 端点（GET /duplicates + POST /dedupe + GET /assets?duplicates_only）+ `dedupe_lock` try_lock 与扫描互斥 + 单事务整批 + 缩略图 best-effort 清理 + 跨盘保护 + 3 策略（keep_newest/oldest/all）| 🟢 **Code 阶段完成**（2026-07-19，Phase A 后端 2.0d + Phase B 前端 1.8d + Phase C E2E+DocSync 0.5d = 4.3d；12 contract + 8 unit + 5 E2E 场景骨架 + 38 截图代码；待 dev-service 启动后跑通 E2E）|
 
 ### 4.4 模块间依赖关系（四层单向依赖流）
 
@@ -482,14 +482,14 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 ```
                 ┌──────────────────────────────────┐
                 │   应用层 (Application)            │
-                │   9. 插件注册表（manifest 扫描→    │
+                │   03-01. 插件注册表（manifest 扫描→│
                 │     路由挂载→agent_config 绑定→   │
                 │     SubAgent 实例创建）           │
                 └─────────────┬────────────────────┘
                               ↑ 消费
                 ┌─────────────┴────────────────────┐
                 │   编排层 (Orchestration)          │
-                │   8. DeepAgents-Infra            │
+                │   02-01. DeepAgents-Infra        │
                 │   Agent 工厂 / SubAgent 注册表   │
                 │   Skills 渐进加载 / Checkpointer │
                 │   rules + AGENTS.md 注入         │
@@ -497,22 +497,22 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
                               ↑ 工具调用（包装为 LangChain Tool）
                 ┌─────────────┴────────────────────┐
                 │   平台能力层 (Platform)           │
-                │   5. AI 服务网关 (02-ai-services) │
-                │   6. 标签系统  (04-tag-system)    │
-                │   7. 资产管理  (01-asset-management)│
-                │   10. 模型管理 (09-model-management)│
-                │   11. ComfyUI (07-comfyui)        │
-                │   12. AIGC 能力 (06-aigc-capabilities)│
+                │   01-01. AI 服务网关             │
+                │   01-02. 标签系统                │
+                │   01-03. 资产管理                │
+                │   03-02. 模型管理                │
+                │   03-03. ComfyUI 集成            │
+                │   03-04. AIGC 能力               │
                 └─────────────┬────────────────────┘
                               ↑ 依赖基础设施
                 ┌─────────────┴────────────────────┐
-                │   基石层 (Foundation)             │
-                │   0. foundation (DB/migrations)   │
-                │   1. AppShell (Workbench/模块注册) │
-                │   2. Diagnostic (日志/诊断/反馈) │
-                │   3. System-Settings (配置中心)   │
-                │   4. Task-Queue (异步引擎/SSE)    │
-                │   @shared/ (唯一跨界入口)         │
+                │   基座层 (Foundation)             │
+                │   00-01. foundation              │
+                │   00-02. AppShell (Workbench)    │
+                │   00-03. Diagnostic (日志/诊断)  │
+                │   00-04. System-Settings         │
+                │   00-05. Task-Queue (异步/SSE)   │
+                │   @shared/ (唯一跨界入口)        │
                 └──────────────────────────────────┘
 ```
 
@@ -520,7 +520,7 @@ AIGC Media Hub 的 UI 布局借鉴 REASONIX 的分区方法论与设计 Token �
 
 1. **禁止反向依赖**：应用层不定义平台工具，编排层不实现业务功能，平台层不绕过基石层。
 2. **所有跨界访问走 @shared/ 门面**：见 [§4.2 平台共享模块](#42-平台共享模块-shared--诊断反馈-support)。
-3. **编排层的工具源**：8（编排层）只能调用 5/6/7/10/11/12 暴露的 REST/SSE 端点，不能直接 import 内部模块。
+3. **编排层的工具源**：02-01（编排层）只能调用 01-01/01-02/01-03/03-02/03-03/03-04 暴露的 REST/SSE 端点，不能直接 import 内部模块。
 4. **SubAgent → 平台工具**：每个 SubAgent 持有自己的 tools 子集，定义于 `manifest.agent_config`。
 5. **Agent 沙箱**：见 [§2.4 编排层硬规则](#24-编排层的知识沉淀agentsmd--rules--skills)。
 

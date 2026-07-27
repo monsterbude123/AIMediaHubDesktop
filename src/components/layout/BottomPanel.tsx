@@ -3,6 +3,7 @@
 // 原型对齐: contract component-props.md §4
 
 import { ChevronDown } from 'lucide-react';
+import BottomPanelContent from './BottomPanelContent';
 
 interface BottomTabDef {
   id: string;
@@ -88,21 +89,7 @@ export default function BottomPanel({
       {/* Content — only when expanded */}
       {expanded && (
         <div className="flex-1 overflow-y-auto min-h-0 p-2">
-          {activeTab === 'logs' && (
-            <p className="text-xs text-muted-foreground">日志输出区域</p>
-          )}
-          {activeTab === 'terminal' && (
-            <p className="text-xs text-muted-foreground">终端区域</p>
-          )}
-          {activeTab === 'output' && (
-            <p className="text-xs text-muted-foreground">输出面板预留</p>
-          )}
-          {activeTab === 'problems' && (
-            <p className="text-xs text-muted-foreground">问题列表区域</p>
-          )}
-          {activeTab === 'queue' && (
-            <p className="text-xs text-muted-foreground">任务队列区域</p>
-          )}
+          <BottomPanelContent activeTab={activeTab as any} />
         </div>
       )}
     </div>

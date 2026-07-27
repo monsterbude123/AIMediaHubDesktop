@@ -69,7 +69,7 @@ export function useDiagnosticIssues(
     await fetchIssues(true);
   }, [fetchIssues]);
 
-  const retryConnectivity = useCallback(async (source: string) => {
+  const retryConnectivity = useCallback(async (_source: string) => {
     try {
       // 通过 diagnosticsApiClient 的连通性端点重试
       const { diagnosticsApi } = await import('@shared/api-client');

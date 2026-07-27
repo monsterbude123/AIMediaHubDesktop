@@ -32,7 +32,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={null}
-        connectivity={null}
         isLoading={true}
       />,
     );
@@ -45,7 +44,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={null}
-        connectivity={null}
       />,
     );
     expect(screen.getByText('暂无诊断问题')).toBeInTheDocument();
@@ -55,7 +53,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={mockErrorIssue}
-        connectivity={null}
         onRetry={vi.fn()}
         onDismiss={vi.fn()}
         onEditConfig={vi.fn()}
@@ -83,7 +80,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={mockInfoIssue}
-        connectivity={null}
         onRetry={vi.fn()}
         onDismiss={vi.fn()}
         onEditConfig={vi.fn()}
@@ -100,7 +96,7 @@ describe('DiagnosticRightPanel', () => {
       stack: undefined,
     };
     const { container } = render(
-      <DiagnosticRightPanel issue={issueNoStack} connectivity={null} />,
+      <DiagnosticRightPanel issue={issueNoStack} />,
     );
     const preElements = container.querySelectorAll('pre');
     expect(preElements.length).toBe(0);
@@ -110,7 +106,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={{ ...mockErrorIssue, source: 'scanner', code: undefined }}
-        connectivity={null}
       />,
     );
     expect(screen.queryByText('HTTP 状态码')).toBeNull();
@@ -120,7 +115,7 @@ describe('DiagnosticRightPanel', () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(
-      <DiagnosticRightPanel issue={mockErrorIssue} connectivity={null} onClose={onClose} />,
+      <DiagnosticRightPanel issue={mockErrorIssue} onClose={onClose} />,
     );
     await user.click(screen.getByLabelText('关闭'));
     expect(onClose).toHaveBeenCalledOnce();
@@ -132,7 +127,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={mockErrorIssue}
-        connectivity={null}
         onRetry={onRetry}
       />,
     );
@@ -146,7 +140,6 @@ describe('DiagnosticRightPanel', () => {
     render(
       <DiagnosticRightPanel
         issue={mockErrorIssue}
-        connectivity={null}
         onDismiss={onDismiss}
       />,
     );

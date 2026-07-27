@@ -11,7 +11,7 @@
 | 文档 | 路径 | 内容 |
 |------|------|------|
 | **模块接入标准 v1.2** | [module-integration.md](module-integration.md) | 业务模块接入 Workbench 的 A/B/C 三级标准、ModuleDef 注册规范、**ModuleConfigContribution 协议**（v1.2 — 增量 C13 2026-07-07 增补 + C15 2026-07-09 响应式 + 紧凑 UI 条款）|
-| **队列平台集成标准** | [queue-integration.md](queue-integration.md) | 21-queue-platform 项目级标准（5 段必含：GenericTask 联合类型 + 32 SSE 事件命名空间 + 3 视图模式 + 持久化迁移 + 跨模块订阅示例；947 行 + 9 段 + 5 段必含） |
+| **队列平台集成标准** | [queue-integration.md](queue-integration.md) | 03-05-queue-platform 项目级标准（5 段必含：GenericTask 联合类型 + 32 SSE 事件命名空间 + 3 视图模式 + 持久化迁移 + 跨模块订阅示例；947 行 + 9 段 + 5 段必含） |
 
 ---
 
@@ -19,12 +19,12 @@
 
 > **触发**: Bug Report [bug-report-uiux-validation-gap-fullstack4traev8.md](../reports/bug-report-uiux-validation-gap-fullstack4traev8.md)
 > **日期**: 2026-07-17
-> **范围**: 本项目内 09-model-management 优先应用；其他 UI change（02/03/10/12/15/16/18/19/21）按需采纳
+> **范围**: 本项目内 03-02-model-management 优先应用；其他 UI change（00-02/00-03/00-05/01-03/03-02/03-03/03-04/03-05/03-06）按需采纳
 > **依据**: fullstack4TraeV8 §0 铁律 6 DELTA ONLY — 项目级通用协议写到 docs/standards/，引用技能名不修改技能文件
 
 ### 2.1 5 文档覆盖层
 
-| # | 文档 | 解决的问题 | V4 09-model-management 落地 |
+| # | 文档 | 解决的问题 | V4 03-02-model-management 落地 |
 |---|------|-----------|------------------------------|
 | 1 | [fullstack4traev8-enhancement/01-dimension-8-uiux-consistency.md](fullstack4traev8-enhancement/01-dimension-8-uiux-consistency.md) | Review 7 维度无 UI/UX | ✅ V4 第 8 维度（UI/UX 一致性，权重 20%，< 3.0 一票否决）— 评分 4.90 |
 | 2 | [fullstack4traev8-enhancement/02-visual-gate-executable-protocol.md](fullstack4traev8-enhancement/02-visual-gate-executable-protocol.md) | Visual Gate 软评估 | ✅ 硬门禁：8 prototype × 6 状态 = 48 PNG + vision-audit 像素/颜色比对（23 PNG + 32/32 通过） |
@@ -34,7 +34,7 @@
 
 ### 2.2 优先级
 
-- **P0 立即应用**: 01 + 02 + 04 → 09-model-management V4 评审前置条件（已完成）
+- **P0 立即应用**: 01 + 02 + 04 → 03-02-model-management V4 评审前置条件（已完成）
 - **P1 下个 change 应用**: 03 + 05 → 返工路径与救援方案沉淀（已完成）
 - **P2 体系升级**: 当 fullstack4TraeV8 V9 发布时把这 5 文档提炼到技能主文件
 

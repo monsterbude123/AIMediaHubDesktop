@@ -18,8 +18,5 @@ dir = "src/plugins"
 auto_enable = false
 
 [models]
-# T22-B: 模型下载根目录 (路径规则: <root>/<model_type>/<base_model>/<filename>)
-# 留空则使用代码默认 ("data/models")
 root_path = "data/models"
-# 同时下载任务上限 (T22-C worker 阶段使用)
 max_concurrent_downloads = 2

@@ -3,7 +3,7 @@
 > **版本**: v3.0.0-alpha.23  
 > **日期**: 2026-07-09  
 > **同步状态**: 依赖清单与 [ARCHITECTURE.md](ARCHITECTURE.md) 对齐，数据库定义见 [contracts/schema.sql](contracts/schema.sql)，质量体系见 [test-plan/quality-gating.md](test-plan/quality-gating.md)  
-> **最新变更**: DOC SYNC #4（10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复的 spec/contract/closure 文档补写）。阶段 1b 标记更新为「C15 增量批次 — 文档/Contract/闭环补写完成 — 2026-07-09」，新增 1b.14 C15 任务表 + 4 个核心术语（`WorkbenchTabBar.leafScope` / `SplitResizeHandle.containerSizeRef` / `FlexContainerHint` / `GlobalTabBarCondition`）+ 4 个 INV-LAYOUT-01~04。
+> **最新变更**: DOC SYNC #4（00-02-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复的 spec/contract/closure 文档补写）。阶段 1b 标记更新为「C15 增量批次 — 文档/Contract/闭环补写完成 — 2026-07-09」，新增 1b.14 C15 任务表 + 4 个核心术语（`WorkbenchTabBar.leafScope` / `SplitResizeHandle.containerSizeRef` / `FlexContainerHint` / `GlobalTabBarCondition`）+ 4 个 INV-LAYOUT-01~04。
 
 ---
 
@@ -25,14 +25,14 @@
 
 ## 2. MVP 实施路线图（详细任务拆解）
 
-### 阶段 1d: 队列平台（多模块基座）✅ Accept + Archive 完成 (4-5d) — 21-queue-platform
+### 阶段 1d: 队列平台（多模块基座）✅ Accept + Archive 完成 (4-5d) — 03-05-queue-platform
 
-> ✅ **阶段 1d 全部闭环** (21-queue-platform, 2026-07-13): Intake → Proposal → Spec → Contract → Plan → DOC SYNC #1 → Closure-Define → Implement → Review → DOC SYNC #2 → Accept → Archive。  
+> ✅ **阶段 1d 全部闭环** (03-05-queue-platform, 2026-07-13): Intake → Proposal → Spec → Contract → Plan → DOC SYNC #1 → Closure-Define → Implement → Review → DOC SYNC #2 → Accept → Archive。  
 > 📦 **产出**: 项目级标准 [docs/standards/queue-integration.md](standards/queue-integration.md)（947 行 / 9 段 / 5 段必含）+ `contracts/` 4 件套（domain-models 729 + api-contracts 713 + events 845 + validation-rules 1014 行）+ `contract-tests/` 3 文件 89 cases（mock-first 模式，超额 78% ≥ 50 任务要求）+ 12 INV（10 强制 + 2 建议）+ `design.md` 845 行 / 10 决策 / 11 段 + `tasks.md` 829 行 / 26 任务 / 8 阶段 / 22 [NOW] + 4 [OPTIONAL] + `closure-checklist.md` 5 P0 + 3 P1 + 4 BLOCKED。  
 > 🎯 **实施**: 22/22 [NOW] 任务 100% + 178/178 单元测试 + tsc 0 errors + 12 INV 全部实现 + 16 章节 DRIFT 100% 对齐 + 78% 复用 16 + 0 硬编码端口 + 0 安全漏洞。  
 > 🏆 **验收**: **Accept 4.04/5.00 CONDITIONAL PASS**（7 维度 4.0/4.2/3.8/4.5/4.3/4.0/3.5，0 硬门禁触发，单维度均 ≥ 3.0，安全 4.3 ≥ 4.0）。  
 > ⚠️ **6 已知遗留 V1 阶段补**: 1 P1（合同测试 41 失败 RED 骨架）+ 2 P2（vite alias / eslint）+ 3 P3（E2E / 压测 / 视觉验收）。  
-> 🔗 **依赖**: 16-bottom-panel-queue 批次 A（78% 复用基线 ✅）· 11-bottom-panel-shared ✅ Intake · 09-model-management 📐 Plan（21 接入为消费方 0 修改）· 18-diagnostic-issues-api ✅ Accept + Archive（21 消费 emit 公共 API）· 05-task-queue 📐 Plan（不阻塞，21 mock-first，CL-009/010 等待 05 Accept）。  
+> 🔗 **依赖**: 03-06-bottom-panel-queue 批次 A（78% 复用基线 ✅）· 11-bottom-panel-shared ✅ Intake · 03-02-model-management 📐 Plan（21 接入为消费方 0 修改）· 00-03-diagnostic-issues-api ✅ Accept + Archive（21 消费 emit 公共 API）· 05-task-queue 📐 Plan（不阻塞，21 mock-first，CL-009/010 等待 05 Accept）。  
 > 🎯 **目标**: 16 沉淀的项目级标准化 + 多模块基座（4 module × 8 SSE 事件 + GenericTask 联合类型 + 3 视图模式），后续任务类模块（V2 视频转码/AI 推理/资产扫描）按 21 标准接入。
 
 | # | 任务 | 验证 | 状态 |
@@ -41,11 +41,11 @@
 | 1d.2 | 32 SSE 事件命名空间 + EVENT_ALIAS 桥接 (camelCase ↔ snake_case) | sseEvents.contract.test.ts 48 cases | ✅ |
 | 1d.3 | useTaskPlatformStore 17 actions（11 沿用 + 6 跨 module） + SortStore v2 + migrate | vitest 单测 + 持久化 roundtrip | ✅ |
 | 1d.4 | TaskPlatformView 3 视图模式（grouped/switcher/mixed）+ 6 视图状态派生 | 组件测试 + 性能预算 P95 < 500ms | ✅ |
-| 1d.5 | 09-model-management 接入示例（ModelDownloadPayload + useModelDownloadQueue）| 09 API 零修改 + hook 单测 | ✅ |
+| 1d.5 | 03-02-model-management 接入示例（ModelDownloadPayload + useModelDownloadQueue）| 09 API 零修改 + hook 单测 | ✅ |
 | 1d.6 | 18-diagnostic 接入示例（DiagnosticCollectPayload + useDiagnosticCollectQueue）| 18 emit API 零修改 + hook 单测 | ✅ |
 | 1d.7 | 测试 + DOC SYNC + 集成（vitest + playwright 3 视图模式 E2E）| L1-L5 门禁 + closure-checklist 5 P0 闭环 | ✅ |
 
-> **关键决策**: D1 GenericTask 联合类型（4 Kind 判别）/ D2 useTaskPlatformStore 17 actions / D3 32 SSE 事件 + EVENT_ALIAS 桥接 / D4 TaskPlatformView 3 视图模式 / D5 持久化 v1→v2 迁移 / D6 6 视图状态派生 / D7 接入标准 5 段必含 / D8 09 接入（消费方扩展 0 修改）/ D9 18 接入 / D10 7 状态机扩展（+cancelling）。详见 [21/design.md](archive/done/21-queue-platform/design.md) §0.2 + [21/proposal.md](archive/done/21-queue-platform/proposal.md)。
+> **关键决策**: D1 GenericTask 联合类型（4 Kind 判别）/ D2 useTaskPlatformStore 17 actions / D3 32 SSE 事件 + EVENT_ALIAS 桥接 / D4 TaskPlatformView 3 视图模式 / D5 持久化 v1→v2 迁移 / D6 6 视图状态派生 / D7 接入标准 5 段必含 / D8 03-02-model-management 接入（消费方扩展 0 修改）/ D9 00-03-diagnostic 接入 / D10 7 状态机扩展（+cancelling）。详见 [21/design.md](archive/done/21-queue-platform/design.md) §0.2 + [21/proposal.md](archive/done/21-queue-platform/proposal.md)。
 
 | # | 任务 | 验证 | 状态 |
 |---|------|------|:----:|
@@ -57,11 +57,11 @@
 | 1c.6 | c6 Cold Storage — 同盘/跨盘归档 + 磁盘使用 + ArchiveDialog/DiskUsagePanel | 契约测试 + vitest | 📐 |
 | 1c.7 | c7 Ecosystem — 03 Capability::ModelDownload 扩展 + Civitai 下载 + DownloadDialog | 契约测试 + vitest | 📐 |
 
-> **关键决策**: D1 ModelService 门面聚合 7 子 service；D2 ScannerService 内部管理取消令牌；D3 moka sync cache 推荐查询；D4 标签复用 04-tag-system；D5 下载复用 03-task-queue；D6 单文件 migration；D7 力导向依赖图延后 Phase 3；D8 Phase 1 即实现 rightPanelComponent。详见 [design.md](specs/changes/09-model-management/design.md) §2。
+> **关键决策**: D1 ModelService 门面聚合 7 子 service；D2 ScannerService 内部管理取消令牌；D3 moka sync cache 推荐查询；D4 标签复用 01-02-tag-system；D5 下载复用 00-05-task-queue；D6 单文件 migration；D7 力导向依赖图延后 Phase 3；D8 Phase 1 即实现 rightPanelComponent。详见 [design.md](specs/changes/03-02-model-management/design.md) §2。
 
 ### 阶段 2: AI 服务配置 (3-4天) — 平台能力层 2a
 
-> **2026-07-24 重排**：本阶段从"业务模块"前移到编排层上游（[ADR-030](adr.md#adr-030)）。Agent 必须有 LLM 才能跑，AI 服务是 08-deepagents-infra 的工具源。
+> **2026-07-24 重排**：本阶段从"业务模块"前移到编排层上游（[ADR-030](adr.md#adr-030)）。Agent 必须有 LLM 才能跑，AI 服务是 02-01-deepagents-infra 的工具源。
 
 | # | 任务 | 验证 |
 |---|------|------|
@@ -75,12 +75,12 @@
 
 > **只实现 OpenAICompatibleClient。** 所有 AI 服务通过 OpenAI 兼容端点统一接入。新增服务只需一条数据库 INSERT。
 >
-> **依 ADR-030**：LLM 默认配置入口在 `03-system-settings`（不是本表），AI 服务只负责 Provider 注册 / Key 轮询 / 模型发现，不重复实现 KV 配置。
+> **依 ADR-030**：LLM 默认配置入口在 `00-04-system-settings`（不是本表），AI 服务只负责 Provider 注册 / Key 轮询 / 模型发现，不重复实现 KV 配置。
 
 ### 阶段 3: AIGC 任务队列 (5-7天) → 基座层阶段 1e（已提级）
 
-> **2026-07-24 重排**：任务队列从"业务模块"提升至"基座层"，编号 `05-task-queue` ([ADR-030](adr.md#adr-030))。原因：SSE 管道是 08-deepagents-infra streaming 的物理依赖，必须排在 agent 之前。
-> **依 21-queue-platform 项目标准**：`docs/standards/queue-integration.md` 5 段必含 + GenericTask 联合类型。
+> **2026-07-24 重排**：任务队列从"业务模块"提升至"基座层"，编号 `05-task-queue` ([ADR-030](adr.md#adr-030))。原因：SSE 管道是 02-01-deepagents-infra streaming 的物理依赖，必须排在 agent 之前。
+> **依 03-05-queue-platform 项目标准**：`docs/standards/queue-integration.md` 5 段必含 + GenericTask 联合类型。
 
 | # | 任务 | 验证 |
 |---|------|------|
@@ -135,7 +135,7 @@
 #### 阶段 1e: 任务队列引擎（基座层 1e）
 ```
 - 见"阶段 3"已被合并重排到此处
-- 与 21-queue-platform 协议对齐（GenericTask / SSE 事件命名空间）
+- 与 03-05-queue-platform 协议对齐（GenericTask / SSE 事件命名空间）
 ```
 
 #### 阶段 3a: DeepAgents 编排层
@@ -168,7 +168,7 @@
 ```
 - 实现 ManifestSchema 扩展：agent_config 字段（system_prompt / skills / tools / permissions）
 - 实现 PluginRegistry：扫描 → 解析 manifest → 注册到 plugin_registry 表
-- 实现 SubAgent 自动创建：manifest 包含 agent_config 时，调用 08-deepagents-infra
+- 实现 SubAgent 自动创建：manifest 包含 agent_config 时，调用 02-01-deepagents-infra
 - 实现路由挂载 + 侧边栏注册 + 标签维度自动创建
 - 验收：装载一个最小插件（含 agent_config）+ 通过 AgentPanel 调通
 ```
@@ -258,11 +258,11 @@ scaffold-roadmap 中旧的 `src/lib/api-client.ts` 删除。
 | 日期 | 版本 | 变更 |
 |------|------|------|
 | 2026-07-12 | v3.0.0-alpha.24 | V8 技能版本同步（[ADR-028](adr.md#adr-028)「fullstack4traev8 → V8 升级治理（一次切换策略，V7 DEPRECATED）」）：本路线图自 V8 起由 [docs/standards/module-integration.md](standards/module-integration.md) §8 V8 治理条款统一管理。V8 阶段表 11 phase（Cockpit/Intake/Proposal/Spec/Prototype/Contract/Plan/DOC SYNC #1/Closure-Define/Implement/Review/DOC SYNC #2/Accept）覆盖全栈流水线，业务 6 阶段不变（阶段 0a/b/c + 1/1a/1b/1c + 2/3/4/5）。 |
-| 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4（10-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复）：阶段 1b 新增 1b.14 C15 任务表（4 个核心术语 + 4 个 INV-LAYOUT-01~04 + 6 个 V-LAYOUT-01~06 + c15-layout-contract.test.tsx + spec/contract/closure 补写）。状态标记为 🟡 文档/Contract/闭环补写完成（实现已落到 working tree，等待 reviewer 复评 + 主上下文 commit）。版本号 alpha.22 → alpha.23 |
-| 2026-07-07 | v3.0.0-alpha.22 | DOC SYNC #3（10-app-shell 增量批次 C11/C12/C13 知识回流）：阶段 1b 标记为「🟢 增量归档完成」+ 新增 T26~T30 增量任务表（1b.8~1b.12）+ 关键决策追加 5 Store 隔离 + useAppConfigStore 与 layoutStore 职责切分。版本号 alpha.21 → alpha.22 |
-| 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1（09-model-management Plan 后知识回流）：新增阶段 1c 模型管理（7 任务组 / 35 task / ~14-19 天），状态标记为 📐 Plan 完成。8 项关键决策摘要。依赖清单无新增（复用 Storage/BLAKE3/moka/reqwest 等现有依赖） |
-| 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2（10-app-shell Implement 后同步）：阶段 1b 标记为 🟢 已完成；任务表全部 📐→🟢；产出更新为 23 组件 + 4 Store + 3 hooks + 3 类型 + 2 utils + 14 测试文件；版本号 alpha.18 → alpha.19 |
-| 2026-07-06 | v3.0.0-alpha.18 | DOC SYNC #1（10-app-shell Contract + Plan 后知识回流）：新增阶段 1b Workbench App Shell 框架（25 任务 / 7 Phase / ~59h），状态标记为 📐 Plan Ready；标注与 02-asset-management 的前置依赖关系；版本号 alpha.17 → alpha.18 |
+| 2026-07-09 | v3.0.0-alpha.23 | DOC SYNC #4（00-02-app-shell C15 增量批次 — Workbench 布局 4 个回归 Bug 修复）：阶段 1b 新增 1b.14 C15 任务表（4 个核心术语 + 4 个 INV-LAYOUT-01~04 + 6 个 V-LAYOUT-01~06 + c15-layout-contract.test.tsx + spec/contract/closure 补写）。状态标记为 🟡 文档/Contract/闭环补写完成（实现已落到 working tree，等待 reviewer 复评 + 主上下文 commit）。版本号 alpha.22 → alpha.23 |
+| 2026-07-07 | v3.0.0-alpha.22 | DOC SYNC #3（00-02-app-shell 增量批次 C11/C12/C13 知识回流）：阶段 1b 标记为「🟢 增量归档完成」+ 新增 T26~T30 增量任务表（1b.8~1b.12）+ 关键决策追加 5 Store 隔离 + useAppConfigStore 与 layoutStore 职责切分。版本号 alpha.21 → alpha.22 |
+| 2026-07-06 | v3.0.0-alpha.21 | DOC SYNC #1（03-02-model-management Plan 后知识回流）：新增阶段 1c 模型管理（7 任务组 / 35 task / ~14-19 天），状态标记为 📐 Plan 完成。8 项关键决策摘要。依赖清单无新增（复用 Storage/BLAKE3/moka/reqwest 等现有依赖） |
+| 2026-07-06 | v3.0.0-alpha.19 | DOC SYNC #2（00-02-app-shell Implement 后同步）：阶段 1b 标记为 🟢 已完成；任务表全部 📐→🟢；产出更新为 23 组件 + 4 Store + 3 hooks + 3 类型 + 2 utils + 14 测试文件；版本号 alpha.18 → alpha.19 |
+| 2026-07-06 | v3.0.0-alpha.18 | DOC SYNC #1（00-02-app-shell Contract + Plan 后知识回流）：新增阶段 1b Workbench App Shell 框架（25 任务 / 7 Phase / ~59h），状态标记为 📐 Plan Ready；标注与 02-asset-management 的前置依赖关系；版本号 alpha.17 → alpha.18 |
 | 2026-07-06 | v3.0.0-alpha.17 | DOC SYNC #2（02-asset-management + 03-default-asset-mount 双 Review APPROVED）：阶段 1a 全部 🟡→🟢 已完成（含 migration 013 补充）。产出更新为 9 文件（2 migrations + 7 修改）。Review 数据补全（02: 4.71/5.0 A级, 03: 4.43/5.0 B级）。测试数据更新（03: 52 后端 + 45 前端）。版本号从 alpha.15 → alpha.17 |
 | 2026-07-06 | v3.0.0-alpha.15 | 07-diagnostic-feedback DOC SYNC #2（E2E 验收后）：阶段 0c 产出说明更新（新增 DiagnosticTestPage + NotFoundPage + bug-triage agent）；E2E 验证结果标注（5 场景通过，3 问题修复） |
 | 2026-07-06 | v3.0.0-alpha.14 | 03-default-asset-mount DOC SYNC #1：阶段 1a 新增 03 子任务表（7 项任务，全部 🟡 待实现）+ 关键决策摘要。阶段 1a 状态更新为 📐 Plan APPROVED。产出说明更新 |

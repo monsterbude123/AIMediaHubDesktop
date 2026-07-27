@@ -1,11 +1,11 @@
 # 队列平台接入标准 v1.0
 
-> **项目级标准**: 本文件从 [21-queue-platform Contract 阶段](file:///d:/workspace/ai-dev/AIGCMediaDesktop/docs/archive/done/21-queue-platform/) 提炼（2026-07-13）— 所有「任务类模块」接入队列平台的事实唯一源
+> **项目级标准**: 本文件从 [03-05-queue-platform Contract 阶段](file:///d:/workspace/ai-dev/AIGCMediaDesktop/docs/archive/done/21-queue-platform/) 提炼（2026-07-13）— 所有「任务类模块」接入队列平台的事实唯一源
 > **目的**: 任务类模块（涉及 pending/running/paused/completed/failed/cancelled 状态、需要进度更新、需要乐观更新、需要批量操作的异步任务）按统一模式接入项目队列平台，防止不同模块各自实现导致的 UI 不一致、SSE 冲突、状态机漂移。
-> **适用范围**: 后续所有接入 BottomPanel 队列 Tab 的模块（09 模型下载、02/03 资产处理、18 诊断采集、V2+ 视频转码/AI 推理…）
-> **创建日期**: 2026-07-13（基于 16-bottom-panel-queue 批次 A 全闭环 + 21-queue-platform Contract 阶段）
+> **适用范围**: 后续所有接入 BottomPanel 队列 Tab 的模块（03-02 模型下载、01-03 资产处理、00-03 诊断采集、V2+ 视频转码/AI 推理…）
+> **创建日期**: 2026-07-13（基于 03-06-bottom-panel-queue 批次 A 全闭环 + 03-05-queue-platform Contract 阶段）
 > **战略定位**: 16 沉淀的 5 emoji + 4 批量按钮 + 乐观更新 + SSE 兼容 + 双 store 拆分的项目级标准化
-> **事实来源**: 16-bottom-panel-queue 批次 A 4.27/5.0 APPROVE（[archive](file:///d:/workspace/ai-dev/AIGCMediaDesktop/docs/archive/done/16-bottom-panel-queue/)）+ 21-queue-platform Contract 阶段产出
+> **事实来源**: 03-06-bottom-panel-queue 批次 A 4.27/5.0 APPROVE（[archive](file:///d:/workspace/ai-dev/AIGCMediaDesktop/docs/archive/done/16-bottom-panel-queue/)）+ 03-05-queue-platform Contract 阶段产出
 
 ---
 
