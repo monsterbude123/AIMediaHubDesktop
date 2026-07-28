@@ -14,6 +14,7 @@ pub mod recommend;
 pub mod recommendations;
 pub mod scan;
 pub mod archive;
+pub mod module_impl;
 pub mod scan_history;
 pub mod tags;
 pub mod events_sse;

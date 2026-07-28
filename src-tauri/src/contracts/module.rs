@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::AppState;
 use crate::utils::error::AppResult;
 
 /// æ¨¡å—ç»Ÿä¸€æŽ¥å…¥å¥‘çº¦ (contract 1 â€” åŽç«¯)
@@ -70,3 +71,6 @@ impl Default for ModuleRegistry {
 /// AppState æ‰©å±•è¯´æ˜Ž:
 /// lib.rs::AppState åº”åŒ…å«å­—æ®µ `pub module_registry: Arc<RwLock<ModuleRegistry>>`,
 /// å¯åŠ¨æœŸé€šè¿‡ init_default_mount ä¹‹åŽ, ç”± build_app_state() é¡ºåºè°ƒç”¨å„æ¨¡å— register().
+
+#[doc(hidden)]
+pub const _MODULE_DOC_NOTE: &str = " ";

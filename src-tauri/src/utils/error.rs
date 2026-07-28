@@ -101,6 +101,9 @@ impl IntoResponse for AppError {
     }
 }
 
+/// Result<T, AppError> 的简写别名
+pub type AppResult<T> = Result<T, AppError>;
+
 // ── Axum JsonRejection Handler ──
 //
 // ponytail: Axum JsonRejection → 422 + field details | 触发条件: JSON 解析失败 | 添加日期: 2026-07-06

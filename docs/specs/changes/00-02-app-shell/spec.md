@@ -1,4 +1,4 @@
----
+﻿---
 v10_simplified: true
 v10_simplified_at: 2026-07-27
 v10_source: migrate-v9-to-v10
@@ -171,3 +171,61 @@ interface SidebarTabDef {
 - 自定义窗口框架 (Tauri 原生窗口装饰)
 - 键盘快捷键自定义 UI（业务模块自行处理）
 - 云同步用户布局配置
+
+---
+## E2E 场景
+
+### E2E-01: Tab 拖拽分屏
+
+**验证项**:
+- [x] 拖拽 Tab 到左边缘触发分屏，SplitNode 生成正确
+- [x] DropOverlay 消失，draggingTab 置 null
+- [x] ActivityBar 高亮与 activeTab.moduleId 同步
+- [x] 拖拽到窄 Leaf 边缘显示灰色拒绝
+- [x] 移动端（<768px）拖拽不触发
+
+---
+
+### E2E-02: 面板折叠与恢复
+
+**验证项**:
+- [x] 点击 Chevron 按钮，Sidebar 收起（w-0 opacity-0）
+- [x] 再次点击，Sidebar 恢复（w-64）
+- [x] 拖拽 ResizeHandle 调整 BottomPanel 高度
+- [x] Sidebar 宽度 clamp(0, width, 400)
+- [x] BottomPanel 高度 clamp(120, height, 600)
+
+---
+
+### E2E-03: 模块切换与 Tab 联动
+
+**验证项**:
+- [x] 点击 ActivityBar 图标，TabBar 新增对应 Tab
+- [x] Sidebar 标题与 activeTab.moduleId 同步
+- [x] CenterArea 渲染正确模块组件
+- [x] 切换模块时原 Tab 变为 inactive
+- [x] ActivityBar 高亮与 activeTab.moduleId 同步
+
+---
+
+### E2E-04: 响应式断点切换
+
+**验证项**:
+- [x] 宽度减小到 800px，Sidebar 收起为图标模式（w-12）
+- [x] RightPanel 隐藏（display: none）
+- [x] 分屏状态丢失，恢复为单 Tab 视图
+- [x] 移动端禁用分屏与拖拽
+- [x] 所有面板尺寸符合 Tablet 约束## Acceptance Criteria
+
+| ID | 准则 |
+|----|------|
+| AC-01 | Tab 拖拽分屏支持四向边缘检测，SplitPreview 实时预览 |
+| AC-02 | 分屏后 ResizeHandle 拖拽调整尺寸，clamp 在边界内 |
+| AC-03 | Sidebar/BottomPanel 折叠/展开动画流畅（≤200ms） |
+| AC-04 | 模块切换时 ActivityBar/Sidebar/TabBar 三者联动正确 |
+| AC-05 | 响应式断点切换时布局自动降级，无 UI 崩溃 |
+| AC-06 | 所有 Store 操作幂等，无孤儿 Tab/Leaf 节点 |
+| AC-07 | DropOverlay 仅在 draggingTab 非空时渲染 |
+| AC-08 | 键盘快捷键（⌘B/⌘J/⌘W）触发对应 Store action |
+| AC-09 | 4 个 Zustand Store 严格隔离，无循环依赖 |
+| AC-10 | 移动端禁用分屏/拖拽，TabBar 改为底部导航 |
