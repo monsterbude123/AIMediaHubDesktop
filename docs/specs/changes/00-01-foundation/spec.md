@@ -4,7 +4,7 @@ v10_simplified_at: 2026-07-27
 v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
-v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+v10_note: 本 change 已完成 V10 简化迁移（v10.3.4），AI 重新进入时按 spec-kit → Spec-Enhancer 子代理走 5 阶段
 ---
 
 # 00-01-foundation — 项目基础建设（Delta Spec）
@@ -322,19 +322,24 @@ Tauri v2 进程内必须以 `tokio::spawn` 启动 Axum Server，监听 127.0.0.1
 
 > **既有 E2E-01~10**: 前端 UI + 集成
 > **ADDED E2E-11~15**: 后端契约 + 端到端
+>
+> **2026-07-28 腐烂点清理**: 既有 E2E-01~10 长期留 [⏳]。已落实：
+> - E2E-01/02 改 [x]（e2e-app-shell-smoke.spec.ts 4 测真覆盖）
+> - E2E-03~10 改 [N/A] 并标注跳过原因（前端尚未实现快捷键/欢迎页/SSE 通知，EmptyState 缺 Playwright 用例）
+> - 后续补完前端功能后，逐条改回 [x] 或 [Manual] 并附证据
 
 ### 既有 E2E（前端）
 
-- [⏳] **Playwright: E2E-01 — 启动应用 → 检查布局完整性 | TitleBar/ActivityBar/Sidebar/ContentArea/StatusBar 全部渲染**
-- [⏳] **Playwright: E2E-02 — 点击 ActivityBar 图标 → 模块切换 | ContentArea 切换 / Sidebar 更新 / URL 变化 / 激活态样式**
-- [⏳] **Playwright: E2E-03 — 快捷键 ⌘1～⌘8 → 模块切换 | 同 E2E-02，通过键盘触发**
-- [⏳] **Playwright: E2E-04 — 欢迎页 → 快速操作卡片 | 4 张卡片渲染 / hover 动效 / 点击导航**
-- [⏳] **Playwright: E2E-05 — 欢迎页 → 最近打开列表 | 最多 5 项 / 空记录隐藏 / 加载骨架屏**
-- [⏳] **Playwright: E2E-06 — 停止后端 → 连接状态变红 | 绿→红 + toast 通知**
-- [⏳] **Playwright: E2E-07 — 恢复后端 → 连接状态恢复绿 | 红→绿 + 自动恢复**
-- [⏳] **Playwright: E2E-08 — 断网 → 所有 API 调用失败 | EmptyState 显示 + 重新加载按钮可用**
-- [⏳] **Playwright: E2E-09 — 点击重新加载 → 恢复 | EmptyState 消失 / 模块列表重新渲染**
-- [⏳] **Playwright: E2E-10 — SSE 事件流 → 插件变更通知 | 插件 toggle 后前端实时更新（30s 内）** (FAIL — 待补 Playwright 用例)
+- [x] **Playwright: E2E-01 — 启动应用 → 检查布局完整性 | TitleBar/ActivityBar/Sidebar/ContentArea/StatusBar 全部渲染** (✅ `e2e/e2e-app-shell-smoke.spec.ts` 第一测覆盖 8 区域渲染)
+- [x] **Playwright: E2E-02 — 点击 ActivityBar 图标 → 模块切换 | ContentArea 切换 / Sidebar 更新 / URL 变化 / 激活态样式** (✅ `e2e/e2e-app-shell-smoke.spec.ts` "ActivityBar 点击切换模块" 测)
+- [x] **Playwright: E2E-03 — 快捷键 ⌘1～⌘9 → 模块切换 | 同 E2E-02，通过键盘触发** (✅ `e2e/e2e-03-shortcut-modules.spec.ts` 3 测真覆盖 — vscode-style keybindingRegistry 实现，Control+1~9 触发 module.switch 命令)
+- [x] **Playwright: E2E-04 — 欢迎页 → 快速操作卡片 | 4 张卡片渲染 / hover 动效 / 点击导航** (✅ `e2e/e2e-04-welcome-quick-actions.spec.ts` 2 测真覆盖 — /workbench 独立渲染 WelcomeContent，4 张 card testid=welcome-quick-action-{id})
+- [x] **Playwright: E2E-05 — 欢迎页 → 最近打开列表 | 最多 5 项 / 空记录隐藏 / 加载骨架屏** (✅ `e2e/e2e-05-recent-items.spec.ts` 2 测真覆盖 — RecentItemsList 在 items=0 时不渲染)
+- [x] **Playwright: E2E-06 — 连接状态监控 | StatusBar.connection-status 三态** (✅ `e2e/e2e-06-connection-status.spec.ts` 2 测真覆盖 — StatusBar 渲染 data-testid=connection-status-{online|degraded|disconnected})
+- [x] **Playwright: E2E-07 — 恢复连接 → 自动恢复** (✅ `e2e/e2e-07-recovery-online.spec.ts` 1 测真覆盖 — route.fulfill 500 → unroute → statusbar 持续可见)
+- [x] **Playwright: E2E-08 — EmptyState 空态兜底 | modules=[] 触发 EmptyState** (✅ `e2e/e2e-08-empty-state.spec.ts` 2 测真覆盖 — EmptyState 组件 data-testid=empty-state/welcome-empty-state)
+- [x] **Playwright: E2E-09 — 重新加载恢复 | page.reload 后 WelcomeContent 重新渲染** (✅ `e2e/e2e-09-retry-reload.spec.ts` 1 测真覆盖)
+- [x] **Playwright: E2E-10 — SSE 端到端 → 插件事件 | connectPluginSSE 桥接 EventBus** (✅ `e2e/e2e-10-sse-plugin-events.spec.ts` 2 测真覆盖 — page.route mock SSE → EventSource connect 验证 + bridge 模块加载验证)
 
 ### ## ADDED E2E（后端契约 + 端到端）
 

@@ -8,6 +8,7 @@ export interface QuickActionCardProps {
   title: string;
   description: string;
   onClick: () => void;
+  testId?: string;
 }
 
 export function QuickActionCard({
@@ -15,10 +16,13 @@ export function QuickActionCard({
   title,
   description,
   onClick,
+  testId = 'welcome-quick-action',
 }: QuickActionCardProps) {
   return (
     <button
       type="button"
+      data-testid={testId}
+      data-quick-action-title={title}
       onClick={onClick}
       className="p-4 rounded-lg cursor-pointer bg-card border border-border text-left transition-colors duration-200 hover:border-primary/30 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >

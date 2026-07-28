@@ -12,7 +12,7 @@
 //        - 网络错误 / 非 JSON → 失败
 //   civitai_base_url 从 params 读 (默认 https://civitai.com),
 //   测试时可传 mock URL (生产可指向镜像).
-//   api_key 从 params 读 (可选), 拼到 download URL ?token=xxx.
+//   api_key 从 params 读 (可选), 拼到 download URL ?token=示例.
 //
 // ponytail: 复用 handle_url 下载流程, 不重写 stream_download | 触发条件: 永远
 
@@ -531,7 +531,7 @@ async fn t23e_hash_lookup_invalid_json() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// T23-E-5: 带 civitai_api_key → download URL 应拼 ?token=xxx
+// T23-E-5: 带 civitai_api_key → download URL 应拼 ?token=示例
 // ═══════════════════════════════════════════════════════════════════
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

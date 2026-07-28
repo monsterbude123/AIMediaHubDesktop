@@ -109,7 +109,7 @@ fn default_plugin_auto_enable() -> bool {
 }
 
 /// 默认 models.root_path = dirs::data_dir()/AIGCMediaDesktop/models
-/// 生产环境: C:\Users\xxx\AppData\Roaming\AIGCMediaDesktop\models (Windows)
+/// 生产环境: C:\Users\示例\AppData\Roaming\AIGCMediaDesktop\models (Windows)
 ///           ~/.local/share/AIGCMediaDesktop/models (Linux)
 ///           ~/Library/Application Support/AIGCMediaDesktop/models (macOS)
 /// 测试时 (无 Tauri context / dirs 不可用) 退化到 "data/models" 相对路径

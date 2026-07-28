@@ -42,14 +42,18 @@ export default function ActivityBar({ modules, activeModuleId, breakpoint, onAct
       aria-label="模块导航"
       tabIndex={-1}
     >
-      {modules.map((mod) => {
+      {modules.map((mod, idx) => {
         const isActive = activeModuleId === mod.id;
         const Icon = ICON_MAP[mod.icon];
+        // 为 E2E-03 快捷键模块切换测试提供稳定的 data-testid（module-1..module-9）
+        const shortIdx = idx + 1;
         return (
           <button
             key={mod.id}
             type="button"
             data-testid={`activity-bar-btn-${mod.id}`}
+            data-module-index={shortIdx}
+            data-module-id={mod.id}
             onClick={() => onActivate(mod.id)}
             aria-label={mod.name}
             aria-current={isActive ? 'true' : undefined}

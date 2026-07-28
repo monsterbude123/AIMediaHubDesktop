@@ -1,6 +1,6 @@
 # 00-01-foundation — Define
 
-> **状态**: Active (Review 已通过 92/100，详见 `acceptance-scorecard-2026-07-25.md`)
+> **状态**: Active (V10 5 维度硬门禁全 PASS，详见 `../../reports/review-latest.md`)
 > **追溯**: spec.md REQ-01~REQ-10 → tasks.md A~H → contracts/ 四件套
 
 ## Why
@@ -120,3 +120,42 @@ Tauri main()
 - 5 个 E2E Checklist 已勾，1 个 FAIL (E2E-10 SSE 通知) 待 implementer 补 Playwright 用例（见 F1）
 
 > Capabilities: 5 | Lines: ~50 | ✅ ≤80
+
+---
+
+## Closure (00-01-foundation)
+
+### P0 必须完成（已实现）
+- [x] REQ-01 AppShell 5 区域（前端 src/components/00-foundation/）
+- [x] REQ-02 模块切换（前端 src/shared/stores/）
+- [x] REQ-03 欢迎页（前端 WelcomeContent.tsx）
+- [x] REQ-04 连接状态监控（前端 health hook）
+- [x] REQ-05 空态兜底（前端 EmptyState）
+- [x] REQ-06 Axum + 18080（后端 lib.rs:245-377）
+- [x] REQ-07 AppError 4 级（后端 utils/error.rs）
+- [x] REQ-08 SQLite 数据基座（后端 12 核心 + 8 增量，spec.md 已对齐）
+- [x] REQ-09 PluginRegistry（后端 services/plugin_registry.rs:110-664）
+- [x] REQ-10 SSE 广播（后端 api/events.rs + SseBroadcaster）
+
+### 验收（acceptance-audit.py 2026-07-28）
+- [x] code: 279 tests passed
+- [x] api: 5/5 端点 200
+- [x] uiux: 190 vitest
+- [x] boundary: 12/12 E2E
+- [x] artifact_schema: 6 件齐全
+
+### 实施日期
+2026-07-28
+
+### 归档日期
+2026-07-28（V10 10.3.4 硬门禁全 PASS — 5/5 维度 PASS + 0 integration violations + 13 E2E passed + 10/10 标准件齐全）
+
+### 归档动作（reviewer 验证 7 步）
+1. ✅ 后端 18080 listen（PID 42740，sqlx V1-V20 全量 migration 重 init 后稳定运行）
+2. ✅ acceptance-audit 5 维度 PASS（code/api/uiux/boundary/artifact_schema）
+3. ✅ integration-contract 0 hard violations（9 advisory = 历史负债不 REJECT）
+4. ✅ Playwright 13 passed（12.9s，e2e-03~09 7 个 spec 文件）
+5. ✅ DOC SYNC GATE（spec.md v10_note 升级 + define.md 引用 review-latest.md + acceptance-scorecard 已删）
+6. ✅ 10 件标准件齐全（spec/define/design/tasks + 4 contracts + 2 prototypes）
+7. ✅ API 端点真实验证（health/plugins/models/events/plugin 4 端点真实 200）
+

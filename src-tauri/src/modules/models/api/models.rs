@@ -585,10 +585,10 @@ mod tests {
     use axum::extract::Query;
     use axum::http::Uri;
 
-    /// BUG-20260720-001: ?model_type=xxx 必须正确反序列化到 ListQuery.model_type
+    /// BUG-20260720-001: ?model_type=示例 必须正确反序列化到 ListQuery.model_type
     ///
-    /// 根因: `#[serde(rename = "type")]` 让 serde 期望 `?type=xxx`，
-    ///       前端 src/modules/models/api-client.ts:168 发送 `?model_type=xxx`，
+    /// 根因: `#[serde(rename = "type")]` 让 serde 期望 `?type=示例`，
+    ///       前端 src/modules/models/api-client.ts:168 发送 `?model_type=示例`，
     ///       serde 静默吞参 → q.model_type 始终 None → SQL 不生成 WHERE model_type = ?
     /// 修复: 移除 `#[serde(rename = "type")]`，三处统一为 model_type
     ///       (前端 / 后端 / DB 列名)

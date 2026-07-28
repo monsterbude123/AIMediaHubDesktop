@@ -1,5 +1,21 @@
-// src/shared/events.ts
-// 事件总线 — 基于 EventTarget + CustomEvent，类型安全
+﻿// src/shared/events.ts
+// äº‹ä»¶æ€»çº¿ â€” åŸºäºŽ EventTarget + CustomEventï¼Œç±»åž‹å®‰å…¨
+//
+// â”€â”€â”€ æ–°æ¨¡å—äº‹ä»¶ç±»åž‹è¯·åŠ åœ¨è¿™é‡Œ â”€â”€â”€
+// å‘½åçº¦å®šï¼ˆcontract 1):
+//   - æ ¼å¼:  `<domain>:<action>`     (kebab/snake ä¹‹å¤–ç»Ÿä¸€å†’å·)
+//   - domain: æ¨¡å—/å­ç³»ç»ŸçŸ­å        (models / tasks / scanner / plugin ...)
+//   - action: åŠ¨è¯è¿‡åŽ»å¼æˆ–çŠ¶æ€å      (scanned / completed / failed / enabled)
+//   - ç¤ºä¾‹:
+//       'models:scanned'     â€” æ¨¡åž‹æ‰«æå®Œæˆ
+//       'tasks:completed'    â€” ä»»åŠ¡å®Œæˆ
+//       'plugin:disabled'    â€” æ’ä»¶ç¦ç”¨
+//   - åŒæ—¶æ”¯æŒ SSE åŒæ ¼å¼è®¢é˜… (camelCase + snake_case) è¯¦è§ queue-integration.md Â§4.3
+//
+// æ–°å¢žäº‹ä»¶æµç¨‹:
+//   1. åœ¨ EventPayloads æ·»åŠ  key + payload ç±»åž‹
+//   2. åŽç«¯ SseBroadcaster::broadcast(EventName::New("domain:action"), payload)
+//    3. å‰ç«¯ useXxxSse hook + eventBus.on('domain:action', handler)
 
 import type { ScannerProgress, ScanCompletedSummary, ScanErrorSummary } from './types/asset';
 
@@ -9,6 +25,7 @@ export type EventPayloads = {
   'scan:progress': ScannerProgress;
   'scan:completed': ScanCompletedSummary;
   'scan:error': ScanErrorSummary;
+  // â†“â†“â†“ æ–°æ¨¡å—äº‹ä»¶ä»Žè¿™é‡ŒåŠ  â†“â†“â†“
 };
 
 export type EventName = keyof EventPayloads;
@@ -21,7 +38,7 @@ export class EventBus {
     this.target = new EventTarget();
   }
 
-  /** 订阅事件，返回取消函数 */
+  /** è®¢é˜…äº‹ä»¶ï¼Œè¿”å›žå–æ¶ˆå‡½æ•° */
   on<E extends EventName>(
     event: E,
     handler: (payload: EventPayloads[E]) => void,
@@ -39,7 +56,7 @@ export class EventBus {
     };
   }
 
-  /** 取消订阅（通过 handler 引用移除对应的包装器） */
+  /** å–æ¶ˆè®¢é˜…ï¼ˆé€šè¿‡ handler å¼•ç”¨ç§»é™¤å¯¹åº”çš„åŒ…è£…å™¨ï¼‰ */
   off<E extends EventName>(
     event: E,
     handler: (payload: EventPayloads[E]) => void,
@@ -51,14 +68,14 @@ export class EventBus {
     }
   }
 
-  /** 发送事件（由 SSE 桥接层调用） */
+  /** å‘é€äº‹ä»¶ï¼ˆç”± SSE æ¡¥æŽ¥å±‚è°ƒç”¨ï¼‰ */
   emit<E extends EventName>(event: E, payload: EventPayloads[E]): void {
-    // 使用 dispatchEvent 原生支持错误隔离（单个 handler 抛异常不阻塞其他 handler）
+    // ä½¿ç”¨ dispatchEvent åŽŸç”Ÿæ”¯æŒé”™è¯¯éš”ç¦»ï¼ˆå•ä¸ª handler æŠ›å¼‚å¸¸ä¸é˜»å¡žå…¶ä»– handlerï¼‰
     this.target.dispatchEvent(
       new CustomEvent(event, { detail: payload }),
     );
   }
 }
 
-/** 全局单例 */
+/** å…¨å±€å•ä¾‹ */
 export const eventBus = new EventBus();

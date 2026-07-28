@@ -2,12 +2,12 @@
 // URL ↔ useAssetStore 双向同步（v4.1 增量 M5 / D5 决策）
 //
 // 9 个 query param（25-asset-deduplication 增量 1 个）:
-//   - ?search=xxx          搜索框值
+//   - ?search=示例          搜索框值
 //   - ?file_type=image,video  类型多选（逗号分隔）
 //   - ?favorite_only=true  收藏过滤
 //   - ?sort_by=name|date|size|type  排序字段
 //   - ?sort_order=asc|desc 排序方向
-//   - ?mount_id=xxx        挂载点过滤
+//   - ?mount_id=示例        挂载点过滤
 //   - ?view=grid|list      视图模式
 //   - ?select=true         批量选择模式
 //   - ?duplicates=1        25 增量 — 仅显示重复资产

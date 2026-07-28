@@ -181,7 +181,7 @@ async fn c2_stop_scan_missing_scan_id_returns_400() {
     assert_eq!(body["error"]["code"], 902002);
 }
 
-/// 端点 3 多路径: 子扫描 scan-xxx-0/1/2 也能通过父 scan_id 停止
+/// 端点 3 多路径: 子扫描 scan-示例-0/1/2 也能通过父 scan_id 停止
 #[tokio::test]
 async fn c2_stop_scan_prefix_match_stops_child_scans() {
     let (app, pool) = test_app().await;

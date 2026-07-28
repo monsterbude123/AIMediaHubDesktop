@@ -713,7 +713,7 @@ impl ModelDownloadHandler {
 
         // ── T23-E: 本地未命中 → Civitai by-hash 反查 ──
         // civitai_base_url 从 params 读 (默认 https://civitai.com), 允许测试/镜像覆盖.
-        // civitai_api_key 从 params 读 (可选), 拼到 download URL ?token=xxx.
+        // civitai_api_key 从 params 读 (可选), 拼到 download URL ?token=示例.
         let civitai_base_url = params["civitai_base_url"]
             .as_str()
             .unwrap_or("https://civitai.com")

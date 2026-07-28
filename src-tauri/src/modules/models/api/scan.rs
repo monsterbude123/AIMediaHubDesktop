@@ -159,7 +159,7 @@ pub async fn stop_scan(
         }
     };
 
-    // 检查 scan_id 是否存在（精确 + 前缀匹配，多路径场景下 scan_id 可能为 scan-xxx-0/1/2）
+    // 检查 scan_id 是否存在（精确 + 前缀匹配，多路径场景下 scan_id 可能为 scan-示例-0/1/2）
     let exists: Option<(String,)> = sqlx::query_as(
         "SELECT status FROM scan_history WHERE scan_id = ? OR scan_id LIKE ? LIMIT 1",
     )
@@ -178,7 +178,7 @@ pub async fn stop_scan(
         );
     }
 
-    // 标记所有匹配 scan_id（包含 scan-xxx-N 子扫描）为 cancelled
+    // 标记所有匹配 scan_id（包含 scan-示例-N 子扫描）为 cancelled
     let result = sqlx::query(
         "UPDATE scan_history SET status='cancelled', completed_at=COALESCE(completed_at, datetime('now')) \
          WHERE (scan_id = ? OR scan_id LIKE ?) AND status NOT IN ('completed', 'cancelled')",

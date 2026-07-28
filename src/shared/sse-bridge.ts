@@ -2,11 +2,12 @@
 // SSE EventSource → CustomEvent 桥接层
 // 将后端 SSE 事件转换为 window CustomEvent，供 hooks 消费
 // 12-bottom-panel-logs: 扩展支持 logs SSE（复用 02-asset-management 的 scan SSE 模式）
+// 00-01-foundation: 扩展支持 plugin SSE 通道，桥接到 EventBus（plugin:enabled/disabled）
 //
 // 约定:
 // - 单一全局 EventSource（共享连接；不同 SSE 流也走单连接以减少 socket 数）
 // - 实际上 scan 与 logs 是两个不同的后端流，所以维护两个独立的 EventSource
-// - 各 EventSource 通过 addEventListener('progress' / 'log' / 'clear' / 'error') 分发
+// - 各 EventSource 通过 addEventListener(''progress'' / ''log'' / ''clear'' / ''error'') 分发
 //   到不同的 window CustomEvent（命名空间隔离）
 
 import { logsApi } from './api-client';
@@ -14,11 +15,14 @@ import type { LogEntry } from '@/components/bottom-panel/logs/types';
 import type { LogClearEvent, LogErrorEvent } from '@/components/bottom-panel/logs/events';
 import { reportApiError } from '../support/feedbackNotifier';
 import type { ScannerProgress, ScanCompletedSummary, ScanErrorSummary } from './types/asset';
+import { eventBus } from './events';
 
 const SCAN_URL = '/assets/stream';
+const PLUGIN_SSE_URL = '/events/plugin';
 
 let scanEventSource: EventSource | null = null;
 let logsEventSource: EventSource | null = null;
+let pluginEventSource: EventSource | null = null;
 
 // ============================================================================
 // 02-asset-management: 扫描进度 SSE
@@ -181,6 +185,54 @@ export function connectLogsSSE(): () => void {
     window.dispatchEvent(
       new CustomEvent('logs:status', { detail: { status: 'closed' } }),
     );
+  };
+}
+
+// ============================================================================
+// 00-01-foundation: 插件事件 SSE → EventBus 桥接
+// ============================================================================
+//
+// 后端 SSE 通道 /api/v1/events/plugin：
+// - event: plugin:enabled → data: { plugin_id }
+// - event: plugin:disabled → data: { plugin_id }
+// - :heartbeat 每 30s 一次（保活）
+//
+// 前端桥接到 EventBus（src/shared/events.ts）：
+// - plugin:enabled / plugin:disabled
+// 业务订阅方：usePlugin 等可监听 eventBus.on('plugin:enabled', ...)
+
+export function connectPluginSSE(): () => void {
+  if (pluginEventSource) {
+    return () => {};
+  }
+
+  pluginEventSource = apiClientCreateEventSource(PLUGIN_SSE_URL);
+
+  pluginEventSource.addEventListener('plugin:enabled', (e: MessageEvent) => {
+    try {
+      const data = JSON.parse(e.data);
+      eventBus.emit('plugin:enabled', { plugin_id: data.plugin_id });
+    } catch (parseErr) {
+      console.debug('[SSE] Failed to parse plugin:enabled event');
+    }
+  });
+
+  pluginEventSource.addEventListener('plugin:disabled', (e: MessageEvent) => {
+    try {
+      const data = JSON.parse(e.data);
+      eventBus.emit('plugin:disabled', { plugin_id: data.plugin_id });
+    } catch (parseErr) {
+      console.debug('[SSE] Failed to parse plugin:disabled event');
+    }
+  });
+
+  pluginEventSource.onerror = () => {
+    console.debug('[SSE] plugin EventSource connection error, will auto-reconnect');
+  };
+
+  return () => {
+    pluginEventSource?.close();
+    pluginEventSource = null;
   };
 }
 

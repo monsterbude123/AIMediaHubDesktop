@@ -1,0 +1,19 @@
+{
+  "_comment": "Default keybindings — vscode style, user can override in ~/.config/aigc-media-desktop/keybindings.json",
+  "workbench.action.toggleSidebar": { "key": "ctrl+b", "mac": "cmd+b", "command": "workbench.toggleSidebar", "when": "!" },
+  "workbench.action.toggleBottomPanel": { "key": "ctrl+j", "mac": "cmd+j", "command": "workbench.toggleBottomPanel", "when": "!" },
+  "workbench.action.toggleCommandPalette": { "key": "ctrl+shift+p", "mac": "cmd+shift+p", "command": "workbench.toggleCommandPalette", "when": "!" },
+  "workbench.action.openQuickOpen": { "key": "ctrl+p", "mac": "cmd+p", "command": "workbench.openQuickOpen", "when": "!" },
+  "workbench.action.closeTab": { "key": "ctrl+w", "mac": "cmd+w", "command": "workbench.closeTab", "when": "!" },
+  "workbench.action.reopenTab": { "key": "ctrl+shift+t", "mac": "cmd+shift+t", "command": "workbench.reopenTab", "when": "!" },
+  "module.switch.1": { "key": "ctrl+1", "mac": "cmd+1", "command": "module.switch", "args": { "index": 0 }, "when": "!" },
+  "module.switch.2": { "key": "ctrl+2", "mac": "cmd+2", "command": "module.switch", "args": { "index": 1 }, "when": "!" },
+  "module.switch.3": { "key": "ctrl+3", "mac": "cmd+3", "command": "module.switch", "args": { "index": 2 }, "when": "!" },
+  "module.switch.4": { "key": "ctrl+4", "mac": "cmd+4", "command": "module.switch", "args": { "index": 3 }, "when": "!" },
+  "module.switch.5": { "key": "ctrl+5", "mac": "cmd+5", "command": "module.switch", "args": { "index": 4 }, "when": "!" },
+  "module.switch.6": { "key": "ctrl+6", "mac": "cmd+6", "command": "module.switch", "args": { "index": 5 }, "when": "!" },
+  "module.switch.7": { "key": "ctrl+7", "mac": "cmd+7", "command": "module.switch", "args": { "index": 6 }, "when": "!" },
+  "module.switch.8": { "key": "ctrl+8", "mac": "cmd+8", "command": "module.switch", "args": { "index": 7 }, "when": "!" },
+  "module.switch.9": { "key": "ctrl+9", "mac": "cmd+9", "command": "module.switch", "args": { "index": 8 }, "when": "!" },
+  "workbench.action.escape": { "key": "escape", "command": "workbench.escape", "when": "!" }
+}
