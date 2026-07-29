@@ -17,6 +17,7 @@ const ActivityBar = lazy(() => import('./ActivityBar'));
 const Sidebar = lazy(() => import('./Sidebar'));
 const WorkbenchArea = lazy(() => import('./WorkbenchArea'));
 const WorkbenchTabBar = lazy(() => import('./WorkbenchTabBar'));
+const SystemSettingsPage = lazy(() => import('@/pages/SystemSettingsPage'));
 const BottomPanel = lazy(() => import('./BottomPanel'));
 const ResizeHandle = lazy(() => import('./ResizeHandle'));
 
@@ -80,6 +81,8 @@ function DesktopShell() {
 
   const handleActivateModule = (id: string) => {
     activateModule(id);
+    // F7 修复: system-settings 不创建 workbench tab(原型 settings.html 设计是覆盖式,不是 tab 形式)
+    if (id === 'system-settings') return;
     // 同时打开 workbench Tab
     useWorkbenchStore.getState().openModule(id);
   };
@@ -127,26 +130,42 @@ function DesktopShell() {
 
         {/* Center Area */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden" tabIndex={-1} data-testid="center-area">
-          {rootType === 'leaf' && (
-            <Suspense fallback={<div className="h-9 border-b border-border bg-card" />}>
-              <WorkbenchTabBar />
-            </Suspense>
-          )}
-          <Suspense
-            fallback={
-              <div className="flex-1 flex flex-col gap-4 p-8 animate-pulse">
-                <div className="h-6 w-48 rounded bg-muted" />
-                <div className="h-4 w-96 rounded bg-muted" />
-                <div className="grid grid-cols-3 gap-4 mt-4">
-                  {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div key={i} className="h-32 rounded-lg bg-muted" />
-                  ))}
+          {/* F7 修复: system-settings 是特殊模块 — 原型 settings.html 设计是占据整个工作区(无 TabBar + 直接覆盖 WorkbenchArea) */}
+          {activeModuleId === 'system-settings' ? (
+            <Suspense
+              fallback={
+                <div className="flex-1 flex flex-col gap-4 p-8 animate-pulse">
+                  <div className="h-6 w-48 rounded bg-muted" />
+                  <div className="h-4 w-96 rounded bg-muted" />
                 </div>
-              </div>
-            }
-          >
-            <WorkbenchArea splitDisabled={isTablet} />
-          </Suspense>
+              }
+            >
+              <SystemSettingsPage />
+            </Suspense>
+          ) : (
+            <>
+              {rootType === 'leaf' && (
+                <Suspense fallback={<div className="h-9 border-b border-border bg-card" />}>
+                  <WorkbenchTabBar />
+                </Suspense>
+              )}
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex flex-col gap-4 p-8 animate-pulse">
+                    <div className="h-6 w-48 rounded bg-muted" />
+                    <div className="h-4 w-96 rounded bg-muted" />
+                    <div className="grid grid-cols-3 gap-4 mt-4">
+                      {[1, 2, 3, 4, 5, 6].map((i) => (
+                        <div key={i} className="h-32 rounded-lg bg-muted" />
+                      ))}
+                    </div>
+                  </div>
+                }
+              >
+                <WorkbenchArea splitDisabled={isTablet} />
+              </Suspense>
+            </>
+          )}
         </div>
 
         {/* RightPanel — Props 注入 */}

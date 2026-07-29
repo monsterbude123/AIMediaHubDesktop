@@ -15,7 +15,7 @@
 
 import type { StateCreator } from 'zustand';
 
-export interface ModuleSlice<T> {
+export interface ModuleSlice {
   reset: () => void;
 }
 
@@ -25,7 +25,7 @@ export interface ModuleSlice<T> {
  * @param initializer StateCreator (zustand)
  * @returns wrapped initializer,å¯ç›´æŽ¥ä¼ å…¥ zustand create()
  */
-export function createModuleSlice<T extends ModuleSlice<unknown>>(
+export function createModuleSlice<T extends ModuleSlice>(
   initializer: StateCreator<T, [], [], T>
 ): StateCreator<T, [], [], T> {
   return (set, get, store) => {

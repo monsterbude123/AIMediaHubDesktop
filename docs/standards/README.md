@@ -11,6 +11,7 @@
 | 文档 | 路径 | 内容 |
 |------|------|------|
 | **模块接入标准 v1.2** | [module-integration.md](module-integration.md) | 业务模块接入 Workbench 的 A/B/C 三级标准、ModuleDef 注册规范、**ModuleConfigContribution 协议**（v1.2 — 增量 C13 2026-07-07 增补 + C15 2026-07-09 响应式 + 紧凑 UI 条款）|
+| **模块配置贡献接入标准** | [module-config-contribution.md](module-config-contribution.md) | 业务模块向「系统设置」中心贡献设置项的完整协议 — 4 件套协议矩阵 / key 命名规范 / 5 步接入流程（资产扫描并发示例）/ Category 归属规则 / 3 条 agent 信号 / 4 类反例 / 3 件套测试覆盖 / 已实现 contribution 清单（477 行 / 10 段必含 / 2026-07-29） |
 | **队列平台集成标准** | [queue-integration.md](queue-integration.md) | 03-05-queue-platform 项目级标准（5 段必含：GenericTask 联合类型 + 32 SSE 事件命名空间 + 3 视图模式 + 持久化迁移 + 跨模块订阅示例；947 行 + 9 段 + 5 段必含） |
 
 ---

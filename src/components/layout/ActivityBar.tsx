@@ -42,7 +42,8 @@ export default function ActivityBar({ modules, activeModuleId, breakpoint, onAct
       aria-label="模块导航"
       tabIndex={-1}
     >
-      {modules.map((mod, idx) => {
+      {/* F7 修复: 过滤掉 system-settings — 它在底部独立硬编码齿轮中展示,不在主区渲染(避免双齿轮 + 符合 settings.html 原型) */}
+      {modules.filter((m) => m.id !== 'system-settings').map((mod, idx) => {
         const isActive = activeModuleId === mod.id;
         const Icon = ICON_MAP[mod.icon];
         // 为 E2E-03 快捷键模块切换测试提供稳定的 data-testid（module-1..module-9）

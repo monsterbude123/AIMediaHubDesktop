@@ -11,6 +11,34 @@ import { useModuleRegistryStore } from './moduleRegistryStore';
 // ── ID 生成 ──
 
 let counter = 0;
+/**
+ * F7 修复辅助函数:递归遍历 workbench SplitNode,移除所有 moduleId === 'system-settings' 的 tab。
+ * 历史 binary 曾错误地把 system-settings 作为 tab 打开,导致 TabBar 出现"系统设置"。
+ * 现在 system-settings 是覆盖式模块,启动时清理残留 tab 防止视觉污染。
+ */
+function stripSystemSettingsTabs(node: unknown): unknown {
+  if (!node || typeof node !== 'object') return node;
+  const n = node as Record<string, unknown>;
+  if (n.type === 'leaf' && Array.isArray(n.tabs)) {
+    const filtered = (n.tabs as Array<{ moduleId?: string }>).filter(
+      (t) => t.moduleId !== 'system-settings',
+    );
+    // 如果 activeTabId 指向被移除的 tab,需要重置
+    let activeTabId = n.activeTabId as string | undefined;
+    if (activeTabId && !filtered.some((t: unknown) => (t as { id?: string }).id === activeTabId)) {
+      activeTabId = filtered.length > 0 ? (filtered[0] as { id?: string }).id : undefined;
+    }
+    return { ...n, tabs: filtered, activeTabId };
+  }
+  if (n.type === 'split' && Array.isArray(n.children)) {
+    return {
+      ...n,
+      children: (n.children as unknown[]).map(stripSystemSettingsTabs),
+    };
+  }
+  return node;
+}
+
 function uid(prefix: string): string {
   return `${prefix}-${++counter}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -923,6 +951,15 @@ export const useWorkbenchStore = create<WorkbenchState>()(
         collapsedLeafSnapshots: state.collapsedLeafSnapshots,
       }),
       version: 1,
+      // F7 修复: 启动时清理残留的 system-settings tab（历史 binary 曾错误地把 system-settings 作为 tab 打开）。
+      // system-settings 是覆盖式模块，不应在 TabBar 出现。
+      migrate: (persistedState: unknown, _version: number) => {
+        const state = persistedState as { root?: unknown } | null;
+        if (state && typeof state === 'object' && state.root) {
+          state.root = stripSystemSettingsTabs(state.root);
+        }
+        return state as typeof persistedState;
+      },
     },
   ),
 );

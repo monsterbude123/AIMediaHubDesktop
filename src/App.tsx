@@ -54,6 +54,7 @@ const SHELL_MODULE = {
   name: 'Welcome',
   icon: 'Sparkles',
   order: 0,
+  component: () => null,
 } as const;
 
 function WelcomeContentInline() {

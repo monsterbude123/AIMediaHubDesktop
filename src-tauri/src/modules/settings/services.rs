@@ -8,25 +8,28 @@
 use crate::modules::settings::types::{ConfigItem, DeleteResponse};
 use sqlx::SqlitePool;
 
-/// 验证 key 格式: [a-z0-9._]+ 且必须以小写字母开头、不得以点结尾
+/// 验证 key 格式: `[a-zA-Z0-9._]+` 且必须以 ASCII 字母开头、不得以点结尾
+///
+/// ponytail: 前端 SETTING_REGISTRY 已使用驼峰命名（ui.diagnosticModuleEnabled /
+/// workbench.sidebarWidth / diagnostic.sourceHealthThresholdMs 等）。放宽规则兼容
+/// 大写字母，与前端 store 对齐。Section 前缀仍须字母开头（防御非 ASCII / 数字前缀）。
+/// | 添加日期: 2026-07-29
 pub fn validate_config_key(key: &str) -> Result<&str, String> {
     if key.is_empty() {
         return Err("key must not be empty".to_string());
     }
-    // 必须小写字母开头（禁止前导点或数字）
     let first = key.chars().next().unwrap();
-    if !first.is_ascii_lowercase() {
-        return Err("key must start with a lowercase letter".to_string());
+    if !first.is_ascii_alphabetic() {
+        return Err("key must start with an ASCII letter".to_string());
     }
-    // 禁止尾随点
     if key.ends_with('.') {
         return Err("key must not end with a dot".to_string());
     }
     if !key
         .chars()
-        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_')
+        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
     {
-        return Err("key must match [a-z0-9._]+".to_string());
+        return Err("key must match [a-zA-Z0-9._]+".to_string());
     }
     Ok(key)
 }
@@ -35,6 +38,21 @@ pub fn validate_config_key(key: &str) -> Result<&str, String> {
 pub fn validate_config_value(raw: &str) -> Result<serde_json::Value, String> {
     serde_json::from_str::<serde_json::Value>(raw)
         .map_err(|e| format!("{}", e))
+}
+
+/// 列出所有持久化的配置项
+///
+/// ponytail: GET /api/v1/config 配套服务函数，一次返回全部 rows。
+/// 调用方需自行过滤需要的 key（前端 store 用 PERSISTED_KEYS 做白名单）。
+/// | 添加日期: 2026-07-29
+pub async fn list_configs(
+    pool: &SqlitePool,
+) -> Result<Vec<ConfigItem>, sqlx::Error> {
+    sqlx::query_as::<_, ConfigItem>(
+        r#"SELECT key, value, updated_at FROM system_settings ORDER BY key"#,
+    )
+    .fetch_all(pool)
+    .await
 }
 
 /// 获取单条配置

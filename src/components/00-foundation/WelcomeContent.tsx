@@ -52,7 +52,7 @@ export function WelcomeContent({
   if (registryError || modules.length === 0) {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto bg-background" data-testid="welcome-empty-wrapper">
-        <EmptyState onRetry={onRetry} testId="welcome-empty-state" />
+        <EmptyState title="暂无可用模块" onRetry={onRetry} testId="welcome-empty-state" />
       </div>
     );
   }

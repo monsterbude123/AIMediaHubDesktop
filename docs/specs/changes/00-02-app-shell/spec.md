@@ -1,4 +1,4 @@
-﻿---
+---
 v10_simplified: true
 v10_simplified_at: 2026-07-27
 v10_source: migrate-v9-to-v10
@@ -173,6 +173,283 @@ interface SidebarTabDef {
 - 云同步用户布局配置
 
 ---
+
+## 4. ADDED Requirements（基于 prototype HTML 反推）
+
+> **变更范围**: 由 4 个 prototype HTML (`workbench.html` / `sidebar-states.html` / `split-screen.html` / `command-palette.html`) + prototypes/*.md 反推得到。覆盖原 §1-§3 中未形式化的状态机转换、错误边界、持久化语义、并发约束、API 行为与配置默认值。
+> **权威实现**: `src/components/shell/*` + `src/stores/{layout,workbench,panel,moduleRegistry}Store.ts` + `src/shared/hooks/useResponsive.ts` + `src/shared/hooks/useCommandPalette.ts`
+
+### Requirement: REQ-APPSHELL-STATE-01 — Tab 关闭后 Leaf 合并状态机
+
+`workbenchStore.closeTab(tabId)` 后若 `leaf.tabs.length === 0`，必须按 Split 嵌套深度递归合并兄弟 Leaf，确保不留下空 Leaf 节点，且 `splitRoot` 在唯一 Leaf 也清空时回退为 `null`。
+
+#### Scenario: 关闭 Split 内 Leaf 的最后一个 Tab
+
+- **GIVEN** `splitRoot` 为 `Split(direction='row', children=[LeafA(tabs=[t1]), LeafB(tabs=[t2])])`，activeTabId = `t1`
+- **WHEN** 客户端调用 `workbenchStore.closeTab('t1')`
+- **THEN** `LeafA.tabs.length === 0` 触发合并：`splitRoot` 简化为 `LeafB`，`LeafB.activeTabId` 保持为 `t2`
+- **AND** `splitRoot` 不再是 `Split` 节点
+- **AND** React 树中 `SplitPane` 组件 unmount，DOM 节点数减少 1
+
+#### Scenario: 关闭唯一 Leaf 的最后一个 Tab
+
+- **GIVEN** `splitRoot = Leaf(tabs=[t1])`，`activeTabId = t1`
+- **WHEN** 客户端调用 `workbenchStore.closeTab('t1')`
+- **THEN** `leaf.tabs.length === 0` 触发回退：`splitRoot = null`
+- **AND** CenterArea 渲染空态占位（`file-search` 图标 + "选择一个文件开始浏览"）
+- **AND** ActivityBar 仍高亮 `t1.moduleId` 对应图标（保持用户上下文）
+
+#### Scenario: 关闭非最后一个 Tab 保持 Leaf
+
+- **GIVEN** `Leaf(tabs=[t1, t2, t3], activeTabId='t2')`
+- **WHEN** 客户端调用 `workbenchStore.closeTab('t2')`
+- **THEN** `leaf.tabs = [t1, t3]`
+- **AND** `activeTabId` 自动指向 `t3`（相邻右侧 Tab）
+- **AND** 若 `t2` 是最后一个 tab（仅剩 `t1`），则 `activeTabId = t1` 不变
+
+### Requirement: REQ-APPSHELL-STATE-02 — 命令面板状态机
+
+`layoutStore.openCommandPalette() / closeCommandPalette() / navigateCommandPalette(direction)` 驱动 `commandPaletteStore`（或 `layoutStore` 子切片），状态机包含 `closed | open` 状态与选中项游标。
+
+#### Scenario: Ctrl+K 唤起命令面板
+
+- **GIVEN** 应用处于任意焦点（Workbench / Sidebar / Center / 文本输入框）
+- **WHEN** 用户按下 `Ctrl+K`（macOS 为 `Cmd+K`）
+- **THEN** `commandPaletteStore.isOpen` 由 `false` 变为 `true`
+- **AND** `commandPaletteStore.query` 重置为空字符串
+- **AND** `commandPaletteStore.selectedIndex` 重置为 `0`（默认第一条）
+- **AND** 浮层挂载到 `document.body` 顶层（`z-index: 50`），背景应用 `filter: blur(4px) brightness(0.5)` + `--aigc-overlay` 半透明遮罩
+
+#### Scenario: 输入框模糊过滤
+
+- **GIVEN** 命令面板已打开，用户在搜索框输入字符串 `q`
+- **WHEN** 防抖窗口（150ms）到达后执行 fuzzy 匹配
+- **THEN** 命令列表按匹配分数降序排列
+- **AND** `selectedIndex` 自动指向第一条命中项
+- **AND** 命中数为 0 时显示居中提示 "无匹配命令"
+
+#### Scenario: 键盘 Up/Down 导航选中项
+
+- **GIVEN** 命令面板已打开，命中项 >= 2，`selectedIndex = 0`
+- **WHEN** 用户按 `ArrowDown`
+- **THEN** `selectedIndex` 自增 1，到达末尾时回环至 0
+- **AND** 高亮项应用 `background: var(--aigc-accent)`，其它项 `transparent`
+- **AND** `ArrowUp` 反向滚动，越过 0 时回环至末尾
+
+#### Scenario: Enter 执行 + 关闭面板
+
+- **GIVEN** `selectedIndex = N` 对应命令 `cmd_N`
+- **WHEN** 用户按 `Enter`
+- **THEN** 执行 `cmd_N.handler`（如 `layoutStore.activateModule(cmd_N.moduleId)`）
+- **AND** `commandPaletteStore.isOpen = false`
+- **AND** 浮层 unmount，焦点返回到工作台
+
+#### Scenario: Escape 关闭面板
+
+- **GIVEN** 命令面板已打开
+- **WHEN** 用户按 `Escape`
+- **THEN** `commandPaletteStore.isOpen = false`
+- **AND** 不执行任何命令，仅关闭浮层
+
+### Requirement: REQ-APPSHELL-DND-01 — Tab 拖拽 9 区落点检测
+
+Tab 从 `WorkbenchTabBar` 拖入 `CenterArea` 时，根据鼠标坐标在目标 Leaf 矩形内的相对位置判定 9 个 drop zone（左 / 中 / 右 / 上 / 下 / 左上 / 右上 / 左下 / 右下），中心区域为"替换"（绿色），边缘 8 区域为"分屏"（蓝绿色），窄 Leaf 判定为"拒绝"（灰色）。
+
+#### Scenario: 拖拽到左半区触发左分屏
+
+- **GIVEN** 当前 Leaf 矩形 `width=W, height=H`，鼠标坐标 `(x, y)`，且 `x < W * 0.25`
+- **WHEN** `DropOverlay` 计算 9-zone 命中
+- **THEN** `dropZone = 'left'`
+- **AND** `DropZone` 渲染 `rgba(34,197,94,0.15)` 半透明绿条（垂直占左侧 25% 宽度）
+- **AND** mouseup 时 `workbenchStore.splitLeaf(leafIndex, 'row')` 创建水平 split，原 Leaf 占右 75%，新 Leaf 占左 25%
+
+#### Scenario: 拖拽到中心触发替换
+
+- **GIVEN** 当前 Leaf 矩形 `width=W, height=H`，鼠标坐标 `(x, y)`，且 `W*0.25 <= x <= W*0.75` 且 `H*0.25 <= y <= H*0.75`
+- **WHEN** `DropOverlay` 计算 9-zone 命中
+- **THEN** `dropZone = 'center'`
+- **AND** `DropZone` 渲染 `rgba(34,197,94,0.25)` + 2px 实线边框（视觉强调"替换"）
+- **AND** 浮层中央显示 `replace` 图标 + 文字 "替换"
+- **AND** mouseup 时 `workbenchStore.moveTabToLeaf(targetLeafId, draggingTab.id)`，不创建新 split
+
+#### Scenario: 拖拽到窄 Leaf 被拒绝
+
+- **GIVEN** 当前 Leaf 实际 `width < 300px` 或 `height < 200px`
+- **WHEN** 鼠标进入该 Leaf
+- **THEN** `dropZone = 'rejected'`
+- **AND** `DropZone` 渲染 `rgba(127,127,127,0.2)` 灰色 + `cursor: not-allowed`
+- **AND** mouseup 时 `workbenchStore.splitLeaf` **不**被调用
+- **AND** draggingTab 状态保持，dragend 触发回退到原位置
+
+#### Scenario: 拖拽到 split 深度 >= 4 拒绝
+
+- **GIVEN** 目标 Leaf 所在路径上 `splitDepth >= 4`
+- **WHEN** 鼠标进入该 Leaf
+- **THEN** `dropZone = 'rejected'`
+- **AND** `DropZone` 渲染灰色 + not-allowed 光标
+- **AND** mouseup 时不创建分屏节点（防止 SplitNode 无限嵌套）
+
+### Requirement: REQ-APPSHELL-SPLIT-01 — ResizeHandle 零 Reflow 拖拽
+
+`SplitResizeHandle` 在 `mousedown` 时缓存容器尺寸与方向，`mousemove` 阶段仅读 ref 写入 CSS 变量，不触发 React state 更新与 DOM 测量，松开后批量 commit 到 store。
+
+#### Scenario: 拖拽水平 ResizeHandle 调整列宽
+
+- **GIVEN** `Split(direction='row', children=[LeafA, LeafB], sizes=[50, 50])`，A 与 B 容器 `width=1000px`
+- **WHEN** 用户在中间 `ResizeHandle` 上 `mousedown` -> 鼠标向右移动 100px
+- **THEN** `mousemove` handler 仅更新 `handle.style.transform = 'translateX(100px)'`（无 React render）
+- **AND** LeafA 与 LeafB 的容器宽度通过 CSS 变量 `--split-pos` 同步缩放
+- **AND** `mouseup` 时计算 `sizes = [60, 40]`，commit 到 `workbenchStore.setSizes(splitId, [60, 40])`
+
+#### Scenario: 拖拽到边界自动 clamp
+
+- **GIVEN** 拖拽过程中 `newSize < minSize`（minSize = 200px）
+- **WHEN** mousemove handler 计算
+- **THEN** `clampedSize = Math.max(200, newSize)`，handle 停止在边界
+- **AND** 光标保持 `cursor: col-resize`，handle 不再移动
+- **AND** 边界值不写入 store（拖拽结束才 commit，clamp 后的值 commit）
+
+#### Scenario: 移动端禁用 ResizeHandle
+
+- **GIVEN** `useResponsive()` 返回 `breakpoint = 'xs'`
+- **WHEN** ResizeHandle 组件渲染
+- **THEN** ResizeHandle DOM 节点 `display: none`
+- **AND** `mousedown` 监听器不附加
+- **AND** Leaf 宽度由 CSS `flex-1` 自动均分
+
+### Requirement: REQ-APPSHELL-STORE-01 — 4-Store 持久化语义与默认值
+
+`layoutStore` / `workbenchStore` / `panelStore` / `commandPaletteStore` 各自有明确的 localStorage 持久化 key、默认值、版本号与不持久化字段。Zustand `persist` 中间件统一注入。
+
+#### Scenario: layoutStore 持久化字段
+
+- **GIVEN** 用户调整 Sidebar 宽度到 280px、激活模块为 `assets`、视口宽度为 1280px
+- **WHEN** `layoutStore` 任意 action 修改上述字段
+- **THEN** Zustand `persist` 写入 `localStorage` key `aigc-layout-store-v1`
+- **AND** 序列化结构 `{sidebarWidth: 280, activeModuleId: 'assets', breakpoint: 'md+', _version: 1}`
+- **AND** 不持久化字段：`isResizing`（拖拽中）、`commandPalette.isOpen`（瞬态）、`rightPanelVisible`（会话级）
+
+#### Scenario: 持久化失败降级内存
+
+- **GIVEN** 浏览器禁用 localStorage（隐私模式 / Safari ITP 限制）
+- **WHEN** Zustand `persist` 写入抛 `QuotaExceededError` 或 `SecurityError`
+- **THEN** `persist` 静默吞下错误，状态保留在内存中
+- **AND** `console.warn('[layoutStore] persist failed: ...')` 记录一次
+- **AND** 应用继续运行，不白屏崩溃
+
+#### Scenario: 版本升级触发 migration
+
+- **GIVEN** `localStorage['aigc-layout-store-v1']` 存在但 `_version = 0`
+- **WHEN** 应用启动读取持久化状态
+- **THEN** Zustand `persist` 调用 `migrate(persistedState, oldVersion)` 函数
+- **AND** `migrate` 检测到版本降级，执行字段重命名（如 `sidebarExpanded` -> `sidebarVisible`）
+- **AND** 迁移后状态合并到当前 store，写回新版本 key
+- **AND** 旧版本 key 保留 1 个 release（v0.2 -> v0.3 兼容期），下个 release 删除
+
+#### Scenario: 4-Store 隔离性
+
+- **GIVEN** `layoutStore.setSidebarWidth(300)` 触发 persist 写入
+- **WHEN** 验证 4-Store 写入隔离
+- **THEN** `workbenchStore` 的 localStorage key 仍为 `aigc-workbench-store-v1`（不变）
+- **AND** `panelStore` 的 localStorage key 仍为 `aigc-panel-store-v1`（不变）
+- **AND** `commandPaletteStore` **不**持久化（`persist: false`，纯会话级）
+- **AND** 4 个 key 互相独立，无交叉污染
+
+#### Scenario: 默认值加载
+
+- **GIVEN** 用户首次启动应用，`localStorage` 中无任何 store key
+- **WHEN** 应用初始化 4 个 store
+- **THEN** `layoutStore` 默认值：`sidebarWidth=256, sidebarVisible=true, activeModuleId='assets', breakpoint='md+', rightPanelVisible=false`
+- **AND** `workbenchStore` 默认值：`splitRoot=null, allTabs=new Map(), draggingTab=null`
+- **AND** `panelStore` 默认值：`bottomPanelExpanded=true, bottomPanelHeight=192, activeBottomTab='logs'`
+- **AND** `commandPaletteStore` 默认值：`isOpen=false, query='', selectedIndex=0, recentCommands=['assets','diagnostic']`
+
+### Requirement: REQ-APPSHELL-ERR-01 — 错误边界与降级路径
+
+应用外壳在 3 个关键失败场景下必须降级到安全状态：模块 `React.lazy` 加载失败、拖拽被拒绝、`SplitRoot` 与 DOM 不同步。
+
+#### Scenario: 模块懒加载失败
+
+- **GIVEN** `ModuleDef.component = React.lazy(() => import('./broken-module'))`，模块代码 throw
+- **WHEN** 用户点击 ActivityBar 图标激活该模块
+- **THEN** `React.Suspense` fallback 渲染 + 抛出至 `ErrorBoundary`（路由级 + 全局级两层捕获）
+- **AND** 错误 Tab 标题 `color: var(--aigc-state-error)` + `alert-triangle` 图标
+- **AND** CenterArea 显示 "模块加载失败: {error.message}" + "重试" 按钮（`bg-primary`） + "关闭" 按钮
+- **AND** 点击 "重试" -> 调用 `import('./broken-module')` 重新加载
+
+#### Scenario: SplitNode 与 DOM 节点数不一致
+
+- **GIVEN** `workbenchStore.splitRoot` 含 4 个 Leaf 节点
+- **WHEN** `useEffect` 检测 DOM 中实际渲染的 Leaf 节点数 = 3
+- **THEN** `console.warn('[SplitRoot] DOM mismatch: store=4, dom=3')` 记录
+- **AND** `workbenchStore` 触发 `forceReconcile()` 重新生成 React `key` 强制重挂载
+- **AND** `forceReconcile` 后 DOM 节点数 = 4，与 store 一致
+
+#### Scenario: 后端不可达 StatusBar 降级
+
+- **GIVEN** 应用启动时后端 health endpoint `GET /api/diagnostics/connectivity` 返回 `503` 或超时
+- **WHEN** StatusBar 组件渲染
+- **THEN** 状态点变为 `bg: var(--aigc-state-error)`（红色）+ 文案 "离线"
+- **AND** CenterArea 显示 "服务不可用" 回退 UI 卡片（`alert-triangle` 图标 + "重试" 按钮）
+- **AND** 不阻塞其他功能（Sidebar / BottomPanel / RightPanel 仍可交互）
+
+#### Scenario: 拖拽被拒绝无副作用
+
+- **GIVEN** 拖拽 Tab 到窄 Leaf（`width < 300px`）
+- **WHEN** `dropZone = 'rejected'`
+- **THEN** `mousedown` -> `mousemove` -> `mouseup` 全程 **不**修改 `workbenchStore.splitRoot`
+- **AND** `mouseup` 后 `draggingTab = null` 清理（拖拽状态机退出）
+- **AND** 原 Tab 位置无变化
+- **AND** `console.debug` 记录拒绝原因（不进入 error log）
+
+### Requirement: REQ-APPSHELL-UI-01 — Sidebar 双 Tab + BottomPanel Badge 同步
+
+`Sidebar` 内部维护 `activeSidebarTab: 'explorer' | 'filter'` 本地 state，切换不写 store；`BottomPanel` 的 `problems` / `queue` Tab badge 计数由 `diagnosticStore.unresolved` 与 `taskStore.activeCount` 实时订阅。
+
+#### Scenario: Sidebar 切换双 Tab
+
+- **GIVEN** `Sidebar` 当前显示 `activeSidebarTab = 'explorer'`
+- **WHEN** 用户点击 "筛选器" Tab
+- **THEN** `activeSidebarTab = 'filter'`，SidebarContent 切换为 `FilterPanel`（6 checkbox：图片/视频/音频/文档/其他/AIGC）
+- **AND** Tab 视觉变化："筛选器" 应用 `color: var(--aigc-foreground); border-bottom: 1px solid var(--aigc-primary)`，"资源浏览器" 恢复 `color: var(--aigc-muted-foreground)`
+- **AND** **不**修改 `workbenchStore` 或 `layoutStore`（本地 state）
+
+#### Scenario: BottomPanel problems badge 实时更新
+
+- **GIVEN** `diagnosticStore.unresolved` 当前为 `3`
+- **WHEN** 用户关闭 1 条问题（`diagnosticStore.resolveIssue(id)`）
+- **THEN** `BottomPanel` "问题 {N}" Tab badge 由 `3` 变为 `2`
+- **AND** badge 背景 `bg: var(--aigc-state-error)` + `color: #fff` + `font-size: 10px`
+- **AND** `BottomPanel` 处于折叠态时（仅显示 h-9 header）badge 仍可见
+
+#### Scenario: BottomPanel queue badge 实时更新
+
+- **GIVEN** `taskStore.activeCount = 2`
+- **WHEN** 1 个任务开始执行（`taskStore.startTask(id)`）
+- **THEN** "任务队列 {N}" Tab badge 由 `2` 变为 `3`
+- **AND** badge 背景 `bg: var(--aigc-state-info)`（蓝色，对比问题的红色）
+
+#### Scenario: BottomPanel 折叠态切换
+
+- **GIVEN** `BottomPanel` 展开态 `bottomPanelExpanded = true`，高度 `h-48 (192px)`
+- **WHEN** 用户点击 chevron 按钮触发 `panelStore.toggleBottomPanel()`
+- **THEN** `bottomPanelExpanded = false`，高度变为 `h-9`（仅 header 36px）
+- **AND** chevron 图标旋转 180 度
+- **AND** CenterArea 占据 BottomPanel 释放的空间（flex 自动扩展）
+- **AND** 折叠过渡动画 `transition-all duration-200`
+
+#### Scenario: 响应式断点切换 Sidebar 自动折叠
+
+- **GIVEN** Desktop 视口 `width >= 1024px`，`breakpoint = 'md+'`
+- **WHEN** 用户拖拽窗口宽度缩小到 `768px`（触发 `sm` 断点）
+- **THEN** `layoutStore.setBreakpoint('sm')` 触发
+- **AND** Sidebar 宽度由 `w-64 (256px)` 变为 `w-12 (48px)` 图标模式
+- **AND** SidebarHeader 标题与 Tab 切换器隐藏，仅保留 ActivityBar 图标
+- **AND** RightPanel `display: none`
+- **AND** 拖拽 Tab 与分屏在 `< 1024px` 下被禁用（`draggingTab = null` 强制清理）
+
+---
+
 ## E2E 场景
 
 ### E2E-01: Tab 拖拽分屏
@@ -221,11 +498,11 @@ interface SidebarTabDef {
 |----|------|
 | AC-01 | Tab 拖拽分屏支持四向边缘检测，SplitPreview 实时预览 |
 | AC-02 | 分屏后 ResizeHandle 拖拽调整尺寸，clamp 在边界内 |
-| AC-03 | Sidebar/BottomPanel 折叠/展开动画流畅（≤200ms） |
+| AC-03 | Sidebar/BottomPanel 折叠/展开动画流畅（<=200ms） |
 | AC-04 | 模块切换时 ActivityBar/Sidebar/TabBar 三者联动正确 |
 | AC-05 | 响应式断点切换时布局自动降级，无 UI 崩溃 |
 | AC-06 | 所有 Store 操作幂等，无孤儿 Tab/Leaf 节点 |
 | AC-07 | DropOverlay 仅在 draggingTab 非空时渲染 |
-| AC-08 | 键盘快捷键（⌘B/⌘J/⌘W）触发对应 Store action |
+| AC-08 | 键盘快捷键（Cmd+B/Cmd+J/Cmd+W）触发对应 Store action |
 | AC-09 | 4 个 Zustand Store 严格隔离，无循环依赖 |
 | AC-10 | 移动端禁用分屏/拖拽，TabBar 改为底部导航 |

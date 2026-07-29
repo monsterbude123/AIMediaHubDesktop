@@ -6,14 +6,14 @@ import { EmptyState } from '../EmptyState';
 
 describe('EmptyState', () => {
   it('渲染 TriangleAlert 图标和文字', () => {
-    render(<EmptyState onRetry={vi.fn()} />);
+    render(<EmptyState title="暂无可用模块" onRetry={vi.fn()} />);
     expect(screen.getByText('暂无可用模块')).toBeInTheDocument();
     expect(screen.getByText(/模块注册表为空或加载失败/)).toBeInTheDocument();
   });
 
   it('点击"重新加载"触发 onRetry', () => {
     const onRetry = vi.fn();
-    render(<EmptyState onRetry={onRetry} />);
+    render(<EmptyState title="暂无可用模块" onRetry={onRetry} />);
     fireEvent.click(screen.getByText('重新加载'));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

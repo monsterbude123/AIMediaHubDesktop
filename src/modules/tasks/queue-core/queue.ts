@@ -7,7 +7,6 @@
 import { Task, TaskStatus, canTransition, isTerminal } from './models';
 
 const DEFAULT_QUEUE_CAPACITY = 10000; // INV-TQ-04
-const RETRY_INTERVALS_MS = [1000, 5000, 30000]; // 1s/5s/30s (E2E-2)
 
 export class QueueFullError extends Error {
   readonly retry_after = 30;

@@ -52,6 +52,14 @@ export async function deleteConfig(key: string): Promise<{ deleted: boolean }> {
   });
 }
 
+/** GET /api/v1/config — 列出所有持久化的配置项 */
+// ponytail: 添加 list 端点配套函数，让 Settings 页一次性拉所有 keys，
+// 避免 PERSISTED_KEYS 之外的 contributions 被遗漏。
+// | 添加日期: 2026-07-29
+export async function listConfig(): Promise<ConfigItem[]> {
+  return request<ConfigItem[]>(CONFIG_BASE);
+}
+
 /** POST /api/v1/config/bulk — 事务批量写入 */
 export async function bulkSetConfig(
   items: { key: string; value: string }[],

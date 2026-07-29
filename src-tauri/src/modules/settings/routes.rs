@@ -19,6 +19,7 @@ use serde_json::json;
 /// 构建 settings 路由（base = /api/v1/config）
 pub fn build_routes() -> Router<AppState> {
     Router::new()
+        .route("/api/v1/config", get(list_configs))
         .route("/api/v1/config/bulk", post(bulk_set))
         .route(
             "/api/v1/config/{key}",
@@ -40,6 +41,22 @@ fn error_response(status: StatusCode, error: &str, detail: Option<&str>) -> Resp
 
 fn internal_error_response(msg: &str) -> Response {
     error_response(StatusCode::INTERNAL_SERVER_ERROR, "internal", Some(msg))
+}
+
+// ── GET /api/v1/config ──
+// ponytail: 新增 list 端点，让前端 Settings 页一次性拉所有持久化的 key，
+// 避免 PERSISTED_KEYS 之外的 contributions（如 diagnostic.*）被遗漏。
+// | 添加日期: 2026-07-29
+
+/// 列出所有持久化的配置项
+pub async fn list_configs(State(state): State<AppState>) -> Response {
+    match services::list_configs(&state.pool).await {
+        Ok(items) => (StatusCode::OK, Json(items)).into_response(),
+        Err(e) => {
+            tracing::error!("list_configs: sqlx error: {:?}", e);
+            internal_error_response(&e.to_string())
+        }
+    }
 }
 
 // ── GET /api/v1/config/{key} ──

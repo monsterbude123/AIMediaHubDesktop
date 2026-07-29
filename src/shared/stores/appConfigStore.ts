@@ -761,8 +761,27 @@ export function selectDiagnosticHealthConfig(
   return state.config.container.diagnostic;
 }
 
-export function selectContributions(state: AppConfigState): ModuleConfigContribution[] {
-  return Object.values(state.config.contributions);
+/**
+ * 选择已注册的 contribution moduleId 列表（字符串数组，引用稳定）。
+ *
+ * 为什么返回 moduleId 而非完整 ModuleConfigContribution：
+ * - 原实现返回 Object.values(state.config.contributions)，每次都新建数组。
+ * - 每个 ModuleConfigContribution.items 是数组字面量，引用每次都新。
+ * - 即使外层 useShallow 也无法稳定 items 子数组 → 死循环 (React #185)。
+ *
+ * 修复日期: 2026-07-29 (React #185 死循环根因)
+ * 调用方: SystemSettingsPage 通过 selectContributionItems(moduleId) 单条获取 items。
+ */
+export function selectContributionModuleIds(state: AppConfigState): string[] {
+  return Object.keys(state.config.contributions);
+}
+
+/**
+ * 根据 moduleId 选择 contribution 完整数据。
+ * 调用方负责传入稳定 moduleId 字符串，避免 selector 返回新引用。
+ */
+export function selectContributionById(state: AppConfigState, moduleId: string): ModuleConfigContribution | undefined {
+  return state.config.contributions[moduleId];
 }
 
 // ── 工具：用于测试重置 ──

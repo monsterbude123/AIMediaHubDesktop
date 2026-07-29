@@ -86,7 +86,7 @@ let cachedCompiled: CompiledBinding[] | null = null;
 let cachedMerged: KeybindingsFile | null = null;
 
 export function getMergedKeybindings(userOverrides: KeybindingsFile | null | undefined): KeybindingsFile {
-  const merged = mergeKeybindings(defaultBindings as KeybindingsFile, userOverrides);
+  const merged = mergeKeybindings(defaultBindings as unknown as KeybindingsFile, userOverrides);
   cachedMerged = merged;
   return merged;
 }
@@ -98,5 +98,5 @@ export function getCompiledKeybindings(userOverrides?: KeybindingsFile | null): 
 }
 
 export function getDefaultBindings(): KeybindingsFile {
-  return defaultBindings as KeybindingsFile;
+  return defaultBindings as unknown as KeybindingsFile;
 }

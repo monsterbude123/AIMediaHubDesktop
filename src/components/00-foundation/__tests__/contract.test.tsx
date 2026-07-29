@@ -96,7 +96,7 @@ describe('00-foundation components — Contract: 合法 Props 不抛异常', () 
   });
 
   it('EmptyState 正常渲染', () => {
-    render(<EmptyState onRetry={vi.fn()} />);
+    render(<EmptyState title="暂无可用模块" onRetry={vi.fn()} />);
     expect(screen.getByText('暂无可用模块')).toBeInTheDocument();
   });
 

@@ -7,7 +7,8 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useShallow } from 'zustand/shallow';
 import {
   useAppConfigStore,
-  selectContributions,
+  selectContributionModuleIds,
+  type ModuleConfigContribution,
   type SettingItemDef,
   type SettingCategory,
 } from '@shared/stores/appConfigStore';
@@ -185,7 +186,15 @@ export default function SettingsPage() {
   const ui = useAppConfigStore(useShallow((s) => s.config.container.ui));
   const workbench = useAppConfigStore(useShallow((s) => s.config.container.workbench));
   const editor = useAppConfigStore(useShallow((s) => s.config.container.editor));
-  const contributions = useAppConfigStore(useShallow(selectContributions));
+// F6 修复: 用 moduleId 字符串数组代替 Object.values(contributions) — items 数组每次都新，
+  // 导致 useShallow 检测到 array element 不等返回新数组 → React #185 死循环。
+  const contributionModuleIds = useAppConfigStore(useShallow(selectContributionModuleIds));
+  const contributions = useMemo(
+    () => contributionModuleIds
+      .map((id) => useAppConfigStore.getState().config.contributions[id])
+      .filter((c): c is ModuleConfigContribution => Boolean(c)),
+    [contributionModuleIds],
+  );
 
   const updateLocal = useCallback(<K extends keyof LocalSettings>(key: K, value: LocalSettings[K]) => {
     setLocalSettings((prev) => ({ ...prev, [key]: value }));

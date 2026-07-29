@@ -10,16 +10,6 @@
 import { useEffect } from 'react';
 import { registerShortcut } from '@shared/keybindings/keybindingApi';
 import { eventBus } from '@shared/events';
-import { ModelsPage } from './ModelsPage';
-import { ScannerDialog } from './ScannerDialog';
-import { ModelDetailPanel } from './ModelDetailPanel';
-import { AuxiliaryFilesDialog } from './AuxiliaryFilesDialog';
-import { TagPicker } from './TagPicker';
-import { TagManagementDialog } from './TagManagementDialog';
-import { RecommendPanel } from './RecommendPanel';
-import { ArchiveDialog } from './ArchiveDialog';
-import { DownloadSubmitMini } from './DownloadSubmitMini';
-import { DependencyGraph } from './DependencyGraph';
 export * from './types';
 export * from './api-client';
 

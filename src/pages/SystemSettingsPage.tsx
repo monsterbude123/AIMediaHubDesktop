@@ -14,7 +14,11 @@ import {
   Minus,
   Plus,
 } from 'lucide-react';
-import { useAppConfigStore, selectContributions } from '@shared/stores/appConfigStore';
+// ponytail: useShallow 包裹 selectContributions — Object.values() 每次返回新数组，
+// 不包装会触发 useSyncExternalStore "getSnapshot should be cached" → 无限循环。
+// | 添加日期: 2026-07-29
+import { useShallow } from 'zustand/react/shallow';
+import { useAppConfigStore, selectContributionModuleIds, type ModuleConfigContribution } from '@shared/stores/appConfigStore';
 
 // ── 分类定义 ──
 
@@ -317,7 +321,15 @@ const SystemSettingsPage: React.FC<SystemSettingsPageProps> = () => {
 
   const getSetting = useAppConfigStore((s) => s.getSetting);
   const setSetting = useAppConfigStore((s) => s.setSetting);
-  const contributions = useAppConfigStore(selectContributions);
+  // F6 修复: 用 moduleId 字符串数组代替 Object.values(contributions) — 后者 items 数组每次都新，
+  // 导致 useShallow 检测到 array element 不等返回新数组 → React #185 死循环。
+  const contributionModuleIds = useAppConfigStore(useShallow(selectContributionModuleIds));
+  const contributions = useMemo(
+    () => contributionModuleIds
+      .map((id) => useAppConfigStore.getState().config.contributions[id])
+      .filter((c): c is ModuleConfigContribution => Boolean(c)),
+    [contributionModuleIds],
+  );
 
   // 收集所有设置项：容器内置 + contributions
   const allItems = useMemo(() => {
