@@ -1,4 +1,4 @@
-# AIGC Media Hub v3 — 模块布局全景图
+﻿# AIGC Media Hub v3 — 模块布局全景图
 
 > **版本**: v3.0.0-alpha.28
 > **日期**: 2026-07-22
@@ -23,10 +23,10 @@
 | Phase 5.5 / 7.5: DOC SYNC | 12 + 18 + 15 + 20 + 21 + **25** + **26** | 🟢 合并执行中 |
 | Phase 5.6: Closure-Define | 15 + 21 + **25** | ✅ closure-checklist |
 | Phase 6: Implement | 09（等待）+ 15（临界）+ **25** + **26** + 00-01 + **00-03-diagnostic** | 🟢 **25 Code 完成**（Phase A 后端 + Phase B 前端 + Phase C E2E 骨架）+ **26 Code 完成**（66 files, 1702+/2055-）+ **00-01** dbe2a3e + **00-03-diagnostic** 32dd7b3 |
-| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21 / 25** / **26** / 00-01 / **00-03-diagnostic** | ✅ APPROVE / ⏳ 25 + 26 待 Review / ✅ **00-01 补审通过 92/100** / ✅ **00-03-diagnostic 补审通过 92/100** |
+| Phase 7: Review | 02 / 03 / 10 / 12 / 18 / 19 / **21 / 25** / **26** / **00-01** / **00-02-app-shell** / **00-03-diagnostic** | ✅ APPROVE / ⏳ 25 + 26 待 Review / ✅ **00-01 V10.3.7 6/6 PASS** / ✅ **00-02-app-shell V10.3.7 6/6 PASS** / ✅ **00-03-diagnostic V10.3.7 6/6 PASS** |
 | Phase 7.5: DOC SYNC #2 | **21 / 25** | ✅ 5 持久化文档 + 1 模块 §实施状态 + 索引重建 |
 | Phase 8: Accept | 02 / 03 / 10 / 12 / 18 / 19 / **21** | ✅ Accept |
-| Phase 9: Archive | 02 / 03 / 10 / 12 / 15 / 18 / 19 / **21** | 📦 已归档 11 个 |
+| Phase 9: Archive | 02 / 03 / 10 / 12 / 15 / 18 / 19 / **21** / **00-01** / **00-02-app-shell** / **00-03-diagnostic** | 📦 已归档 14 个（含 V10.3.7 Archived 3 个） |
 
 ---
 

@@ -1,8 +1,8 @@
-# 08 — 诊断问题 API（Diagnostic Issues API）
+﻿# 08 — 诊断问题 API（Diagnostic Issues API）
 
 > **版本**: v1.0.0
 > **日期**: 2026-07-10
-> **状态**: 🟢 **已实现**（00-03-diagnostic-issues-api 实施 + Review 4.43/5.0 APPROVE + DOC SYNC #2 完成 + 26-ui-redesign 前端增强）
+> **状态**: 🟢 **已实现 + V10 Archived**（00-03-diagnostic-issues-api 实施 + Review V10.3.7 6/6 维度 PASS + DOC SYNC 完成 2026-07-28 + 26-ui-redesign 前端增强）
 > **提供方**: 00-03-diagnostic-issues-api（Rust/Axum/SQLite + emit 公共 API）
 > **消费方**: 03-06-bottom-panel-problems（React UI，ProblemListView/FilterBar/Item/Detail）+ 26-ui-redesign DiagnosticSidebar + DiagnosticDetailPanel（独立模块 UI，B 级）
 > **父变更**: 07-diagnostic-feedback（已归档，仅前端 toast/clipboard，无后端 issue 存储；本 change 填补后端空缺）

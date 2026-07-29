@@ -1,9 +1,9 @@
-# 模块 00-01: Foundation 项目基础建设
+﻿# 模块 00-01: Foundation 项目基础建设
 
 > **版本**: v3.0.0-alpha.28  
 > **依赖**: 无（项目基石，第一批建设）  
 > **被依赖**: 00-02-app-shell、00-03-diagnostic、00-04-system-settings、00-05-task-queue（所有基石层后续模块）；所有平台层/编排层/应用层模块  
-> **实施状态**: 🟢 已完成 — **补审通过 92/100**（2026-07-25），commit dbe2a3e。AppShell 布局容器 + 后端基础设施 + 7 API + 11 前端组件 + 3 Store。
+> **实施状态**: 🟢 已完成 + V10 Archived — **V10.3.7 6/6 维度硬门禁全 PASS**（2026-07-28），commit dbe2a3e。AppShell 布局容器 + 后端基础设施 + 7 API + 11 前端组件 + 3 Store。
 
 ## §0 摘要
 

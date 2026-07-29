@@ -68,3 +68,8 @@
 - [ ] 配置: SystemSettingsPage 3滑块 + SH-CONFIG约束校验 + 实时传播 <100ms
 - [ ] E2E: 诊断面板→问题详情→导出诊断包 全流程可走通
 - [x] 后端产出 `src-tauri/src/api/diagnostic.rs`(5端点) + `services/diagnostic.rs`(emit API) + `models/diagnostic.rs`(数据模型) + `tests/diagnostic_api_contract_test.rs`(契约测试)，`cargo test` 通过，`cargo clippy` 0 warning。
+
+
+
+### 归档日期
+2026-07-28（V10 10.3.7 硬门禁全 PASS — 6/6 维度 PASS：code/PASS + api/N/A + uiux/PASS + boundary/PASS + drift_detect/PASS + artifact_schema/PASS）

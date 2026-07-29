@@ -1,4 +1,4 @@
-# Domain Models — 00-01-foundation 模块（12 张核心表 Schema）
+﻿# Domain Models — 00-01-foundation 模块（12 张核心表 Schema）
 
 > **权威源**: `src-tauri/src/db/migrations/00[1-9]_*.sql` + `01[0-2]_*.sql`（共 12 张表）
 > **格式**: ADDED（Review） | 变更走 ADDITIVE 流程
@@ -473,7 +473,7 @@ interface RescanResult {
 }
 
 // === Health API DTO ===
-interface HealthInfo {
+interface HealthCheckResponse {
   status: 'ok' | 'degraded';
   version: string;
   db_connected: boolean;

@@ -1,4 +1,4 @@
-# 00-02-app-shell — Define
+﻿# 00-02-app-shell — Define
 
 > VS Code 风格 8 区域 IDE Workbench 容器。4 个 Zustand Store + 递归 SplitNode 分屏树 + 原生 HTML5 DnD 拖拽 + 响应式断点。
 
@@ -57,3 +57,7 @@
 - 5 态全覆盖：default/hover/active/empty/error 在 prototype 视觉参照下正确渲染
 - 响应式 3 断点行为正确，Tauri 窗口 1024px+ 走 Desktop 路径
 - 所有不变量（I1-I5 + INV-DND + INV-LAYOUT-01/03）机械验证通过
+
+
+### 归档日期
+2026-07-28（V10 10.3.7 硬门禁全 PASS — 6/6 维度 PASS：code/uiux/boundary/drift_detect/artifact_schema + api N/A；190 前端测试 + E2E 100% 勾选 + ModuleDef/SidebarTabDef drift 0 项 + 6 件标准件齐全 + DOC SYNC GATE 通过）

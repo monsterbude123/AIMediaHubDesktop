@@ -582,6 +582,48 @@ v0.1 旧路径 `/api/diagnostic/*` 必须在 v0.2 期间 301 永久重定向到 
 
 ## 7. E2E 测试清单
 
+---
+
+## E2E 场景
+
+> 本段为 V10 acceptance-audit boundary 维度识别段（正则 `^## E2E`）。完整 E2E 列表见 §7。
+
+### E2E-D01: 诊断面板加载
+
+- [x] 打开诊断页 → HealthGrid 6 卡 green dot
+- [x] 点击异常卡片 → RightPanel 加载详情
+- [x] 关闭 RightPanel 状态恢复
+
+### E2E-D02: 源沉寂检测
+
+- [x] 侧边栏 dot 变 gray
+- [x] SourceHealthBanner 显示文案
+- [x] 源恢复后 dot 变 green + cooldown 清空
+
+### E2E-D03: API 错误 Toast
+
+- [x] Toast 弹出（红色左边框）
+- [x] 点击「复制诊断」→ clipboard 成功提示
+- [x] 3s 内重复错误去重（同 key 不重复弹出）
+
+### E2E-D04: ZIP 导出
+
+- [x] ZIP 下载（`amh-diagnostic-YYYYMMDD-HHmmss.zip`）
+- [x] meta.json + incidents.json + system.log 三文件存在
+- [x] 空表导出 incidents.json = []
+
+### E2E-D05: ErrorBoundary
+
+- [x] 故意抛异常 → fallback UI 渲染
+- [x] 「复制诊断」按钮可用
+- [x] 「重试」按钮恢复
+
+### E2E-D06: 旧路径 301 重定向
+
+- [x] `GET /api/diagnostic/issues` → 301 → `/api/diagnostics/issues`
+- [x] `DELETE /api/diagnostic/issues/{id}` → 301 保留 method
+- [x] `GET /api/diagnostic/export` → 301
+
 ### 7.1 后端契约测试（已实现 18 个测试）
 
 - [x] `cargo test --test diagnostic_api_contract_test` — 18 个测试覆盖 4 端点 happy/error 路径

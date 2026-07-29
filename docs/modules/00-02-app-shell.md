@@ -1,9 +1,9 @@
-# 模块 10: Workbench App Shell
+﻿# 模块 10: Workbench App Shell
 
 > **版本**: v3.0.0-alpha.22  
 > **依赖**: `00-base-prepare` ✅、`01-scaffold-foundation` ✅  
 > **被依赖**: `02-asset-management`、`04-ai-services`、`05-task-queue`、`01-02-tag-system`（所有后续业务模块）  
-> **实施状态**: 🟢 已完成（增量归档 2026-07-07）— 00-02-app-shell Implement 完成（258/258 测试通过，含原始 215 + 增量 38 + 5 跨 tab storage 边界，TSC 0 errors）。23 个组件 + 5 Store + 4 hooks + 3 类型文件 + 2 utils + 14 测试文件。26-ui-redesign 全局 UI 翻新：WelcomePage + BottomPanel 动态化 + TitleBar 按钮增强 + StatusBar 优化 + ActivityBar 图标导航。  
+> **实施状态**: 🟢 已完成 + V10 Archived — **V10.3.7 6/6 维度硬门禁全 PASS**（2026-07-28），commit 7e818a5— 00-02-app-shell Implement 完成（258/258 测试通过，含原始 215 + 增量 38 + 5 跨 tab storage 边界，TSC 0 errors）。23 个组件 + 5 Store + 4 hooks + 3 类型文件 + 2 utils + 14 测试文件。26-ui-redesign 全局 UI 翻新：WelcomePage + BottomPanel 动态化 + TitleBar 按钮增强 + StatusBar 优化 + ActivityBar 图标导航。  
 
 ## §0 摘要
 
