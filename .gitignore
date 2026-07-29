@@ -141,12 +141,6 @@ screenshots/
 !docs/specs/changes/.buglist/**
 !docs/specs/changes/.buglist/**/screenshots/
 !docs/specs/changes/.buglist/**/screenshots/**
-.agents
-.trae/
-.trae*
-AGENTS.md
-.claude*
-CLAUDE.MD
 
 pnpm-lock.yaml
 package-lock.json
