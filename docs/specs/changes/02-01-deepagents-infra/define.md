@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 02-01-deepagents-infra — Define（骨架）
 
 > **状态**: 🟡 Stub

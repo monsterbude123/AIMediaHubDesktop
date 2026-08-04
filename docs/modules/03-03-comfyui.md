@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 模块 7: ComfyUI 集成
 
 > **版本**: v3.0.0-alpha.8  

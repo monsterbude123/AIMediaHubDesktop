@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-05-task-queue 事件契约
 
 > 来源: fullstack4TraeV10 流水线 · Contract-Writer 阶段产出

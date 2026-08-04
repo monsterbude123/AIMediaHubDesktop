@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 应用外壳 — 设计提示词 v2.0
 
 > **变更摘要**: 全面升级为翡翠绿色彩体系（#22C55E primary），ActivityBar 扩展至 8 模块图标，Sidebar 变为双 Tab（资源浏览器/筛选器），BottomPanel 纳入 Workbench 骨架，对齐 `aigc-desktop-ui.design/pages/workbench.html` 视觉规范。

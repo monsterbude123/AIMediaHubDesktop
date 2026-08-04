@@ -5,6 +5,7 @@ v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
 v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+layer: fact
 ---
 
 # 00-02-app-shell — 应用外壳
@@ -289,17 +290,16 @@ Tab 从 `WorkbenchTabBar` 拖入 `CenterArea` 时，根据鼠标坐标在目标 
 - **AND** `DropZone` 渲染灰色 + not-allowed 光标
 - **AND** mouseup 时不创建分屏节点（防止 SplitNode 无限嵌套）
 
-### Requirement: REQ-APPSHELL-SPLIT-01 — ResizeHandle 零 Reflow 拖拽
+### Requirement: REQ-APPSHELL-SPLIT-01 — ResizeHandle 拖拽零闪烁
 
-`SplitResizeHandle` 在 `mousedown` 时缓存容器尺寸与方向，`mousemove` 阶段仅读 ref 写入 CSS 变量，不触发 React state 更新与 DOM 测量，松开后批量 commit 到 store。
+拖拽 ResizeHandle 调整分屏尺寸时，拖拽过程中无中间态闪烁，最终尺寸在松开后批量生效（实现方案见 design.md D5）。
 
 #### Scenario: 拖拽水平 ResizeHandle 调整列宽
 
 - **GIVEN** `Split(direction='row', children=[LeafA, LeafB], sizes=[50, 50])`，A 与 B 容器 `width=1000px`
 - **WHEN** 用户在中间 `ResizeHandle` 上 `mousedown` -> 鼠标向右移动 100px
-- **THEN** `mousemove` handler 仅更新 `handle.style.transform = 'translateX(100px)'`（无 React render）
-- **AND** LeafA 与 LeafB 的容器宽度通过 CSS 变量 `--split-pos` 同步缩放
-- **AND** `mouseup` 时计算 `sizes = [60, 40]`，commit 到 `workbenchStore.setSizes(splitId, [60, 40])`
+- **THEN** 拖拽过程中 LeafA/LeafB 宽度实时跟随手柄位置，无中间态闪烁
+- **AND** `mouseup` 时计算 `sizes = [60, 40]`，批量 commit 到 `workbenchStore.setSizes(splitId, [60, 40])`
 
 #### Scenario: 拖拽到边界自动 clamp
 
@@ -313,8 +313,8 @@ Tab 从 `WorkbenchTabBar` 拖入 `CenterArea` 时，根据鼠标坐标在目标 
 
 - **GIVEN** `useResponsive()` 返回 `breakpoint = 'xs'`
 - **WHEN** ResizeHandle 组件渲染
-- **THEN** ResizeHandle DOM 节点 `display: none`
-- **AND** `mousedown` 监听器不附加
+- **THEN** ResizeHandle 不可见 / 不参与交互
+- **AND** 移动端拖拽调整尺寸不生效
 - **AND** Leaf 宽度由 CSS `flex-1` 自动均分
 
 ### Requirement: REQ-APPSHELL-STORE-01 — 4-Store 持久化语义与默认值

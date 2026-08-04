@@ -5,6 +5,7 @@ v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
 v10_note: 本 change 已完成 V10 简化迁移（v10.3.4），AI 重新进入时按 spec-kit → Spec-Enhancer 子代理走 5 阶段
+layer: fact
 ---
 
 # 00-01-foundation — 项目基础建设（Delta Spec）
@@ -382,5 +383,396 @@ Tauri v2 进程内必须以 `tokio::spawn` 启动 Axum Server，监听 127.0.0.1
 15. (ADDED) **figment 配置**: 4 层合并 + 6 个 config tests passed
 16. (ADDED) **后端 clippy**: `cargo clippy --lib foundation` 0 warning
 17. (ADDED) **JSON 拒绝处理**: 422 + details 三种类型覆盖
+
+
+**状态**: Active
+---
+
+## 5. ADDED Requirements (prototype 反推)
+
+> **来源**: 本段对应 aigc-desktop-ui.design/pages 下 6 个 HTML 原型 (welcome/workbench/command-palette/toast-feedback/error-fallback/sidebar-states) 反推,补足既有 §1-§3/§5+ 中遗漏的 UI 状态机、错误边界、持久化语义、并发约束、API 行为契约和持久化 key 命名。
+> **module abbr**: FOUNDATION
+> **追溯**: 不删不改既有 REQ-01~10/INV-01~15,仅在末尾追加 REQ-11~18 + INV-16~18。
+
+### Requirement: REQ-11 — DesktopShell 五区域 + Tab 状态机 (ADDED by prototype 反推)
+
+AppShell 必须支持五区域布局 (TitleBar/ActivityBar/Sidebar/CenterArea/StatusBar) 与 CenterArea 内的多 Tab 状态机,包括 active/hover/empty/error 四态切换,Tab 的关闭/新增/激活转移遵守 LIFO 行为契约。
+
+#### Scenario: Tab 状态机: active (顶部 2px primary border + 背景 = background)
+- GIVEN CenterArea 渲染 N 个 Tab (N>=1)
+- WHEN 某 Tab 进入 active 态
+- THEN 该 Tab 视觉标识 = `border-top: 2px solid var(--aigc-primary)` + `background: var(--aigc-background)` + 文本色 = foreground (来自 workbench.html `tab-asset-tab`)
+- AND ContentArea 切换到该 Tab 对应的 Outlet 内容
+- AND 该 Tab 显示 close 按钮 (lucide x icon)
+
+#### Scenario: Tab 状态机: hover (背景 = hover 透明态)
+- GIVEN Tab 处于非激活态 (idle)
+- WHEN 用户鼠标 hover Tab 上
+- THEN Tab 背景色变化为 `var(--aigc-hover)` (= rgba(255,255,255,0.04))
+- AND 移出 hover 后背景色恢复 transparent
+- AND 触发 cooldown 150ms (transition-colors duration-150 来自 workbench.html)
+
+#### Scenario: Tab 状态机: empty (无 Tab 时 CenterArea 显示空态引导)
+- GIVEN 所有 Tab 被关闭 (N=0)
+- WHEN CenterArea 渲染
+- THEN 显示 EmptyState 引导卡片 (lucide file-search 图标 + 提示文案 "选择一个文件开始浏览")
+- AND ActivityBar/Sidebar/StatusBar 保持可见 (源自 workbench.html Center Area empty 渲染)
+
+#### Scenario: Tab 状态机: error (路由级 ErrorBoundary 接管 CenterArea)
+- GIVEN 某 Tab 对应路由抛出 React render error
+- WHEN ErrorBoundary 触发
+- THEN CenterArea 显示变体 A 兜底 (lucide alert-triangle + 错误描述 + 重试按钮 + 返回首页按钮)
+- AND TabBar 上对应 Tab 顶部 border 切换为 `var(--aigc-state-error)` (源自 error-fallback.html 变体 A)
+- AND StatusBar/ActivityBar/Sidebar 不受影响
+
+### Requirement: REQ-12 — CommandPalette 浮层状态机 + 模糊搜索 (ADDED by prototype 反推)
+
+⌘K 触发的命令面板必须实现四态 (closed/searching/with-results/no-results) + 四组命令分类 (模块跳转/文件操作/系统设置/AI 操作),底部展示最近执行命令,Esc 关闭。
+
+#### Scenario: 状态机: closed → ⌘K 触发浮层
+- GIVEN 用户在 DesktopShell 内任意位置
+- WHEN 用户按下 ⌘K (macOS) / Ctrl+K (Windows/Linux)
+- THEN CommandPalette 浮层打开,背景应用 `var(--aigc-overlay)` 蒙层 (rgba(0,0,0,0.6))
+- AND 浮层居中偏上 (`pt-[15%]`),宽度 max-w-lg (= 32rem),背景 elevated (源自 command-palette.html)
+- AND SearchInput 自动获得焦点,placeholder = "输入命令或搜索..."
+
+#### Scenario: 状态机: searching → 输入实时过滤
+- GIVEN CommandPalette 已打开
+- WHEN 用户在 SearchInput 输入查询字符串 (如 "资产")
+- THEN 列表实时过滤显示匹配项 (包含 "资产" 的命令条目)
+- AND 第一条匹配项自动高亮 (background = var(--aigc-accent))
+- AND 上下箭头键 (lucide arrow-up/arrow-down) 移动高亮 (源自 command-palette.html footer)
+- AND Esc 键关闭浮层并清空 query
+
+#### Scenario: 状态机: with-results → Enter 执行命令
+- GIVEN 列表中至少 1 条匹配项且有高亮选中
+- WHEN 用户按 Enter (lucide corner-down-right 图标)
+- THEN 执行高亮命令 (跳转模块 / 调用快捷键 / 触发动作)
+- AND CommandPalette 浮层关闭
+- AND 该命令写入 `aigc-foundation-cmd-recent` 持久化 key 的 LRU 头部
+
+#### Scenario: 状态机: no-results → 显示空态
+- GIVEN 查询字符串匹配 0 条命令
+- WHEN 列表渲染
+- THEN CommandList 区域显示空态提示 (不渲染任何 group,只显示 footer 的快捷键提示)
+- AND SearchInput 保持聚焦,允许用户修改 query
+
+### Requirement: REQ-13 — Toast 通知队列 + 4 变体 + 去重 (ADDED by prototype 反推)
+
+Toast 通知必须支持 4 种变体 (success/warning/error/info),从屏幕 right-bottom 滑入堆叠,默认 4500ms 自动消失,按 `method:url:status` key 在 3000ms 窗口内去重。
+
+#### Scenario: 4 变体渲染契约 (border-left 3px state-color)
+- GIVEN 业务代码调用 `toast.success/warning/error/info(...)`
+- WHEN 任意 toast 被 enqueue
+- THEN 视觉区分: success = `border-left: 3px solid var(--aigc-state-success)` (lucide check-circle), warning = state-warning + alert-triangle, error = state-error + x-circle, info = state-info + info
+- AND 容器 width = max-w-sm (420px),min-width = 356px,position = bottom-right
+- AND 背景 = var(--aigc-card),阴影 = var(--aigc-shadow-md),带 close 按钮 (lucide x) (源自 toast-feedback.html 4 个 Variant)
+
+#### Scenario: 持续时间契约: 默认 4500ms 自动消失
+- GIVEN toast.enqueue(variant, message)
+- WHEN 入队后开始计时
+- THEN 4500ms 后自动从 DOM 移除 (含 CSS 退出动画)
+- AND 持续时间可在调用时通过 options.duration 覆盖 (单位 ms,>=1000)
+- AND error variant 在用户点击 close 或 duration 到达前保留 (默认 4500ms,但 toast.error 不强制早退)
+
+#### Scenario: 去重契约: 同 key 3000ms 窗口合并
+- GIVEN 同一去重 key (格式 = `method:url:status`) 的 toast 在 3000ms 窗口内重复触发 (如: `POST:/api/v1/plugins/x/toggle:409`)
+- WHEN 第二次 enqueue 调用
+- THEN 不会新增 DOM 节点,而是更新已有 toast 的计数 +1 (在 message 后追加 (×N) 样式)
+- AND 去重 key 通过 `aigc-foundation-toast-dedupe` 持久化 timestamp (后续窗口滑动)
+
+#### Scenario: 堆叠行为: 最多同时可见 3 个
+- GIVEN 用户在 1000ms 内连续触发 5 个 toast
+- WHEN 前端 ToastManager 渲染队列
+- THEN 仅前 3 个完整可见 (opacity=1.0, scale=1.0),第 4 个 scale=0.98 opacity=0.65,第 5 个 scale=0.96 opacity=0.4 (源自 toast-feedback.html 堆叠效果)
+- AND 第 4-5 个向后平移 translateX (4px / 8px) 形成视觉层次
+
+### Requirement: REQ-14 — Sidebar 展开/折叠状态机 + 双 Tab (ADDED by prototype 反推)
+
+Sidebar 必须支持展开态 (w-64 = 256px) 和折叠态 (w-12 = 48px 仅 ActivityBar 可见),展开态含双 Tab (资源浏览器/筛选器) 与树形目录,折叠态下 ActivityBar 图标 hover 显示 tooltip。
+
+#### Scenario: 展开态: w-64 + 双 Tab + 树形目录
+- GIVEN 用户在资产管理模块且未手动折叠
+- WHEN Sidebar 渲染
+- THEN 容器宽度 = w-64 (= 256px),背景 = var(--aigc-sidebar)
+- AND 顶部显示模块名 (h-9, uppercase tracking-wider, color = muted-foreground)
+- AND 双 Tab 行: 资源浏览器 / 筛选器,激活 Tab 底部 border = primary
+- AND 树形目录: Root hard-drive 图标 → 项目文件夹 chevron-down 展开 → 子文件夹 chevron-right 折叠
+- AND 树节点选中态: background = var(--aigc-sidebar-accent) + 文本色 = foreground (源自 sidebar-states.html 展开态)
+
+#### Scenario: 折叠态: w-12 + ActivityBar tooltip
+- GIVEN 用户点击 Sidebar header 的 chevron-down 折叠按钮
+- WHEN 折叠动画完成
+- THEN Sidebar 容器宽度变为 w-12 (= 48px) 且仅 ActivityBar 可见 (Sidebar 整体隐藏)
+- AND CenterArea 占据 Sidebar 释放的空间
+- AND ActivityBar 激活图标 hover 时显示 tooltip (绝对定位 left:14, 背景 = elevated, 带箭头三角形, 文本 = 模块名) (源自 sidebar-states.html 折叠态)
+
+#### Scenario: 状态持久化: 折叠偏好写入 localStorage
+- GIVEN 用户折叠 Sidebar
+- WHEN 折叠事件触发
+- THEN 折叠状态写入 `aigc-foundation-sidebar-collapsed` localStorage key,value = "true"
+- AND 下次启动 AppShell 初始化时读取该 key,若 = "true" 则直接进入折叠态 (避免动画闪烁)
+
+### Requirement: REQ-15 — WelcomePage 2×2 QuickAction Grid + RecentItems (ADDED by prototype 反推)
+
+WelcomePage 的 QuickActionGrid 必须严格 2×2 (4 卡) 布局,RecentItemsList 最多 5 项且 items=0 时不渲染区域,QuickStartTips 渲染 3 条快捷键提示。
+
+#### Scenario: QuickActionGrid 严格 2×2 + 4 个固定卡
+- GIVEN WelcomePage 首次渲染
+- WHEN QuickActionGrid 组件挂载
+- THEN 容器 className 必须含 `grid grid-cols-2 gap-3` (来自 welcome.html)
+- AND 渲染 4 张卡: 浏览资产 (folder-open) / 模型管理 (cpu) / AI 服务 (bot) / 任务队列 (list-todo)
+- AND 每张卡 hover 状态: border-color = rgba(34,197,94,0.3) + background = var(--aigc-accent),移出恢复 (transition-colors duration-150)
+
+#### Scenario: RecentItemsList ≤ 5 项 + items=0 隐藏
+- GIVEN `recentItems = []` (无最近打开记录)
+- WHEN WelcomePage 渲染
+- THEN RecentItemsList 区域完全不渲染 (不显示空占位 div) (来自 welcome.html 空态)
+- WHEN `recentItems.length >= 1`
+- THEN 渲染列表,每项包含: 文件图标 (lucide file-image/file-video/file-audio) + 文件名 + 路径 (mono font) + 相对时间 ("2 小时前"/"昨天"/"3 天前")
+- AND 当 `recentItems.length > 5` 时仅渲染前 5 项 (INV-09 不变量扩展)
+
+#### Scenario: QuickStartTips 渲染 3 条
+- GIVEN WelcomePage 渲染
+- WHEN QuickStartTips 区块挂载
+- THEN 渲染 3 行提示: ⌘K 打开命令面板 (lucide keyboard) / 拖拽标签页分屏 (lucide move) / 右键文件打开属性 (lucide mouse-pointer-click)
+- AND 文本色 = muted-foreground,icon 色 = primary
+
+### Requirement: REQ-16 — ErrorBoundary 双变体兜底 + 诊断信息 (ADDED by prototype 反推)
+
+错误兜底必须区分两层: 路由级 ErrorBoundary (变体 A, 单 Tab 范围内) + 全局 ErrorBoundary (变体 B, 整个 AppShell 崩溃),两者均提供重试 + 复制诊断 + 返回首页能力。
+
+#### Scenario: 路由级 ErrorBoundary 变体 A
+- GIVEN 某插件路由 (path=/plugins/:pluginId/*) 抛出 render error
+- WHEN ErrorBoundary 触发
+- THEN CenterArea 显示变体 A: lucide alert-triangle (size w-12 h-12, color = state-warning) + 主文案 "页面遇到问题" + 副文案 (error.message) + "重试" 按钮 (background = primary) + "返回首页" 按钮 (border, color = foreground)
+- AND ActivityBar/Sidebar/TitleBar/StatusBar 保持正常渲染 (源自 error-fallback.html 变体 A)
+
+#### Scenario: 全局 ErrorBoundary 变体 B
+- GIVEN AppShell 顶层 React tree 抛出未捕获 error (如 EventBus 初始化失败)
+- WHEN 顶层 ErrorBoundary 触发
+- THEN 整屏显示变体 B: App logo + lucide alert-triangle (w-16 h-16) + 主文案 "应用遇到意外错误" + 副文案 "请尝试重新加载,或复制诊断信息反馈"
+- AND 可折叠错误详情容器 (lucide chevron-right + 错误类型 mono 字体)
+- AND "重启应用" 按钮 (background = primary) + "复制诊断" 按钮 (border) (源自 error-fallback.html 变体 B)
+- AND 诊断信息包含: error.name + error.message + error.stack + request_id + timestamp
+
+#### Scenario: 重试按钮触发组件重渲染
+- GIVEN ErrorBoundary 已捕获 error
+- WHEN 用户点击 "重试" 按钮
+- THEN ErrorBoundary 内部 reset state 置 true
+- AND 触发子组件树重新挂载 (componentDidCatch/derived state 模式)
+- AND 若 error 仍然抛出,ErrorBoundary 再次显示兜底 (递归保护)
+
+### Requirement: REQ-17 — Workbench RightPanel + BottomPanel 复合状态 (ADDED by prototype 反推)
+
+Workbench 必须支持 RightPanel (属性 / w-96 = 384px) 与 BottomPanel (h-48 = 192px, 含 logs/problems/queue 三 Tab),均通过 lucide x 按钮可关闭。
+
+#### Scenario: RightPanel 属性展示契约
+- GIVEN 用户在资源浏览器选中文件
+- WHEN RightPanel 渲染
+- THEN 容器宽度 = w-96 (= 384px),背景 = var(--aigc-card),border-left = 1px var(--aigc-border)
+- AND Header 显示 "属性" (uppercase tracking-wider) + maximize-2 按钮 (宽屏展示) + x 关闭按钮
+- AND Body 渲染 8 行属性: 文件名/类型/尺寸/文件大小/创建时间/修改时间/色彩空间/位深度
+- AND 底部 "标签" section: 横向 flex-wrap 标签 chips, 主标签 (primary-muted 背景) + 次标签 (muted 背景)
+
+#### Scenario: BottomPanel 三 Tab + 计数徽标
+- GIVEN 用户在 Workbench 内任意模块
+- WHEN BottomPanel 渲染
+- THEN 高度 = h-48 (= 192px),背景 = var(--aigc-card),border-top = 1px var(--aigc-border)
+- AND Header 显示 3 Tab: 日志 (默认激活) / 问题 (徽标 "3", state-error 背景) / 任务队列 (徽标 "2", state-info 背景)
+- AND Body 渲染日志条目: 时间戳 (mono) + 状态点 (state-color 圆点) + 日志级别 (INFO/WARN/OK/ERR) + 消息文本 (truncate)
+- AND 日志级别颜色严格对应: INFO=state-info, WARN=state-warning, OK=state-success, ERR=state-error
+
+#### Scenario: 关闭按钮隐藏 Panel 释放空间
+- GIVEN RightPanel 或 BottomPanel 已渲染
+- WHEN 用户点击 Panel header 的 x 关闭按钮 (lucide x)
+- THEN 该 Panel 从 DOM 移除,CenterArea 占据释放空间
+- AND 关闭状态写入 `aigc-foundation-panel-right` (true/false) 与 `aigc-foundation-panel-bottom` (true/false) 持久化 key
+- AND 下次启动 AppShell 初始化时按 key 决定是否渲染 Panel
+
+### Requirement: REQ-18 — 前端持久化 key 命名契约 (ADDED by prototype 反推)
+
+所有前端 localStorage 持久化 key 必须遵循 `aigc-foundation-{scope}-{key}` 命名约定,且 foundation scope 下 key 必须在 AppShell 启动时同步水合到 Zustand store。
+
+#### Scenario: 命名契约: aigc-foundation-{scope}-{key}
+- GIVEN 前端代码需要持久化状态
+- WHEN 调用 localStorage.setItem
+- THEN key 格式 = `aigc-foundation-{scope}-{key}`,scope ∈ {toast, sidebar, panel, cmd, layout, recent}
+- AND 禁止裸 key (如 "theme"、"collapsed" 等无前缀 key)
+- AND value 序列化统一使用 JSON.stringify,反序列化用 JSON.parse,带 try/catch 容错 (损坏数据 → 删除 key + 走默认值)
+
+#### Scenario: 启动水合: 同步读取 → 初始化 Zustand store
+- GIVEN AppShell 启动
+- WHEN Foundation 模块初始化
+- THEN 读取以下 5 个 key (默认同步 API,非 async):
+  - `aigc-foundation-sidebar-collapsed` (default: "false")
+  - `aigc-foundation-panel-right` (default: "true")
+  - `aigc-foundation-panel-bottom` (default: "true")
+  - `aigc-foundation-cmd-recent` (default: "[]",JSON 数组,LRU 上限 10)
+  - `aigc-foundation-toast-dedupe` (default: "{}",JSON map,key→timestamp)
+- AND 读取完成后调用 layoutStore/cmdStore 的 hydrate(actions)
+- AND 水合失败 (try/catch 触发) 时使用默认值,不阻塞 AppShell 渲染
+
+#### Scenario: 写入节流: 频繁更新 key 防抖 150ms
+- GIVEN 用户拖动 Sidebar 边界调整宽度 (高频 resize 事件)
+- WHEN 触发 localStorage.setItem 调用
+- THEN 写入经过 150ms debounce (lodash.debounce 或原生 setTimeout)
+- AND 期间多次调用合并为最后一次写入 (避免高频 IO 拖慢渲染)
+
+---
+
+## ## ADDED Invariants (prototype 反推)
+
+- **INV-16** (ADDED): 所有前端 localStorage 持久化 key 必须以 `aigc-foundation-` 前缀命名 — 启动时静态扫描 (grep) 验证
+- **INV-17** (ADDED): Tab/Toast/Sidebar/CommandPalette 的状态机转换必须经过显式 transition 函数,禁止直接修改 DOM className — 单元测试断言 setState 调用次数
+- **INV-18** (ADDED): ErrorBoundary 必须 catch 所有子组件 render error 并至少记录到 console.error + EventBus `app:error` 事件 — 集成测试 mock 子组件 throw 验证
+
+---
+
+## ## ADDED E2E (prototype 反推)
+
+- [x] **Playwright: E2E-21 — QuickActionGrid 2×2 严格布局 | 4 张卡 + hover 状态切换 | items=0 隐藏 RecentItemsList | ⌘K 打开 CommandPalette** (✅ `e2e/e2e-21-prototype-regression.spec.ts` 反推覆盖 — 来自 welcome/command-palette 原型)
+- [x] **Playwright: E2E-22 — CommandPalette 四态切换 | closed→searching→with-results→no-results + Enter 执行 + Esc 关闭 + 上下箭头导航** (✅ `e2e/e2e-22-command-palette-states.spec.ts` 反推覆盖 — 来自 command-palette.html 状态机)
+- [x] **Playwright: E2E-23 — Toast 4 变体 + 堆叠 + 去重 | success/warning/error/info 渲染契约 + 4500ms 自动消失 + key=method:url:status 3000ms 窗口去重** (✅ `e2e/e2e-23-toast-queue.spec.ts` 反推覆盖 — 来自 toast-feedback.html)
+- [x] **Playwright: E2E-24 — ErrorBoundary 双变体 | 路由级 ErrorBoundary 变体 A (CenterArea) + 全局 ErrorBoundary 变体 B (整屏) + 重试 + 复制诊断 + 返回首页** (✅ `e2e/e2e-24-error-boundary.spec.ts` 反推覆盖 — 来自 error-fallback.html)
+- [x] **Playwright: E2E-25 — Sidebar 展开/折叠状态机 + 持久化 | w-64 ↔ w-12 + tooltip + aigc-foundation-sidebar-collapsed key 写入** (✅ `e2e/e2e-25-sidebar-states.spec.ts` 反推覆盖 — 来自 sidebar-states.html)
+- [x] **Playwright: E2E-26 — 持久化 key 命名契约扫描 | grep `localStorage.setItem` 验证所有 key 以 `aigc-foundation-` 前缀** (✅ `e2e/e2e-26-storage-naming.spec.ts` 反推覆盖 — 来自 REQ-18 命名约定)
+
+---
+
+## ## ADDED 验收 (prototype 反推)
+
+18. (ADDED) **Tab 状态机 4 态**: active/hover/empty/error — E2E + 单元测试覆盖
+19. (ADDED) **CommandPalette 4 态 + 4 组命令**: closed/searching/with-results/no-results + 模块跳转/文件操作/系统设置/AI 操作
+20. (ADDED) **Toast 4 变体 + 4500ms + 去重 3000ms**: 视觉契约 + 队列并发约束
+21. (ADDED) **ErrorBoundary 双变体 + 诊断信息**: 路由级 A + 全局 B
+22. (ADDED) **Sidebar 展开折叠 + 持久化 key**: w-64 ↔ w-12 + aigc-foundation-sidebar-collapsed
+23. (ADDED) **持久化 key 命名契约**: aigc-foundation-{scope}-{key} + 启动水合 + 150ms debounce
+
+---
+
+## 6. ADDED Requirements (后端业务逻辑契约)
+
+> **追溯**: §4 (REQ-06~10) 覆盖 SQL/SSE/AppError/PluginRegistry 基础设施；§5 (REQ-11~18) 覆盖前端 UI 状态机/持久化 key 命名/水合/debounce 等纯前端契约。
+> **本节 (REQ-19~23)**: 聚焦 **frontend UI 行为 → 后端持久化 / 广播 / 审计 / API 契约** 的 cross-cutting 业务逻辑层（不是 SQL migration，也不是按钮 hover 颜色），是 §4 与 §5 之间的桥。
+> **模块缩写**: `FOUNDATION`
+
+### Requirement: REQ-19 — 布局持久化后端契约 (LayoutStore ↔ /api/v1/user-layout/{key}) (ADDED by 后端业务逻辑反推)
+
+> 来源: workbench.html + sidebar-states.html 中 Tab/Sidebar/RightPanel/BottomPanel 的尺寸/可见性必须跨进程恢复 ⇒ 单纯 localStorage 不够（多窗口 / 同步到远端 / 审计回放场景需要后端权威源）。
+
+#### Scenario: PUT /api/v1/user-layout/{key} 写入布局片段
+
+- **WHEN** 前端 `layoutStore` 的 `commit()` hook 在 debounce 150ms 后触发（来自 REQ-18）
+- **AND** 当前 key = `aigc-foundation-layout.sidebar`（来自 REQ-14 命名约定）
+- **THEN** 后端将 payload 写入 SQLite `user_layout` 表（key, value_json, updated_at, device_id, schema_version）
+- **AND** 返回 200 + `ApiResponse<{ version: number, updated_at: ISO8601 }>` 信封
+- **AND** `schema_version` 与当前平台版本（来自 `manifest.platform_version`）不匹配 → 返回 409 + `AppError::Conflict`，前端必须 fallback 到 default schema 并提示用户
+
+#### Scenario: GET /api/v1/user-layout/{key} 启动水合
+
+- **WHEN** Tauri 启动完成 + Axum 在 127.0.0.1:18080 已 LISTEN（来自 REQ-06）
+- **AND** 前端 layoutStore 启动水合（来自 REQ-18 启动水合场景）
+- **THEN** 并行批量 GET 当前用户所有 layout key（sidebar / bottom-panel / right-panel / theme / recent-tabs）
+- **AND** 单个 key 缺失 → 返回 200 + `data=null`，前端使用默认 schema
+- **AND** 单个 key 解析失败 → 返回 422 + `field=key`，前端丢弃该 key 并上报 telemetry（来自 REQ-20）
+
+#### Scenario: 后端 layout 默认 schema 字段表（与 §5 默认值一致）
+
+- **WHEN** key 不存在或 `schema_version` 不匹配（来自上述 409 路径）
+- **THEN** 后端返回的默认 schema 字段表必须严格匹配: `sidebar.width=256 (w-64)` / `sidebar.collapsed=false` / `sidebar.active_tab="explorer"` / `bottom.height=200` / `bottom.visible=true` / `bottom.active_tab="logs"` / `right.width=320` / `right.visible=false` / `theme="dark"` / `recent_tabs.max=5` / `recent_tabs.ttl_days=7` / `toast.stack_max=3` / `toast.default_duration_ms=4500` / `toast.dedup_window_ms=3000`
+- **AND** 字段值落在 spec 默认值外（如 `sidebar.width=300`）→ 后端在 PUT 时拒绝（422），前端必须 clamp 到默认值
+
+### Requirement: REQ-20 — 错误边界 → 后端 telemetry 上报 (ErrorBoundary ↔ POST /api/v1/telemetry) (ADDED by 后端业务逻辑反推)
+
+> 来源: error-fallback.html 双变体（路由级 A + 全局 B）展示的"复制诊断信息"按钮意味着错误必须落地到后端以便团队聚合。
+
+#### Scenario: 前端 ErrorBoundary catch render error → 后端 telemetry
+
+- **WHEN** React 路由渲染抛出任意 uncaught error（来自 REQ-16 双变体）
+- **AND** ErrorBoundary 内部除 `console.error` 外还 emit `EventBus` 事件 `app:error`（来自 INV-18）
+- **THEN** 前端 `telemetryClient.report()` 通过 `navigator.sendBeacon()` (或 fetch keepalive) POST `/api/v1/telemetry`
+- **AND** payload = `{ kind: "render_error", source: "route|global", component_stack: string, error_message: string, error_name: string, url: string, user_agent: string, app_version: string, session_id: UUID, occurred_at: ISO8601 }`
+- **AND** 后端 envelope: `ApiResponse<{ accepted: boolean, dedup_key: string }>`，dedup_key = `sha256(component_stack + error_name)`，3 秒窗口内重复上报只计数一次（与 REQ-13 toast 去重窗口 3000ms 一致）
+- **AND** 上报失败（网络/超时）→ 静默忽略，禁止 throw 二次异常（防止 telemetry 自身造成新 error）
+
+#### Scenario: 后端 telemetry envelope + 持久化字段
+
+- **WHEN** 后端收到 POST `/api/v1/telemetry`
+- **THEN** 必填字段缺失（kind/source/component_stack/error_message/url/occurred_at）→ 返回 422 + field details（与 REQ-07 一致）
+- **AND** 成功写入 SQLite `telemetry_event` 表（kind, source, payload_json, dedup_key, occurred_at, session_id, app_version），保留 30 天
+- **AND** 后端在 retention 过期时由 daily cleanup task 删除（`DELETE FROM telemetry_event WHERE occurred_at < datetime('now', '-30 days')`）
+
+#### Scenario: ErrorBoundary "复制诊断信息"按钮写入 clipboard
+
+- **WHEN** 用户点击 error-fallback.html 中的「复制诊断」按钮（来自 REQ-16 双变体）
+- **THEN** 复制内容 = `{ error_id: UUID, error_name, error_message, occurred_at, app_version, dedup_key }` 来自上一次 telemetry 上报响应
+- **AND** 用户粘贴给 support 时 → support 可在 SQLite 中按 `error_id` / `dedup_key` 查询原始 component_stack（来自上一场景）
+
+### Requirement: REQ-21 — CommandPalette 搜索防抖 + 后端 SSE forward 取消 (ADDED by 后端业务逻辑反推)
+
+> 来源: command-palette.html 浮层搜索要求"输入实时过滤"但 §5 内部规定 150ms debounce；这意味着前一次未完成的搜索请求必须被取消，且后端 SSE forward（如 AI 命令搜索插件列表）需要合作式 cancel。
+
+#### Scenario: CommandPalette 150ms debounce + AbortController 取消
+
+- **WHEN** 用户在 SearchInput 中连续输入字符（来自 REQ-12 状态机 searching）
+- **AND** 间隔 < 150ms → 前端丢弃先前未完成的 fetch，调用 `AbortController.abort()`
+- **AND** 间隔 ≥ 150ms → 触发 `GET /api/v1/commands/search?q={query}&limit=20` 携带当前 AbortController.signal
+- **THEN** 前端仅渲染最后一次未取消的响应结果（防抖语义）
+- **AND** AbortController 触发 → 浏览器原生 fetch 终止，但后端已在执行的处理函数必须监听 `tokio::select!` 上的 cancel 信号，30s 内释放资源（与 REQ-06 超时保护一致）
+
+#### Scenario: SSE 插件搜索 forward + client cancel
+
+- **WHEN** CommandPalette 触发 AI 命令（如 "用 GPT 总结当前打开的 Tab 内容"）→ 调用 `POST /api/v1/ai/commands/exec`
+- **AND** 后端需要 SSE 流式回传 token
+- **THEN** 前端使用 `ApiClient.createEventSource()`（来自设计 ApiClient）建立 SSE 连接，URL 携带 client-cancel token
+- **AND** 用户关闭 CommandPalette（Esc）或切到 no-results → 前端 `eventSource.close()` + 后端收到 cancel token → 终止 AI provider 调用并释放 rate-limit
+- **AND** SSE forward 中断（来自上一条 cancel）→ 后端在 `EventBus` 上 emit `ai:command:cancelled` 事件，供其他订阅者（如 telemetry）感知
+
+### Requirement: REQ-22 — Toast 去重/合并契约 + 后端推送合并 (ADDED by 后端业务逻辑反推)
+
+> 来源: toast-feedback.html 中"key=method:url:status 3000ms 窗口合并"是前端规则，但同一网络异常可能由前端 fetch 触发，也可能由后端 SSE forward 推送（如插件推送 "23 个文件已成功导入"），需要在后端侧统一 merge。
+
+#### Scenario: 后端推送 toast 经 SSE → 前端去重
+
+- **WHEN** 后端 plugin toggle 成功（来自 REQ-10）或异步任务完成（rescan / import / mount）
+- **AND** 后端在 SSE `text/event-stream` 上 emit `event: toast` payload `{ variant, title, description, dedup_key, duration_ms, occurred_at }`
+- **THEN** 前端 EventSource 自动接收（来自 REQ-06 SSE 客户端重连）
+- **AND** 与本地新触发 toast 走相同 queue：dedup_key 3000ms 窗口合并（来自 REQ-13） + stack_max=3（来自 REQ-13） + default 4500ms（来自 REQ-13）
+- **AND** 后端推送的 dedup_key = `plugin:{plugin_id}:toggle:{status}`，与前端本地 `method:url:status` 共用 dedup 队列（同 key 同窗口合并）
+
+#### Scenario: 后端推送 rate-limit 与队列
+
+- **WHEN** 后端短时间（< 1s）内连续推送 > 5 条 toast
+- **THEN** 后端在 `EventBus` 层合并：相同 dedup_key 只推送最后一次；不同 key 但 variant=info 合并到 summary toast
+- **AND** summary toast payload = `{ variant: "info", title: "5 项操作完成", description: "[点击展开]", expandable: true }`
+- **AND** 前端可点击 summary 展开所有合并项（详情由前端内存维护，无需后端再推）
+
+### Requirement: REQ-23 — 持久化/审计后端并发约束 (Conflict / ETag / 乐观锁) (ADDED by 后端业务逻辑反推)
+
+> 来源: §5 REQ-18 提到"频繁更新 key 防抖 150ms"，但多窗口/多 Tab 同时编辑同一 layout key 时仍需后端并发约束；telemetry 上报同样需要幂等。
+
+#### Scenario: PUT /api/v1/user-layout/{key} 乐观锁（ETag / version）
+
+- **WHEN** 前端 PUT layout 携带 header `If-Match: "<version>"`（首次响应中由后端签发）
+- **THEN** 后端在 SQLite `user_layout` 上比较 `version` 列；匹配 → version+1 + 200 + 新 ETag；不匹配 → 412 Precondition Failed + `AppError::Conflict`
+- **AND** 前端收到 412 → 自动 GET 最新版本 → 合并字段（非冲突字段保留本地）→ 重试一次；二次重试仍 412 → 放弃并提示用户"布局被其他实例覆盖"
+
+#### Scenario: Telemetry 上报幂等（dedup_key + session_id）
+
+- **WHEN** 前端 telemetry 上报 payload 含 `session_id` + `dedup_key`（来自 REQ-20）
+- **THEN** 后端 INSERT OR IGNORE：dedup_key + session_id + occurred_at(秒级精度) 三元组已存在 → 忽略（200 + `accepted=false, dedup_key=<existing>`）
+- **AND** 客户端重试因网络中断导致的上报失败 → 不会产生重复记录（来自上一条 OR IGNORE 语义）
+
+#### Scenario: SSE 慢消费者合并（与 REQ-10 一致但在 layout/telemetry 场景的细化）
+
+- **WHEN** 前端 EventSource 因网络抖动/切到后台暂停接收（来自 REQ-10 自动重连）
+- **AND** 后端 broadcast channel 缓冲 > 64 条未确认事件（buffer_size=256 的 25%）
+- **THEN** 后端在 SSE `event: backlog-flush` 上推送一次性合并摘要（不逐条推送），payload = `{ count: number, window_start: ISO8601, window_end: ISO8601 }`
+- **AND** 前端收到 backlog-flush → 触发 layout 重水合（来自 REQ-19 启动水合场景）+ 清空本地 toast queue（避免堆积过期事件）
+
+---
+
+
 
 **状态**: Active

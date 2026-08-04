@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 底部面板 — 设计提示词
 
 > **Change**: 03-06-bottom-panel | **来源**: 旧原型合并重写（log-viewer.md + design-prompt.md 旧版）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-01-foundation — Tasks
 
 > 状态: V10 流水线执行清单（基于 spec.md 10 REQ + 后端代码审计）

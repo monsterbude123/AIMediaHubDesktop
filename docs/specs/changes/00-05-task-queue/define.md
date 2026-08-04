@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-05-task-queue — Define（骨架）
 
 > **状态**: 🟡 Stub，原 [05-task-queue 阶段](docs/scaffold-roadmap.md) 提级重编号

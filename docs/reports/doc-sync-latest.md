@@ -1,3 +1,7 @@
+---
+layer: log
+---
+
 # DOC SYNC — 2026-07-29 (00-04-system-settings 归档批次)
 
 > V10 doc-sync-gate 阶段产物。记录本次 review/archive 阶段的文档同步动作。

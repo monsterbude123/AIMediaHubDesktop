@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Domain Models — 00-02-app-shell
 
 > 模块注册协议（ModuleDef）定义

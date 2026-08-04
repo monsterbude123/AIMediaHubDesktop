@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-06-bottom-panel — Define
 
 > Status: ✅ Approved | Capabilities: 5 | Closure: ready

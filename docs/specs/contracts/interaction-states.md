@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Interaction States Contract — 交互状态表
 
 > Phase 3: UI/UX 重构 | 来源: prototypes/ 全模块交互表 + 边界处理  

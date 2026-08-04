@@ -4,528 +4,652 @@ v10_simplified_at: 2026-07-27
 v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
-v10_note: æœ¬ change å·²å®Œæˆ V10 ç®€åŒ–è¿ç§»ï¼ŒAI é‡æ–°è¿›å…¥æ—¶æŒ‰ Trae /spec â†’ Spec-Enhancer èµ° 5 é˜¶æ®µ
+v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+layer: fact
 ---
 
-# 00-04-system-settings â€” Spec
+# 00-04-system-settings — Spec
 
-> **çŠ¶æ€**: ðŸŸ¢ review
-> **ç”Ÿæ•ˆæ—¥æœŸ**: 2026-07-24
-> **å†³ç­–ä¾èµ–**: [ADR-029](docs/adr.md#adr-029) + [ADR-030](docs/adr.md#adr-030)
-> **Capabilities**: 5ï¼ˆKV CRUD / useAppConfigStore æŒä¹…åŒ– / SystemSettingsPage / agent LLM schema / è·¨æ ‡ç­¾é¡µåŒæ­¥ï¼‰
+> **状态**: 🟢 review
+> **生效日期**: 2026-07-24
+> **决策依赖**: [ADR-029](docs/adr.md#adr-029) + [ADR-030](docs/adr.md#adr-030)
+> **Capabilities**: 5（KV CRUD / useAppConfigStore 持久化 / SystemSettingsPage / agent LLM schema / 跨标签页同步）
 
 ## Requirements
 
-### Requirement: REQ-1 â€” system_settings è¡¨ KV CRUD ç«¯ç‚¹
+### Requirement: REQ-1 — system_settings 表 KV CRUD 端点
 
-æä¾›è¿è¡Œæ—¶ KV é…ç½®çš„ REST æŽ¥å£ï¼Œåº•å±‚è¯»å†™ `system_settings` è¡¨ï¼ˆmigration 012 å·²å»ºï¼‰ã€‚
+提供运行时 KV 配置的 REST 接口，底层读写 `system_settings` 表（migration 012 已建）。
 
-| ç«¯ç‚¹ | æ–¹æ³• | è¡Œä¸º |
+| 端点 | 方法 | 行为 |
 |------|------|------|
-| `/api/v1/config/{key}` | GET | è¿”å›žå•æ¡ `{key, value}`ï¼Œæ—  key è¿”å›ž 404 `{error: "not_found"}` |
-| `/api/v1/config/{key}` | PUT | upsertï¼Œbody `{value: "..."}`ï¼ˆvalue å¿…é¡»æ˜¯åˆæ³• JSON å­—ç¬¦ä¸²ï¼‰ |
-| `/api/v1/config/{key}` | DELETE | åˆ é™¤å•æ¡ï¼Œå¹‚ç­‰ |
-| `/api/v1/config/bulk` | POST | body `{items: [{key, value}]}`ï¼Œå…¨éƒ¨æˆåŠŸæˆ–å…¨éƒ¨å›žæ»šï¼ˆäº‹åŠ¡ï¼‰ |
+| `/api/v1/config/{key}` | GET | 返回单条 `{key, value}`，无 key 返回 404 `{error: "not_found"}` |
+| `/api/v1/config/{key}` | PUT | upsert，body `{value: "..."}`（value 必须是合法 JSON 字符串） |
+| `/api/v1/config/{key}` | DELETE | 删除单条，幂等 |
+| `/api/v1/config/bulk` | POST | body `{items: [{key, value}]}`，全部成功或全部回滚（事务） |
 
-#### Scenario: PUT å•æ¡é…ç½® + GET å›žè¯»ä¸€è‡´
+#### Scenario: PUT 单条配置 + GET 回读一致
 
-- **Given** `system_settings` è¡¨ä¸ºç©º
+- **Given** `system_settings` 表为空
 - **When** `PUT /api/v1/config/ui.theme` body `{"value": "\"dark\""}`
-- **Then** è¿”å›ž 200ï¼Œ`GET /api/v1/config/ui.theme` è¿”å›ž `{"key": "ui.theme", "value": "\"dark\""}`
+- **Then** 返回 200，`GET /api/v1/config/ui.theme` 返回 `{"key": "ui.theme", "value": "\"dark\""}`
 
-#### Scenario: GET ä¸å­˜åœ¨çš„ key è¿”å›ž 404
+#### Scenario: GET 不存在的 key 返回 404
 
-- **Given** `system_settings` è¡¨æ—  `no.such.key`
+- **Given** `system_settings` 表无 `no.such.key`
 - **When** `GET /api/v1/config/no.such.key`
-- **Then** è¿”å›ž 404 `{"error": "not_found"}`
+- **Then** 返回 404 `{"error": "not_found"}`
 
-#### Scenario: PUT éžæ³• JSON value è¿”å›ž 400
+#### Scenario: PUT 非法 JSON value 返回 400
 
-- **Given** ä»»æ„çŠ¶æ€
+- **Given** 任意状态
 - **When** `PUT /api/v1/config/bad.key` body `{"value": "{invalid json}"}`
-- **Then** è¿”å›ž 400 `{"error": "invalid_json", "detail": "..."}`
+- **Then** 返回 400 `{"error": "invalid_json", "detail": "..."}`
 
-#### Scenario: bulk å†™å…¥åŽŸå­æ€§ï¼ˆäº‹åŠ¡ï¼‰
+#### Scenario: bulk 写入原子性（事务）
 
-- **Given** ç©ºè¡¨
+- **Given** 空表
 - **When** `POST /api/v1/config/bulk` body `{"items": [{"key":"a","value":"\"1\""}, {"key":"b","value":"\"2\""}, {"key":"c","value":"\"3\""}]}`
-- **Then** è¿”å›ž 200ï¼Œ3 æ¡å…¨éƒ¨å†™å…¥ï¼›è‹¥ä»»ä¸€ value éžæ³•åˆ™å…¨éƒ¨å›žæ»šï¼Œ0 æ¡å†™å…¥
+- **Then** 返回 200，3 条全部写入；若任一 value 非法则全部回滚，0 条写入
 
 ---
 
-### Requirement: REQ-2 â€” agent LLM é»˜è®¤é¡¹ schema
+### Requirement: REQ-2 — agent LLM 默认项 schema
 
-`system_settings` è‡³å°‘æ”¯æŒä»¥ä¸‹é”®ï¼Œagent å¯åŠ¨/é‡è¿žæ—¶è¯»å–ï¼š
+`system_settings` 至少支持以下键，agent 启动/重连时读取：
 
-| Key | ç±»åž‹ | çº¦æŸ |
+| Key | 类型 | 约束 |
 |-----|------|------|
-| `agent.default_model` | string | å¯é€‰å€¼ç”± `ai_service_configs.refresh_models` è¿”å›žçš„ model åˆ—è¡¨é™å®š |
-| `agent.default_provider` | int (å¤–é”®) | å¯¹åº” `ai_service_configs.id` |
-| `agent.system_prompt_suffix` | string | ç©ºå­—ç¬¦ä¸² = ä¸æ³¨å…¥ï¼›éžç©ºæ—¶è¿½åŠ åˆ° agent system_prompt æœ«å°¾ |
+| `agent.default_model` | string | 可选值由 `ai_service_configs.refresh_models` 返回的 model 列表限定 |
+| `agent.default_provider` | int (外键) | 对应 `ai_service_configs.id` |
+| `agent.system_prompt_suffix` | string | 空字符串 = 不注入；非空时追加到 agent system_prompt 末尾 |
 
-#### Scenario: agent é‡è¿žåŽè¯»å–æ–°é»˜è®¤å€¼
+#### Scenario: agent 重连后读取新默认值
 
-- **Given** `agent.default_model` = `"gpt-4o"`ï¼Œagent å·²è¿žæŽ¥
+- **Given** `agent.default_model` = `"gpt-4o"`，agent 已连接
 - **When** `PUT /api/v1/config/agent.default_model` body `{"value": "\"claude-sonnet-4\""}`
-- **Then** agent ä¸‹æ¬¡é‡è¿žï¼ˆæˆ– reconnect ä¿¡å·ï¼‰åŽï¼Œsystem_prompt ä½¿ç”¨ `claude-sonnet-4`ï¼Œæ— éœ€é‡å¯ Python sidecar
+- **Then** agent 下次重连（或 reconnect 信号）后，system_prompt 使用 `claude-sonnet-4`，无需重启 Python sidecar
 
-#### Scenario: system_prompt_suffix æ³¨å…¥
+#### Scenario: system_prompt_suffix 注入
 
-- **Given** `agent.system_prompt_suffix` = `"\nä¼˜å…ˆä½¿ç”¨ä¸­æ–‡å›žç­”"`
-- **When** agent å¯åŠ¨/é‡è¿ž
-- **Then** agent çš„ system_prompt æœ«å°¾ï¼ˆæ‰€æœ‰ç³»ç»ŸæŒ‡ä»¤ä¹‹åŽï¼‰åŒ…å« `ä¼˜å…ˆä½¿ç”¨ä¸­æ–‡å›žç­”`
-
----
-
-### Requirement: REQ-3 â€” SystemSettingsPage å…¥å£ + åˆ†ç»„æ¸²æŸ“
-
-- ActivityBar æ·»åŠ  âš™ï¸ è®¾ç½®å›¾æ ‡ï¼Œç‚¹å‡»æ‰“å¼€ Settings æ¨¡å—
-- é¡µé¢å¸ƒå±€ï¼šå·¦ä¾§ CategoryNavï¼ˆæŒ‰ contribution åˆ†ç»„ï¼‰+ å³ä¾§ SettingsGroupï¼ˆæ¯ç»„æ¸²æŸ“å¯¹åº”è¡¨å•æŽ§ä»¶ï¼‰
-- å…¼å®¹ `ModuleConfigContribution` åè®®ï¼ˆä¸æ”¹åè®®æœ¬èº«ï¼Œä»…æ¶ˆè´¹å…¶è¾“å‡ºï¼‰
-
-#### Scenario: ActivityBar è®¾ç½®å…¥å£ + é¡µé¢æ¸²æŸ“
-
-- **Given** ModuleRegistry å·²æ³¨å†Œ SettingsModuleï¼ˆ`moduleId="settings"`ï¼‰
-- **When** ç”¨æˆ·ç‚¹å‡» ActivityBar âš™ï¸ å›¾æ ‡
-- **Then** WorkbenchArea æ‰“å¼€ SystemSettingsPageï¼Œå·¦ä¾§æ˜¾ç¤º CategoryNavï¼ˆè‡³å°‘å«"é€šç”¨"/"Agent"/"æ˜¾ç¤º"ï¼‰ï¼Œå³ä¾§æ¸²æŸ“å¯¹åº” SettingsGroup
-
-#### Scenario: contribution åˆ†ç»„æ¸²æŸ“
-
-- **Given** ModuleConfigContribution æ³¨å†Œäº† `ui.theme`ï¼ˆåˆ†ç»„"æ˜¾ç¤º"ï¼‰å’Œ `agent.default_model`ï¼ˆåˆ†ç»„"Agent"ï¼‰
-- **When** SystemSettingsPage æ¸²æŸ“
-- **Then** CategoryNav æ˜¾ç¤º"Agent"å’Œ"æ˜¾ç¤º"ä¸¤ä¸ªåˆ†ç»„ï¼›é€‰ä¸­"Agent"æ—¶å³ä¾§ä»…å±•ç¤º agent ç›¸å…³é¡¹
+- **Given** `agent.system_prompt_suffix` = `"\n优先使用中文回答"`
+- **When** agent 启动/重连
+- **Then** agent 的 system_prompt 末尾（所有系统指令之后）包含 `优先使用中文回答`
 
 ---
 
-### Requirement: REQ-4 â€” useAppConfigStore æŒä¹…åŒ–ä¸‹æ²‰ + è·¨æ ‡ç­¾é¡µåŒæ­¥
+### Requirement: REQ-3 — SystemSettingsPage 入口 + 分组渲染
 
-å°† Zustand `useAppConfigStore` çš„æŒä¹…åŒ–ç›®æ ‡ä»Ž `localStorage` æ”¹ä¸º `/api/v1/config` åŽç«¯ï¼š
+- ActivityBar 添加 ⚙️ 设置图标，点击打开 Settings 模块
+- 页面布局：左侧 CategoryNav（按 contribution 分组）+ 右侧 SettingsGroup（每组渲染对应表单控件）
+- 兼容 `ModuleConfigContribution` 协议（不改协议本身，仅消费其输出）
 
-- `get(key)` â†’ èµ° react-query cacheï¼ˆswr ç­–ç•¥ï¼Œä¼˜å…ˆç¼“å­˜å‘½ä¸­ï¼‰
-- `set(key, value)` â†’ `PUT /api/v1/config/{key}` + query invalidation
-- è·¨æ ‡ç­¾é¡µåŒæ­¥ï¼šç›‘å¬ `storage` eventï¼ˆ4 è¾¹ç•Œå¤„ç†ï¼šæ­£å¸¸ / null / éžæ³• JSON / key ä¸åŒ¹é…ï¼‰
+#### Scenario: ActivityBar 设置入口 + 页面渲染
 
-#### Scenario: è®¾ç½®å˜æ›´åŽ reload ä¸ä¸¢
+- **Given** ModuleRegistry 已注册 SettingsModule（`moduleId="settings"`）
+- **When** 用户点击 ActivityBar ⚙️ 图标
+- **Then** WorkbenchArea 打开 SystemSettingsPage，左侧显示 CategoryNav（至少含"通用"/"Agent"/"显示"），右侧渲染对应 SettingsGroup
 
-- **Given** ç”¨æˆ·é€šè¿‡ Settings UI å°† `ui.theme` æ”¹ä¸º `"light"`
-- **When** é¡µé¢ reloadï¼ˆF5ï¼‰
-- **Then** `useAppConfigStore` åˆå§‹åŒ–æ—¶ä»Ž `/api/v1/config/ui.theme` è¯»å–åˆ° `"light"`ï¼ŒUI å±•ç¤ºäº®è‰²ä¸»é¢˜
+#### Scenario: contribution 分组渲染
 
-#### Scenario: è·¨æ ‡ç­¾é¡µåŒæ­¥
-
-- **Given** æ ‡ç­¾é¡µ A å’Œ B å‡æ‰“å¼€ Settings é¡µé¢
-- **When** æ ‡ç­¾é¡µ A ä¿®æ”¹ `agent.default_model` ä¸º `"gpt-4o"`
-- **Then** æ ‡ç­¾é¡µ B çš„ `useAppConfigStore` åœ¨ 500ms å†…åæ˜ æ–°å€¼ `"gpt-4o"`ï¼ˆé€šè¿‡ `storage` event â†’ react-query refetchï¼‰
-
-#### Scenario: localStorage æ®‹ç•™æ•°æ®ä¸æ±¡æŸ“
-
-- **Given** `localStorage` ä¸­å­˜åœ¨æ—§ç‰ˆ `app-config` keyï¼ˆè¿ç§»å‰æ®‹ç•™ï¼‰
-- **When** `useAppConfigStore` åˆå§‹åŒ–
-- **Then** å¿½ç•¥ localStorage æ—§æ•°æ®ï¼Œä»…ä»Ž `/api/v1/config/*` åŽç«¯è¯»å–ï¼ˆè‹¥åŽç«¯æ— æ•°æ®åˆ™ç”¨ store é»˜è®¤å€¼ï¼‰
+- **Given** ModuleConfigContribution 注册了 `ui.theme`（分组"显示"）和 `agent.default_model`（分组"Agent"）
+- **When** SystemSettingsPage 渲染
+- **Then** CategoryNav 显示"Agent"和"显示"两个分组；选中"Agent"时右侧仅展示 agent 相关项
 
 ---
 
-## ADDED Requirementsï¼ˆprototype åæŽ¨ï¼‰
+### Requirement: REQ-4 — useAppConfigStore 持久化下沉 + 跨标签页同步
 
-> **æ¥æº**: `prototypes/design-prompt.md` + `prototypes/ui-ux-logic.md` + `aigc-desktop-ui.design/pages/settings.html` åå‘æ‹†è§£ã€‚
-> **ç›®çš„**: è¡¥å……åŽŸåž‹è®¾è®¡ä¸­å·²æ˜¾çŽ°ä½†åŽŸ Â§1â€“Â§4 Requirements æœªè¦†ç›–çš„çŠ¶æ€æœºã€é”™è¯¯è¾¹ç•Œã€æŒä¹…åŒ–è¯­ä¹‰ã€å¹¶å‘çº¦æŸã€API è¡Œä¸ºã€é…ç½®é»˜è®¤å€¼ã€‚
-> **REQ ID è§„åˆ™**: `REQ-SETTINGS-{CATEGORY}-{NN}` ç±»åˆ«æžšä¸¾ï¼š`UI` / `STORE` / `BE` / `STATE` / `ERR` / `CFG` / `SH` / `SOURCE`ã€‚
+将 Zustand `useAppConfigStore` 的持久化目标从 `localStorage` 改为 `/api/v1/config` 后端：
 
----
+- `get(key)` — 读取设置时优先返回缓存，缓存失效时向后端刷新
+- `set(key, value)` — 写入后端，成功后使相关读取失效，下次读取返回最新值
+- 跨标签页同步：4 边界处理（正常 / null / 非法 JSON / key 不匹配）
 
-### Requirement: REQ-SETTINGS-UI-01 â€” Settings é¡µé¢äº”åŒºåŸŸå¸ƒå±€
+#### Scenario: 设置变更后 reload 不丢
 
-`SystemSettingsPage` ç”± 5 ä¸ªå›ºå®šåŒºåŸŸç»„æˆï¼Œæ¸²æŸ“é¡ºåºè‡ªä¸Šè€Œä¸‹ï¼šTitleBarï¼ˆ`h-11 bg-card border-b`ï¼‰+ ActivityBarï¼ˆ`w-12 bg-card border-r`ï¼‰+ CategoryNavï¼ˆ`w-56 bg-sidebar border-r`ï¼‰+ SettingsContentï¼ˆ`flex-1 overflow-y-auto bg-background`ï¼‰+ StatusBarï¼ˆ`h-7 bg-card border-t`ï¼‰ã€‚
+- **Given** 用户通过 Settings UI 将 `ui.theme` 改为 `"light"`
+- **When** 页面 reload（F5）
+- **Then** `useAppConfigStore` 初始化时从 `/api/v1/config/ui.theme` 读取到 `"light"`，UI 展示亮色主题
 
-#### Scenario: æ¡Œé¢æ–­ç‚¹ä¸‹äº”åŒºåŸŸå®Œæ•´æ¸²æŸ“
+#### Scenario: 跨标签页同步
 
-- **Given** Tauri çª—å£å®½åº¦ â‰¥ 1024px ä¸” `ModuleRegistry` å·²æ³¨å†Œ `moduleId="settings"`
-- **When** ç”¨æˆ·ç‚¹å‡» ActivityBar âš™ï¸ å›¾æ ‡
-- **Then** `WorkbenchArea` æ¸²æŸ“ `SystemSettingsPage`ï¼Œä»Žå·¦åˆ°å³å¯è§ ActivityBarï¼ˆ48pxï¼‰+ CategoryNavï¼ˆ224pxï¼‰+ SettingsContentï¼ˆå¼¹æ€§å¡«å……ï¼‰ï¼Œé¡¶éƒ¨ TitleBarï¼ˆ44pxï¼‰+ åº•éƒ¨ StatusBarï¼ˆ28pxï¼‰ï¼ŒåŒºåŸŸä¹‹é—´åˆ†åˆ«ç”± `border-r` / `border-b` / `border-t` åˆ†éš”
+- **Given** 标签页 A 和 B 均打开 Settings 页面
+- **When** 标签页 A 修改 `agent.default_model` 为 `"gpt-4o"`
+- **Then** 标签页 B 的 `useAppConfigStore` 在 500ms 内反映新值 `"gpt-4o"`（通过 `storage` event → react-query refetch）
 
-#### Scenario: SettingsContent ä¸Ž CategoryNav é€šè¿‡ border-r åˆ†éš”
+#### Scenario: localStorage 残留数据不污染
 
-- **Given** Settings é¡µé¢å¤„äºŽ default çŠ¶æ€ï¼ˆ"é€šç”¨" åˆ†ç±» activeï¼‰
-- **When** è§†è§‰æ£€æŸ¥ CategoryNav ä¸Ž SettingsContent è¾¹ç•Œ
-- **Then** äºŒè€…ä¹‹é—´å­˜åœ¨ `border-r border-border`ï¼ˆè‰²å€¼ `#1E2430`ï¼‰ï¼ŒSection ä¹‹é—´å­˜åœ¨ `border-b border-border`ï¼Œè®¾ç½®é¡¹ä¹‹é—´æ— åˆ†éš”çº¿ï¼ˆ`py-2.5` é—´è·åŒºåˆ†ï¼‰
-
----
-
-### Requirement: REQ-SETTINGS-UI-02 â€” CategoryNav 12 åˆ†ç±» + æœç´¢è¿‡æ»¤
-
-`CategoryNav` å›ºå®šæ¸²æŸ“ 12 ä¸ªåˆ†ç±»ï¼ˆ`general` / `appearance` / `storage` / `ai-services` / `task-queue` / `plugins` / `models` / `notifications` / `shortcuts` / `security` / `diagnostics` / `about`ï¼‰ï¼Œæ¯ä¸ªåˆ†ç±»æœ‰ `key` + `icon`ï¼ˆLucideï¼‰+ `label`ã€‚æœç´¢æ¡†è¾“å…¥è§¦å‘å®¢æˆ·ç«¯è¿‡æ»¤ï¼ŒåŒ¹é…è§„åˆ™ä¸º `category.label.includes(query) || category.key.includes(query)`ï¼ˆä¸åŒºåˆ†å¤§å°å†™ï¼‰ã€‚
-
-#### Scenario: é»˜è®¤æ€å±•ç¤º 12 ä¸ªåˆ†ç±»
-
-- **Given** Settings é¡µé¢åˆå§‹åŠ è½½å®Œæˆï¼Œ`useAppConfigStore` å…¨éƒ¨ key å·²åŠ è½½
-- **When** è§†è§‰æ‰«æ CategoryNav
-- **Then** ä»Žä¸Šè‡³ä¸‹ä¾æ¬¡æ˜¾ç¤º 12 ä¸ªåˆ†ç±»é¡¹ï¼Œæ¯é¡¹å« `w-[15px] h-[15px]` å›¾æ ‡ + æ–‡å­— labelï¼Œ"é€šç”¨" å¤„äºŽ activeï¼ˆ`bg-sidebar-accent` + å·¦ä¾§ `w-0.5 bg-primary` ç«–æ¡ï¼‰
-
-#### Scenario: æœç´¢ "agent" ä»…åŒ¹é… AI æœåŠ¡åˆ†ç±»
-
-- **Given** CategoryNav å¤„äºŽ default çŠ¶æ€ï¼ˆ12 é¡¹æ˜¾ç¤ºï¼‰
-- **When** åœ¨ CategorySearch è¾“å…¥æ¡†è¾“å…¥ "agent"
-- **Then** åˆ—è¡¨è¿‡æ»¤åŽä»…å‰© "AI æœåŠ¡"ï¼ˆicon=`bot`ï¼‰ä¸€é¡¹ï¼Œæœç´¢æ¡†å³ä¾§å‡ºçŽ° clear æŒ‰é’®
-
-#### Scenario: æœç´¢æ— ç»“æžœæ˜¾ç¤ºç©ºæ€
-
-- **Given** CategoryNav å¤„äºŽ default çŠ¶æ€
-- **When** åœ¨ CategorySearch è¾“å…¥ "noresult"
-- **Then** åˆ—è¡¨æ¸…ç©ºï¼Œå±…ä¸­æ˜¾ç¤º `search` å›¾æ ‡ + `text-xs text-muted-foreground` æ–‡æœ¬ "æœªæ‰¾åˆ°åŒ¹é…çš„è®¾ç½®é¡¹"
+- **Given** `localStorage` 中存在旧版 `app-config` key（迁移前残留）
+- **When** `useAppConfigStore` 初始化
+- **Then** 忽略 localStorage 旧数据，仅从 `/api/v1/config/*` 后端读取（若后端无数据则用 store 默认值）
 
 ---
 
-### Requirement: REQ-SETTINGS-UI-03 â€” SettingsControl 6 ç§æŽ§ä»¶ç±»åž‹ + è§†è§‰è§„èŒƒ
+## ADDED Requirements（prototype 反推）
 
-æ¯ä¸ª `SettingsItem` ç»‘å®šä¸€ç§æŽ§ä»¶ç±»åž‹ï¼ŒæŒ‰ `controlType` åˆ†å‘æ¸²æŸ“ï¼š`toggle`ï¼ˆ`w-9 h-5 rounded-full` + `w-4 h-4` dotï¼‰/ `dropdown`ï¼ˆ`h-7 px-2.5 rounded-md text-xs bg-input border border-border` + `chevron-down`ï¼‰/ `segmented`ï¼ˆ`flex rounded-md overflow-hidden border border-border`ï¼Œactive=`bg-primary text-primary-foreground`ï¼‰/ `stepper`ï¼ˆ`[-] input [+]` ä¸‰æ®µï¼Œ`font-mono text-xs`ï¼‰/ `text`ï¼ˆ`h-7 rounded-md px-2 text-xs bg-input border border-border font-mono`ï¼Œå¯å åŠ  `unit` æˆ– `browse` åŽç¼€ï¼‰/ `button`ï¼ˆ`px-3 h-7 rounded-md text-xs border border-border bg-transparent`ï¼‰ã€‚
-
-#### Scenario: Toggle æŽ§ä»¶ ON/OFF è§†è§‰åˆ‡æ¢
-
-- **Given** é…ç½®é¡¹ `agent.failover` å€¼ä¸º `true`
-- **When** æ¸²æŸ“ Toggle æŽ§ä»¶
-- **Then** å®¹å™¨èƒŒæ™¯ `bg-primary`ï¼ˆ`#22C55E`ï¼‰ï¼Œç™½è‰² dot `absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-white`ï¼›å½“å€¼å˜ä¸º `false` æ—¶å®¹å™¨å˜ `bg-muted`ï¼Œdot ç§»åŠ¨è‡³ `left-0.5`
-
-#### Scenario: Stepper æŽ§ä»¶è¾¹ç•Œå€¼ä¸æº¢å‡º
-
-- **Given** é…ç½®é¡¹ `task_queue.concurrency` å®šä¹‰ `min=1` / `max=10` / `step=1`
-- **When** ç”¨æˆ·åœ¨å½“å‰å€¼=10 æ—¶ç‚¹å‡» `[+]` æŒ‰é’®ï¼Œæˆ–åœ¨å½“å‰å€¼=1 æ—¶ç‚¹å‡» `[-]` æŒ‰é’®
-- **Then** å¯¹åº”æŒ‰é’® `disabled` ä¸” `cursor-not-allowed`ï¼Œæ•°å€¼ä¸å˜ï¼Œä¸è§¦å‘ PUT è¯·æ±‚
+> **来源**: `prototypes/design-prompt.md` + `prototypes/ui-ux-logic.md` + `aigc-desktop-ui.design/pages/settings.html` 反向拆解。
+> **目的**: 补充原型设计中已显现但原 §1–§4 Requirements 未覆盖的状态机、错误边界、持久化语义、并发约束、API 行为、配置默认值。
+> **REQ ID 规则**: `REQ-SETTINGS-{CATEGORY}-{NN}` 类别枚举：`UI` / `STORE` / `BE` / `STATE` / `ERR` / `CFG` / `SH` / `SOURCE`。
 
 ---
 
-### Requirement: REQ-SETTINGS-STORE-01 â€” useAppConfigStore çŠ¶æ€ä¸Ž Actions
+### Requirement: REQ-SETTINGS-UI-01 — Settings 页面五区域布局
 
-`useAppConfigStore`ï¼ˆZustandï¼‰çš„ stateï¼š`configMap: Record<string, string>` + `isLoading: boolean` + `errorMap: Record<string, string>` + `lastSyncTs: number`ã€‚Actionsï¼š`initConfig()`ï¼ˆæ‰¹é‡ GET åˆå§‹åŒ–ï¼‰/ `getConfig(key)` / `setConfig(key, value)`ï¼ˆPUT + invalidateï¼‰/ `deleteConfig(key)`ï¼ˆDELETE å¹‚ç­‰ï¼‰/ `bulkSet(items)`ï¼ˆPOST bulkï¼‰/ `onStorageEvent(event)`ï¼ˆè·¨æ ‡ç­¾é¡µå¤„ç†ï¼‰ã€‚**Persist ä¸­é—´ä»¶**: NONEï¼›**Middleware**: react-query integrationï¼ˆswr ç­–ç•¥ï¼Œ`staleTime=30s`ã€`cacheTime=5min`ã€`retry=1`ï¼‰ã€‚
+`SystemSettingsPage` 由 5 个固定区域组成，渲染顺序自上而下：TitleBar（`h-11 bg-card border-b`）+ ActivityBar（`w-12 bg-card border-r`）+ CategoryNav（`w-56 bg-sidebar border-r`）+ SettingsContent（`flex-1 overflow-y-auto bg-background`）+ StatusBar（`h-7 bg-card border-t`）。
 
-#### Scenario: setConfig è°ƒç”¨ PUT å¹¶è§¦å‘ query invalidate
+#### Scenario: 桌面断点下五区域完整渲染
 
-- **Given** `useAppConfigStore` å·²åˆå§‹åŒ–ï¼Œ`useConfig("ui.theme")` ç¼“å­˜å½“å‰ä¸º `"dark"`
-- **When** è°ƒç”¨ `setConfig("ui.theme", "light")`
-- **Then** ä¾æ¬¡æ‰§è¡Œï¼š`PUT /api/v1/config/ui.theme` body `{"value": "\"light\""}` â†’ è¿”å›ž 200 â†’ `queryClient.invalidateQueries(["config", "ui.theme"])` â†’ è§¦å‘ refetch â†’ store `configMap["ui.theme"]` æ›´æ–°ä¸º `"light"`ï¼Œ`lastSyncTs` æ›´æ–°
+- **Given** Tauri 窗口宽度 ≥ 1024px 且 `ModuleRegistry` 已注册 `moduleId="settings"`
+- **When** 用户点击 ActivityBar ⚙️ 图标
+- **Then** `WorkbenchArea` 渲染 `SystemSettingsPage`，从左到右可见 ActivityBar（48px）+ CategoryNav（224px）+ SettingsContent（弹性填充），顶部 TitleBar（44px）+ 底部 StatusBar（28px），区域之间分别由 `border-r` / `border-b` / `border-t` 分隔
 
-#### Scenario: react-query useConfig ç¼“å­˜å‘½ä¸­
+#### Scenario: SettingsContent 与 CategoryNav 通过 border-r 分隔
 
-- **Given** `useConfig("ui.theme")` å·²åœ¨ 30s å†…æˆåŠŸ fetch ä¸€æ¬¡
-- **When** ç»„ä»¶å†æ¬¡è°ƒç”¨ `useConfig("ui.theme")`
-- **Then** è¿”å›žç¼“å­˜æ•°æ®ï¼Œä¸å‘å‡ºæ–°çš„ GET è¯·æ±‚ï¼Œ`isLoading=false`
-
----
-
-### Requirement: REQ-SETTINGS-STORE-02 â€” æŒä¹…åŒ–ä¸‹æ²‰ + localStorage æ®‹ç•™é™é»˜å¿½ç•¥
-
-`useAppConfigStore` çš„æŒä¹…åŒ–ç›®æ ‡ä»Ž `localStorage` æ”¹ä¸º `/api/v1/config` åŽç«¯ã€‚åˆå§‹åŒ–æ—¶æ£€æµ‹ localStorage ä¸­æ—§ç‰ˆ `app-config` key â†’ ä»…è®°å½•å­˜åœ¨äº‹å®žä½†**ä¸è¯»å–ä»»ä½•å€¼**ã€**ä¸åˆ é™¤è¯¥ key**ï¼ˆé¿å…å½±å“å…¶ä»–æ¨¡å—çš„åˆæ³• localStorage ä½¿ç”¨ï¼‰ï¼Œä»…ä»Ž `/api/v1/config/*` åŽç«¯è¯»å–ï¼›åŽç«¯æ— æ•°æ®æ—¶ä½¿ç”¨ `ModuleConfigContribution` ä¸­å®šä¹‰çš„ `defaultValue`ã€‚
-
-#### Scenario: localStorage æ®‹ç•™ app-config ä¸æ±¡æŸ“ store
-
-- **Given** `localStorage` ä¸­å­˜åœ¨ key `"app-config"` å€¼ä¸º `{"ui.theme":"light"}`ï¼ˆè¿ç§»å‰æ®‹ç•™ï¼‰
-- **When** `useAppConfigStore` åˆå§‹åŒ–
-- **Then** æŽ§åˆ¶å°ä¸è¾“å‡ºä»»ä½•è¯»å–/è­¦å‘Šæ—¥å¿—ï¼›store ä¸­ `ui.theme` å–å€¼ä¸ºåŽç«¯ `GET /api/v1/config/ui.theme` çš„è¿”å›žå€¼ï¼ˆæ— åˆ™ç”¨ store é»˜è®¤å€¼ `"dark"`ï¼‰ï¼›localStorage ä¸­ `"app-config"` åŽŸå€¼ä¿ç•™æœªåˆ é™¤
-
-#### Scenario: åŽç«¯æ— æ•°æ®æ—¶ä½¿ç”¨ ModuleConfigContribution é»˜è®¤å€¼
-
-- **Given** `ModuleConfigContribution` ä¸­ `agent.failover` çš„ `defaultValue="false"`
-- **And** åŽç«¯ `GET /api/v1/config/agent.failover` è¿”å›ž 404
-- **When** `useConfig("agent.failover")` é¦–æ¬¡è¿”å›ž
-- **Then** è¿”å›ž `"false"`ï¼ˆé»˜è®¤å€¼ï¼‰ï¼Œ`isLoading=false`ï¼ŒUI æ¸²æŸ“ Toggle OFF æ€
+- **Given** Settings 页面处于 default 状态（"通用" 分类 active）
+- **When** 视觉检查 CategoryNav 与 SettingsContent 边界
+- **Then** 二者之间存在 `border-r border-border`（色值 `#1E2430`），Section 之间存在 `border-b border-border`，设置项之间无分隔线（`py-2.5` 间距区分）
 
 ---
 
-### Requirement: REQ-SETTINGS-STATE-01 â€” SettingsItem æŽ§ä»¶çŠ¶æ€æœº
+### Requirement: REQ-SETTINGS-UI-02 — CategoryNav 12 分类 + 搜索过滤
 
-æ¯ä¸ª `SettingsItem` æŽ§ä»¶å­˜åœ¨ 7 ä¸ªçŠ¶æ€ï¼š`loading` / `loaded` / `saving` / `save-success` / `save-error` / `syncing` / `disabled`ã€‚çŠ¶æ€è½¬ç§»ç”± API è¯·æ±‚ç”Ÿå‘½å‘¨æœŸä¸Ž storage event è§¦å‘ã€‚
+`CategoryNav` 固定渲染 12 个分类（`general` / `appearance` / `storage` / `ai-services` / `task-queue` / `plugins` / `models` / `notifications` / `shortcuts` / `security` / `diagnostics` / `about`），每个分类有 `key` + `icon`（Lucide）+ `label`。搜索框输入触发客户端过滤，匹配规则为 `category.label.includes(query) || category.key.includes(query)`（不区分大小写）。
 
-#### Scenario: loaded â†’ saving â†’ save-success è½¬æ¢
+#### Scenario: 默认态展示 12 个分类
 
-- **Given** Toggle æŽ§ä»¶å¤„äºŽ `loaded` çŠ¶æ€ï¼Œå€¼ä¸º `false`
-- **When** ç”¨æˆ·ç‚¹å‡» Toggle è§¦å‘ `setConfig("agent.failover", true)`ï¼ˆPUT è¯·æ±‚è¿›è¡Œä¸­ï¼‰
-- **Then** Toggle ç«‹å³åˆ‡æ¢è‡³ `saving` çŠ¶æ€ï¼ˆdot é€æ˜Žåº¦ `opacity-70`ã€ä¸å¯ç‚¹å‡»ã€ä¹è§‚æ›´æ–°ä¸º `true`ï¼‰ï¼›PUT è¿”å›ž 200 åŽè½¬ç§»è‡³ `save-success`ï¼ˆæ¢å¤å¸¸æ€ï¼Œ`save-success` ç­‰åŒ `loaded`ï¼‰
+- **Given** Settings 页面初始加载完成，`useAppConfigStore` 全部 key 已加载
+- **When** 视觉扫描 CategoryNav
+- **Then** 从上至下依次显示 12 个分类项，每项含 `w-[15px] h-[15px]` 图标 + 文字 label，"通用" 处于 active（`bg-sidebar-accent` + 左侧 `w-0.5 bg-primary` 竖条）
 
-#### Scenario: save-error æ—¶æŽ§ä»¶å›žå¼¹åˆ°æ—§å€¼
+#### Scenario: 搜索 "agent" 仅匹配 AI 服务分类
 
-- **Given** Toggle å½“å‰ store ç¼“å­˜æ—§å€¼ä¸º `false`
-- **When** `setConfig("agent.failover", true)` çš„ PUT è¯·æ±‚è¿”å›ž 5xxï¼ˆç½‘ç»œé”™è¯¯ï¼‰
-- **Then** Toggle è½¬ç§»è‡³ `save-error` çŠ¶æ€ï¼šå€¼å›žå¼¹è‡³ `false`ã€çŸ­æš‚çº¢æ¡†é—ªçƒ 300msã€StatusBar æ˜¾ç¤ºçº¢å­— "ä¿å­˜å¤±è´¥: ç½‘ç»œé”™è¯¯"ï¼Œ2s åŽæ¢å¤ `loaded` çŠ¶æ€
+- **Given** CategoryNav 处于 default 状态（12 项显示）
+- **When** 在 CategorySearch 输入框输入 "agent"
+- **Then** 列表过滤后仅剩 "AI 服务"（icon=`bot`）一项，搜索框右侧出现 clear 按钮
 
-#### Scenario: syncing çŠ¶æ€è§¦å‘é»„è‰²è¾¹æ¡†é—ªçƒ
+#### Scenario: 搜索无结果显示空态
 
-- **Given** Toggle å¤„äºŽ `loaded` çŠ¶æ€ï¼Œå€¼ä¸º `false`
-- **When** è·¨æ ‡ç­¾é¡µ `storage` event æºå¸¦ `{"key":"agent.failover","value":"true"}` åˆ°è¾¾
-- **Then** Toggle è½¬ç§»è‡³ `syncing` çŠ¶æ€ï¼ˆ`border-[#F59E0B]` é»„è‰²è¾¹æ¡† 300msï¼‰ã€refetch åŽå€¼æ›´æ–°ä¸º `true`ã€StatusBar æ˜¾ç¤º "å·²åœ¨å…¶ä»–æ ‡ç­¾é¡µæ›´æ–°" 2s
-
----
-
-### Requirement: REQ-SETTINGS-STATE-02 â€” é¡µé¢çº§çŠ¶æ€ï¼šinitializing / ready / offline
-
-`SystemSettingsPage` é¡µé¢çº§çŠ¶æ€ç”±å…¨å±€ `connectionStatus` + `useAppConfigStore.isLoading` + `errorMap` æŽ¨å¯¼ï¼š`initializing`ï¼ˆé¡µé¢ mountï¼ŒAPI è¯·æ±‚ä¸­ï¼‰/ `ready`ï¼ˆå…¨éƒ¨ API è¿”å›žï¼‰/ `partial-ready`ï¼ˆéƒ¨åˆ† 200 + éƒ¨åˆ† 404ï¼‰/ `offline`ï¼ˆfetch rejectedï¼‰ã€‚
-
-#### Scenario: offline æ—¶å…¨é¡µé™çº§ + disabled
-
-- **Given** `connectionStatus === 'offline'`ï¼ˆfetch rejectedï¼‰
-- **When** ç”¨æˆ·è¿›å…¥ Settings é¡µé¢æˆ–ç¦»çº¿å‘ç”Ÿåœ¨é¡µé¢æ‰“å¼€åŽ
-- **Then** SettingsContent é¡¶éƒ¨æ¸²æŸ“é”™è¯¯æ¨ªå¹… `bg-[rgba(239,68,68,0.1)] border border-[#EF4444] rounded-md px-4 py-3`ï¼Œæ–‡æœ¬ "æ— æ³•è¿žæŽ¥åˆ°é…ç½®æœåŠ¡"ï¼Œå³ä¾§ "é‡è¯•" æŒ‰é’®ï¼›StatusBar æ˜¾ç¤º red-dot + "ç¦»çº¿"ï¼›æ‰€æœ‰æŽ§ä»¶ `opacity-50 pointer-events-none`
-
-#### Scenario: partial-ready ä½¿ç”¨ ModuleConfigContribution é»˜è®¤å€¼
-
-- **Given** `initConfig()` æ‰¹é‡è¯·æ±‚ä¸­ï¼š3 ä¸ª key è¿”å›ž 200ï¼Œ2 ä¸ª key è¿”å›ž 404
-- **When** è¯·æ±‚å®Œæˆ
-- **Then** é¡µé¢çŠ¶æ€ä¸º `partial-ready`ï¼š200 çš„ key æ˜¾ç¤ºå®žé™…å€¼ï¼Œ404 çš„ key ä½¿ç”¨ `ModuleConfigContribution.defaultValue`ï¼›StatusBar ä»ä¸º green-dot + "è®¾ç½®å·²è‡ªåŠ¨ä¿å­˜"ï¼›ç”¨æˆ·å¯æ­£å¸¸äº¤äº’
+- **Given** CategoryNav 处于 default 状态
+- **When** 在 CategorySearch 输入 "noresult"
+- **Then** 列表清空，居中显示 `search` 图标 + `text-xs text-muted-foreground` 文本 "未找到匹配的设置项"
 
 ---
 
-### Requirement: REQ-SETTINGS-ERR-01 â€” PUT å¤±è´¥é”™è¯¯è¾¹ç•Œ
+### Requirement: REQ-SETTINGS-UI-03 — SettingsControl 6 种控件类型 + 视觉规范
 
-PUT `/api/v1/config/{key}` å¤±è´¥åˆ†ä¸¤ç±»ï¼š(1) 400 `invalid_json` â†’ æŽ§ä»¶å€¼å›žå¼¹ + TextInput çº¢æ¡† + ä¸‹æ–¹ `text-[11px] text-[#EF4444]` é”™è¯¯æç¤ºï¼ˆToggle/Dropdown ç”±ç³»ç»Ÿç”Ÿæˆ JSONï¼Œ400 å‡ºçŽ°æ—¶ä¸ºå¼‚å¸¸ï¼‰ï¼›(2) 5xx æˆ–ç½‘ç»œé”™è¯¯ â†’ æŽ§ä»¶å›žå¼¹ + StatusBar çº¢å­— "ä¿å­˜å¤±è´¥: {msg}"ï¼Œ2s åŽæ¢å¤å¸¸æ€ã€‚
+每个 `SettingsItem` 绑定一种控件类型，按 `controlType` 分发渲染：`toggle`（`w-9 h-5 rounded-full` + `w-4 h-4` dot）/ `dropdown`（`h-7 px-2.5 rounded-md text-xs bg-input border border-border` + `chevron-down`）/ `segmented`（`flex rounded-md overflow-hidden border border-border`，active=`bg-primary text-primary-foreground`）/ `stepper`（`[-] input [+]` 三段，`font-mono text-xs`）/ `text`（`h-7 rounded-md px-2 text-xs bg-input border border-border font-mono`，可叠加 `unit` 或 `browse` 后缀）/ `button`（`px-3 h-7 rounded-md text-xs border border-border bg-transparent`）。
 
-#### Scenario: TextInput 400 çº¢æ¡†æç¤º
+#### Scenario: Toggle 控件 ON/OFF 视觉切换
 
-- **Given** é…ç½®é¡¹ `storage.model_dir` å½“å‰å€¼ä¸º `"D:\\Models"`
-- **When** ç”¨æˆ·è¾“å…¥éžæ³•å­—ç¬¦è§¦å‘ PUT è¿”å›ž 400 `{"error":"invalid_json","detail":"unexpected token"}`
-- **Then** TextInput è¾¹æ¡†å˜ä¸º `border-[#EF4444]`ï¼›ä¸‹æ–¹å‡ºçŽ° `text-[11px] text-[#EF4444]` "å€¼æ ¼å¼æ— æ•ˆ: unexpected token"ï¼›è¾“å…¥æ¡† focus è‡ªåŠ¨é€‰ä¸­æ–‡æœ¬ï¼›å€¼å›žå¼¹è‡³ `"D:\\Models"`
+- **Given** 配置项 `agent.failover` 值为 `true`
+- **When** 渲染 Toggle 控件
+- **Then** 容器背景 `bg-primary`（`#22C55E`），白色 dot `absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-white`；当值变为 `false` 时容器变 `bg-muted`，dot 移动至 `left-0.5`
 
-#### Scenario: 5xx ç½‘ç»œé”™è¯¯çº¢å­— StatusBar
+#### Scenario: Stepper 控件边界值不溢出
 
-- **Given** Dropdown å½“å‰æ˜¾ç¤º "ComfyUI"
-- **When** `PUT /api/v1/config/agent.default_provider` è¿”å›ž 502
-- **Then** Dropdown å›žå¼¹è‡³åŽŸå€¼ï¼›StatusBar æ˜¾ç¤º `text-[#EF4444]` "ä¿å­˜å¤±è´¥: ç½‘ç»œé”™è¯¯"ï¼ŒæŒç»­ 2s åŽæ¢å¤ "è®¾ç½®å·²è‡ªåŠ¨ä¿å­˜"
+- **Given** 配置项 `task_queue.concurrency` 定义 `min=1` / `max=10` / `step=1`
+- **When** 用户在当前值=10 时点击 `[+]` 按钮，或在当前值=1 时点击 `[-]` 按钮
+- **Then** 对应按钮 `disabled` 且 `cursor-not-allowed`，数值不变，不触发 PUT 请求
 
 ---
 
-### Requirement: REQ-SETTINGS-ERR-02 â€” è·¨æ ‡ç­¾é¡µ storage event 4 è¾¹ç•Œå¤„ç†
+### Requirement: REQ-SETTINGS-STORE-01 — useAppConfigStore 状态与 Actions
 
-`useAppConfigStore.onStorageEvent(event)` å¿…é¡»æŒ‰ä»¥ä¸‹ 4 è¾¹ç•Œåˆ†ç±»å¤„ç†ï¼š(a) `event.newValue === null`ï¼ˆlocalStorage.removeItem è§¦å‘ï¼‰â†’ å¿½ç•¥ï¼›(b) `newValue` éžåˆæ³• JSON â†’ `try/catch JSON.parse` é™é»˜å¿½ç•¥ï¼Œä¸æ‰“æ—¥å¿—ï¼›(c) è§£æžåŽ `parsed.key` ä¸åœ¨ `ModuleConfigContribution` æ³¨å†Œè¡¨ä¸­ â†’ å¿½ç•¥ï¼›(d) æ­£å¸¸ â†’ `queryClient.invalidateQueries(["config", key])` + refetch + UI æ›´æ–° + StatusBar "å·²åœ¨å…¶ä»–æ ‡ç­¾é¡µæ›´æ–°"ã€‚
+`useAppConfigStore`（Zustand）的 state：`configMap: Record<string, string>` + `isLoading: boolean` + `errorMap: Record<string, string>` + `lastSyncTs: number`。Actions：`initConfig()`（批量 GET 初始化）/ `getConfig(key)` / `setConfig(key, value)`（PUT + invalidate）/ `deleteConfig(key)`（DELETE 幂等）/ `bulkSet(items)`（POST bulk）/ `onStorageEvent(event)`（跨标签页处理）。**Persist 中间件**: NONE；**Middleware**: react-query integration（swr 策略，`staleTime=30s`、`cacheTime=5min`、`retry=1`）。
 
-#### Scenario: æ­£å¸¸åŒæ­¥è§¦å‘ refetch
+#### Scenario: setConfig 调用 PUT 并触发 query invalidate
 
-- **Given** æ ‡ç­¾é¡µ A å’Œ B å‡æ‰“å¼€ Settings
-- **When** æ ‡ç­¾é¡µ A è°ƒç”¨ `setConfig("agent.default_model", "gpt-4o")` æˆåŠŸåŽå†™å…¥ `localStorage.setItem("config-sync-signal", JSON.stringify({key:"agent.default_model", value:"\"gpt-4o\"", ts:1721000000000}))`
-- **Then** æ ‡ç­¾é¡µ B åœ¨ 500ms å†… `storage` event è§¦å‘ â†’ è§£æžåˆæ³• JSON â†’ key åŒ¹é… â†’ `invalidateQueries` + refetch â†’ Dropdown å€¼æ›´æ–°ä¸º "gpt-4o" â†’ é»„è‰²è¾¹æ¡†é—ªçƒ 300ms
+- **Given** `useAppConfigStore` 已初始化，`useConfig("ui.theme")` 缓存当前为 `"dark"`
+- **When** 调用 `setConfig("ui.theme", "light")`
+- **Then** 依次执行：`PUT /api/v1/config/ui.theme` body `{"value": "\"light\""}` → 返回 200 → `queryClient.invalidateQueries(["config", "ui.theme"])` → 触发 refetch → store `configMap["ui.theme"]` 更新为 `"light"`，`lastSyncTs` 更新
 
-#### Scenario: null newValue é™é»˜å¿½ç•¥
+#### Scenario: react-query useConfig 缓存命中
 
-- **Given** æ ‡ç­¾é¡µ B å·²æ‰“å¼€ Settings
-- **When** åŒæºå…¶ä»–è„šæœ¬è°ƒç”¨ `localStorage.removeItem("config-sync-signal")` è§¦å‘ `storage` eventï¼Œ`event.newValue === null`
-- **Then** `useAppConfigStore.onStorageEvent` ç«‹å³ returnï¼Œä¸è°ƒç”¨ invalidateQueriesï¼Œæ—  UI å˜åŒ–ï¼Œæ— æŽ§åˆ¶å°æ—¥å¿—
+- **Given** `useConfig("ui.theme")` 已在 30s 内成功 fetch 一次
+- **When** 组件再次调用 `useConfig("ui.theme")`
+- **Then** 返回缓存数据，不发出新的 GET 请求，`isLoading=false`
 
-#### Scenario: éžæ³• JSON é™é»˜å¿½ç•¥
+---
 
-- **Given** æ ‡ç­¾é¡µ B å·²æ‰“å¼€ Settings
+### Requirement: REQ-SETTINGS-STORE-02 — 持久化下沉 + localStorage 残留静默忽略
+
+`useAppConfigStore` 的持久化目标从 `localStorage` 改为 `/api/v1/config` 后端。初始化时检测 localStorage 中旧版 `app-config` key → 仅记录存在事实但**不读取任何值**、**不删除该 key**（避免影响其他模块的合法 localStorage 使用），仅从 `/api/v1/config/*` 后端读取；后端无数据时使用 `ModuleConfigContribution` 中定义的 `defaultValue`。
+
+#### Scenario: localStorage 残留 app-config 不污染 store
+
+- **Given** `localStorage` 中存在 key `"app-config"` 值为 `{"ui.theme":"light"}`（迁移前残留）
+- **When** `useAppConfigStore` 初始化
+- **Then** 控制台不输出任何读取/警告日志；store 中 `ui.theme` 取值为后端 `GET /api/v1/config/ui.theme` 的返回值（无则用 store 默认值 `"dark"`）；localStorage 中 `"app-config"` 原值保留未删除
+
+#### Scenario: 后端无数据时使用 ModuleConfigContribution 默认值
+
+- **Given** `ModuleConfigContribution` 中 `agent.failover` 的 `defaultValue="false"`
+- **And** 后端 `GET /api/v1/config/agent.failover` 返回 404
+- **When** `useConfig("agent.failover")` 首次返回
+- **Then** 返回 `"false"`（默认值），`isLoading=false`，UI 渲染 Toggle OFF 态
+
+---
+
+### Requirement: REQ-SETTINGS-STATE-01 — SettingsItem 控件状态机
+
+每个 `SettingsItem` 控件存在 7 个状态：`loading` / `loaded` / `saving` / `save-success` / `save-error` / `syncing` / `disabled`。状态转移由 API 请求生命周期与 storage event 触发。
+
+#### Scenario: loaded → saving → save-success 转换
+
+- **Given** Toggle 控件处于 `loaded` 状态，值为 `false`
+- **When** 用户点击 Toggle 触发 `setConfig("agent.failover", true)`（PUT 请求进行中）
+- **Then** Toggle 立即切换至 `saving` 状态（dot 透明度 `opacity-70`、不可点击、乐观更新为 `true`）；PUT 返回 200 后转移至 `save-success`（恢复常态，`save-success` 等同 `loaded`）
+
+#### Scenario: save-error 时控件回弹到旧值
+
+- **Given** Toggle 当前 store 缓存旧值为 `false`
+- **When** `setConfig("agent.failover", true)` 的 PUT 请求返回 5xx（网络错误）
+- **Then** Toggle 转移至 `save-error` 状态：值回弹至 `false`、短暂红框闪烁 300ms、StatusBar 显示红字 "保存失败: 网络错误"，2s 后恢复 `loaded` 状态
+
+#### Scenario: syncing 状态触发黄色边框闪烁
+
+- **Given** Toggle 处于 `loaded` 状态，值为 `false`
+- **When** 跨标签页 `storage` event 携带 `{"key":"agent.failover","value":"true"}` 到达
+- **Then** Toggle 转移至 `syncing` 状态（`border-[#F59E0B]` 黄色边框 300ms）、refetch 后值更新为 `true`、StatusBar 显示 "已在其他标签页更新" 2s
+
+---
+
+### Requirement: REQ-SETTINGS-STATE-02 — 页面级状态：initializing / ready / offline
+
+`SystemSettingsPage` 页面级状态由全局 `connectionStatus` + `useAppConfigStore.isLoading` + `errorMap` 推导：`initializing`（页面 mount，API 请求中）/ `ready`（全部 API 返回）/ `partial-ready`（部分 200 + 部分 404）/ `offline`（fetch rejected）。
+
+#### Scenario: offline 时全页降级 + disabled
+
+- **Given** `connectionStatus === 'offline'`（fetch rejected）
+- **When** 用户进入 Settings 页面或离线发生在页面打开后
+- **Then** SettingsContent 顶部渲染错误横幅 `bg-[rgba(239,68,68,0.1)] border border-[#EF4444] rounded-md px-4 py-3`，文本 "无法连接到配置服务"，右侧 "重试" 按钮；StatusBar 显示 red-dot + "离线"；所有控件 `opacity-50 pointer-events-none`
+
+#### Scenario: partial-ready 使用 ModuleConfigContribution 默认值
+
+- **Given** `initConfig()` 批量请求中：3 个 key 返回 200，2 个 key 返回 404
+- **When** 请求完成
+- **Then** 页面状态为 `partial-ready`：200 的 key 显示实际值，404 的 key 使用 `ModuleConfigContribution.defaultValue`；StatusBar 仍为 green-dot + "设置已自动保存"；用户可正常交互
+
+---
+
+### Requirement: REQ-SETTINGS-ERR-01 — PUT 失败错误边界
+
+PUT `/api/v1/config/{key}` 失败分两类：(1) 400 `invalid_json` → 控件值回弹 + TextInput 红框 + 下方 `text-[11px] text-[#EF4444]` 错误提示（Toggle/Dropdown 由系统生成 JSON，400 出现时为异常）；(2) 5xx 或网络错误 → 控件回弹 + StatusBar 红字 "保存失败: {msg}"，2s 后恢复常态。
+
+#### Scenario: TextInput 400 红框提示
+
+- **Given** 配置项 `storage.model_dir` 当前值为 `"D:\\Models"`
+- **When** 用户输入非法字符触发 PUT 返回 400 `{"error":"invalid_json","detail":"unexpected token"}`
+- **Then** TextInput 边框变为 `border-[#EF4444]`；下方出现 `text-[11px] text-[#EF4444]` "值格式无效: unexpected token"；输入框 focus 自动选中文本；值回弹至 `"D:\\Models"`
+
+#### Scenario: 5xx 网络错误红字 StatusBar
+
+- **Given** Dropdown 当前显示 "ComfyUI"
+- **When** `PUT /api/v1/config/agent.default_provider` 返回 502
+- **Then** Dropdown 回弹至原值；StatusBar 显示 `text-[#EF4444]` "保存失败: 网络错误"，持续 2s 后恢复 "设置已自动保存"
+
+---
+
+### Requirement: REQ-SETTINGS-ERR-02 — 跨标签页 storage event 4 边界处理
+
+`useAppConfigStore.onStorageEvent(event)` 必须按以下 4 边界分类处理：(a) `event.newValue === null`（localStorage.removeItem 触发）→ 忽略；(b) `newValue` 非合法 JSON → `try/catch JSON.parse` 静默忽略，不打日志；(c) 解析后 `parsed.key` 不在 `ModuleConfigContribution` 注册表中 → 忽略；(d) 正常 → `queryClient.invalidateQueries(["config", key])` + refetch + UI 更新 + StatusBar "已在其他标签页更新"。
+
+#### Scenario: 正常同步触发 refetch
+
+- **Given** 标签页 A 和 B 均打开 Settings
+- **When** 标签页 A 调用 `setConfig("agent.default_model", "gpt-4o")` 成功后写入 `localStorage.setItem("config-sync-signal", JSON.stringify({key:"agent.default_model", value:"\"gpt-4o\"", ts:1721000000000}))`
+- **Then** 标签页 B 在 500ms 内 `storage` event 触发 → 解析合法 JSON → key 匹配 → `invalidateQueries` + refetch → Dropdown 值更新为 "gpt-4o" → 黄色边框闪烁 300ms
+
+#### Scenario: null newValue 静默忽略
+
+- **Given** 标签页 B 已打开 Settings
+- **When** 同源其他脚本调用 `localStorage.removeItem("config-sync-signal")` 触发 `storage` event，`event.newValue === null`
+- **Then** `useAppConfigStore.onStorageEvent` 立即 return，不调用 invalidateQueries，无 UI 变化，无控制台日志
+
+#### Scenario: 非法 JSON 静默忽略
+
+- **Given** 标签页 B 已打开 Settings
 - **When** `storage` event `event.newValue === "\"{broken json\""`
-- **Then** `JSON.parse` æŠ›å‡ºå¼‚å¸¸è¢«æ•èŽ·ï¼Œå‡½æ•° returnï¼Œæ—  UI å˜åŒ–ï¼Œæ—  `console.error` è¾“å‡º
+- **Then** `JSON.parse` 抛出异常被捕获，函数 return，无 UI 变化，无 `console.error` 输出
 
-#### Scenario: key ä¸åŒ¹é…é™é»˜å¿½ç•¥
+#### Scenario: key 不匹配静默忽略
 
-- **Given** æ ‡ç­¾é¡µ B å·²æ‰“å¼€ Settingsï¼Œ`ModuleConfigContribution` æœªæ³¨å†Œ `"other-app.foo"`
+- **Given** 标签页 B 已打开 Settings，`ModuleConfigContribution` 未注册 `"other-app.foo"`
 - **When** `storage` event `event.newValue === '{"key":"other-app.foo","value":"\"bar\""}'`
-- **Then** è§£æžæˆåŠŸä½† `key` ä¸åœ¨æ³¨å†Œè¡¨ä¸­ï¼Œå‡½æ•° returnï¼Œæ—  UI å˜åŒ–ï¼Œæ— æŽ§åˆ¶å°æ—¥å¿—
+- **Then** 解析成功但 `key` 不在注册表中，函数 return，无 UI 变化，无控制台日志
 
 ---
 
-### Requirement: REQ-SETTINGS-ERR-03 â€” bulk äº‹åŠ¡å›žæ»šé”™è¯¯
+### Requirement: REQ-SETTINGS-ERR-03 — bulk 事务回滚错误
 
-`POST /api/v1/config/bulk` åŽç«¯æ£€æµ‹åˆ°ä»»ä¸€ `value` éžæ³• JSON â†’ äº‹åŠ¡å›žæ»šï¼Œ0 æ¡å†™å…¥ï¼Œè¿”å›ž 400ã€‚å‰ç«¯å¤„ç†ï¼šæ˜¾ç¤ºé”™è¯¯æ¨ªå¹… "æ‰¹é‡ä¿å­˜å¤±è´¥: {detail}"ï¼Œæ‰€æœ‰å—å½±å“çš„æŽ§ä»¶ä¿æŒåŽŸå€¼ï¼Œç”¨æˆ·å¯é€æ¡ä¿®æ­£åŽé‡è¯•ã€‚
+`POST /api/v1/config/bulk` 后端检测到任一 `value` 非法 JSON → 事务回滚，0 条写入，返回 400。前端处理：显示错误横幅 "批量保存失败: {detail}"，所有受影响的控件保持原值，用户可逐条修正后重试。
 
-#### Scenario: bulk éƒ¨åˆ†éžæ³•è§¦å‘å…¨éƒ¨å›žæ»š
+#### Scenario: bulk 部分非法触发全部回滚
 
-- **Given** `system_settings` è¡¨ä¸ºç©º
+- **Given** `system_settings` 表为空
 - **When** `POST /api/v1/config/bulk` body `{"items":[{"key":"a","value":"\"1\""},{"key":"b","value":"{invalid}"},{"key":"c","value":"\"3\""}]}`
-- **Then** è¿”å›ž 400 `{"error":"invalid_json","detail":"items[1].value: ..."}`ï¼›æ•°æ®åº“ 0 æ¡å†™å…¥ï¼›å‰ç«¯å±•ç¤ºé”™è¯¯æ¨ªå¹… "æ‰¹é‡ä¿å­˜å¤±è´¥: items[1].value: ..."ï¼Œä¸ä¿®æ”¹ä»»ä½• store ç¼“å­˜
+- **Then** 返回 400 `{"error":"invalid_json","detail":"items[1].value: ..."}`；数据库 0 条写入；前端展示错误横幅 "批量保存失败: items[1].value: ..."，不修改任何 store 缓存
 
 ---
 
-### Requirement: REQ-SETTINGS-BE-01 â€” bulk ç«¯ç‚¹äº‹åŠ¡åŽŸå­æ€§ + 200/400 å“åº”
+### Requirement: REQ-SETTINGS-BE-01 — bulk 端点事务原子性 + 200/400 响应
 
-`POST /api/v1/config/bulk` æŽ¥æ”¶ `{"items": [{key, value}]}`ï¼Œåœ¨å•ä¸ª SQLite/PostgreSQL äº‹åŠ¡ä¸­æ‰§è¡Œå…¨éƒ¨ upsertï¼›ä»»ä¸€ `value` éžåˆæ³• JSON â†’ äº‹åŠ¡å›žæ»šï¼Œè¿”å›ž 400ï¼›å…¨éƒ¨æˆåŠŸ â†’ è¿”å›ž 200 ä¸” `items` ä¸­æ¯æ¡å‡å¯åœ¨éšåŽ `GET /api/v1/config/{key}` ä¸­è¯»åˆ°ã€‚
+`POST /api/v1/config/bulk` 接收 `{"items": [{key, value}]}`，在单个 SQLite/PostgreSQL 事务中执行全部 upsert；任一 `value` 非合法 JSON → 事务回滚，返回 400；全部成功 → 返回 200 且 `items` 中每条均可在随后 `GET /api/v1/config/{key}` 中读到。
 
-#### Scenario: bulk å…¨åˆæ³•å†™å…¥ 3 æ¡
+#### Scenario: bulk 全合法写入 3 条
 
-- **Given** `system_settings` è¡¨ä¸ºç©º
+- **Given** `system_settings` 表为空
 - **When** `POST /api/v1/config/bulk` body `{"items":[{"key":"a","value":"\"1\""},{"key":"b","value":"\"2\""},{"key":"c","value":"\"3\""}]}`
-- **Then** è¿”å›ž 200ï¼Œäº‹åŠ¡æäº¤ï¼›éšåŽ `GET /api/v1/config/a` / `b` / `c` å‡è¿”å›žå¯¹åº” `{key, value}`
+- **Then** 返回 200，事务提交；随后 `GET /api/v1/config/a` / `b` / `c` 均返回对应 `{key, value}`
 
-#### Scenario: bulk ç©º items æ•°ç»„è¿”å›ž 400
+#### Scenario: bulk 空 items 数组返回 400
 
-- **Given** ä»»æ„çŠ¶æ€
+- **Given** 任意状态
 - **When** `POST /api/v1/config/bulk` body `{"items":[]}`
-- **Then** è¿”å›ž 400 `{"error":"empty_items","detail":"items must be non-empty array"}`
+- **Then** 返回 400 `{"error":"empty_items","detail":"items must be non-empty array"}`
 
 ---
 
-### Requirement: REQ-SETTINGS-BE-02 â€” DELETE ç«¯ç‚¹å¹‚ç­‰æ€§
+### Requirement: REQ-SETTINGS-BE-02 — DELETE 端点幂等性
 
-`DELETE /api/v1/config/{key}` åœ¨ key ä¸å­˜åœ¨æ—¶ä»è¿”å›ž 200ï¼Œä¸æŠ› 404ï¼ˆå¹‚ç­‰è¯­ä¹‰ï¼‰ï¼Œä¾¿äºŽå‰ç«¯è°ƒç”¨æ–¹æ— éœ€å…ˆ GET åˆ¤æ–­å­˜åœ¨æ€§ã€‚
+`DELETE /api/v1/config/{key}` 在 key 不存在时仍返回 200，不抛 404（幂等语义），便于前端调用方无需先 GET 判断存在性。
 
-#### Scenario: DELETE ä¸å­˜åœ¨çš„ key ä»è¿”å›ž 200
+#### Scenario: DELETE 不存在的 key 仍返回 200
 
-- **Given** `system_settings` è¡¨æ—  `no.such.key`
+- **Given** `system_settings` 表无 `no.such.key`
 - **When** `DELETE /api/v1/config/no.such.key`
-- **Then** è¿”å›ž 200ï¼Œå“åº”ä½“ `{"deleted": false}` æˆ–ç©ºå¯¹è±¡ï¼Œæ•°æ®åº“æ— å˜åŒ–
+- **Then** 返回 200，响应体 `{"deleted": false}` 或空对象，数据库无变化
 
-#### Scenario: DELETE å­˜åœ¨çš„ key è¿”å›ž 200 ä¸” key æ¶ˆå¤±
+#### Scenario: DELETE 存在的 key 返回 200 且 key 消失
 
-- **Given** `system_settings` è¡¨å­˜åœ¨ `ui.theme = "\"dark\""`
+- **Given** `system_settings` 表存在 `ui.theme = "\"dark\""`
 - **When** `DELETE /api/v1/config/ui.theme`
-- **Then** è¿”å›ž 200 `{"deleted": true}`ï¼›éšåŽ `GET /api/v1/config/ui.theme` è¿”å›ž 404 `{"error":"not_found"}`
+- **Then** 返回 200 `{"deleted": true}`；随后 `GET /api/v1/config/ui.theme` 返回 404 `{"error":"not_found"}`
 
 ---
 
-### Requirement: REQ-SETTINGS-CFG-01 â€” 12 åˆ†ç±»æ³¨å†Œè¡¨ä¸Žé»˜è®¤é…ç½®é”®
+### Requirement: REQ-SETTINGS-CFG-01 — 12 分类注册表与默认配置键
 
-`ModuleConfigContribution` æ³¨å†Œ 12 ä¸ªåˆ†ç±»ï¼ˆgeneral/appearance/storage/ai-services/task-queue/plugins/models/notifications/shortcuts/security/diagnostics/aboutï¼‰ï¼Œæ¯ä¸ªåˆ†ç±»åŒ…å«è‹¥å¹² `SettingsItemDef`ã€‚ä»¥ä¸‹é”®ä¸ºåŽŸåž‹å·²æ˜¾å¼åˆ—ä¸¾çš„é…ç½®é”®ï¼Œå¿…é¡»åœ¨ `system_settings` è¡¨ä¸­æ”¯æŒï¼š
+`ModuleConfigContribution` 注册 12 个分类（general/appearance/storage/ai-services/task-queue/plugins/models/notifications/shortcuts/security/diagnostics/about），每个分类包含若干 `SettingsItemDef`。以下键为原型已显式列举的配置键，必须在 `system_settings` 表中支持：
 
-| Category | Key | controlType | é»˜è®¤å€¼ | çº¦æŸ |
+| Category | Key | controlType | 默认值 | 约束 |
 |----------|-----|-------------|-------|------|
-| general | `app.auto_update` | toggle | `true` | â€” |
-| general | `app.language` | dropdown | `"zh-CN"` | é€‰é¡¹: `zh-CN` / `en-US` |
-| general | `ui.theme` | segmented | `"dark"` | é€‰é¡¹: `dark` / `light` / `system` |
-| general | `app.auto_start` | toggle | `false` | â€” |
-| general | `window.default_size` | dropdown | `"1280x800"` | é€‰é¡¹: `1280x800` / `1440x900` / `1920x1080` |
-| general | `window.remember_position` | toggle | `true` | â€” |
-| general | `window.minimize_to_tray` | toggle | `true` | â€” |
-| ai-services | `agent.default_provider` | dropdown | `"comfyui"` | é€‰é¡¹ç”± `ai_service_configs.refresh_providers` è¿”å›ž |
-| ai-services | `agent.api_timeout` | stepper | `30` | min=5, max=120, step=5, unit="ç§’" |
+| general | `app.auto_update` | toggle | `true` | — |
+| general | `app.language` | dropdown | `"zh-CN"` | 选项: `zh-CN` / `en-US` |
+| general | `ui.theme` | segmented | `"dark"` | 选项: `dark` / `light` / `system` |
+| general | `app.auto_start` | toggle | `false` | — |
+| general | `window.default_size` | dropdown | `"1280x800"` | 选项: `1280x800` / `1440x900` / `1920x1080` |
+| general | `window.remember_position` | toggle | `true` | — |
+| general | `window.minimize_to_tray` | toggle | `true` | — |
+| ai-services | `agent.default_provider` | dropdown | `"comfyui"` | 选项由 `ai_service_configs.refresh_providers` 返回 |
+| ai-services | `agent.api_timeout` | stepper | `30` | min=5, max=120, step=5, unit="秒" |
 | ai-services | `agent.concurrency` | stepper | `3` | min=1, max=10, step=1 |
-| ai-services | `agent.failover` | toggle | `true` | â€” |
-| storage | `storage.model_dir` | text+browse | `"D:\\Models"` | Windows è·¯å¾„ |
-| storage | `storage.asset_dir` | text+browse | `"D:\\ç´ æåº“"` | Windows è·¯å¾„ |
-| storage | `storage.scan_interval` | dropdown | `"5min"` | é€‰é¡¹: `1min` / `5min` / `15min` / `1hour` / `disabled` |
+| ai-services | `agent.failover` | toggle | `true` | — |
+| storage | `storage.model_dir` | text+browse | `"D:\\Models"` | Windows 路径 |
+| storage | `storage.asset_dir` | text+browse | `"D:\\素材库"` | Windows 路径 |
+| storage | `storage.scan_interval` | dropdown | `"5min"` | 选项: `1min` / `5min` / `15min` / `1hour` / `disabled` |
 | storage | `storage.disk_warning_threshold` | stepper | `90` | min=50, max=99, step=1, unit="%" |
 | task-queue | `task_queue.max_parallel` | stepper | `3` | min=1, max=20, step=1 |
-| task-queue | `task_queue.auto_retry` | toggle | `true` | â€” |
-| task-queue | `task_queue.notify_on_complete` | toggle | `true` | â€” |
-| task-queue | `task_queue.cleanup_after` | dropdown | `"7d"` | é€‰é¡¹: `1d` / `7d` / `30d` / `never` |
-| diagnostics | `diagnostics.log_level` | dropdown | `"INFO"` | é€‰é¡¹: `DEBUG` / `INFO` / `WARN` / `ERROR` |
+| task-queue | `task_queue.auto_retry` | toggle | `true` | — |
+| task-queue | `task_queue.notify_on_complete` | toggle | `true` | — |
+| task-queue | `task_queue.cleanup_after` | dropdown | `"7d"` | 选项: `1d` / `7d` / `30d` / `never` |
+| diagnostics | `diagnostics.log_level` | dropdown | `"INFO"` | 选项: `DEBUG` / `INFO` / `WARN` / `ERROR` |
 | diagnostics | `diagnostics.log_max_size` | stepper | `10` | min=1, max=100, step=1, unit="MB" |
-| diagnostics | `diagnostics.perf_monitor` | toggle | `false` | â€” |
+| diagnostics | `diagnostics.perf_monitor` | toggle | `false` | — |
 
-#### Scenario: å¯åŠ¨æ—¶åˆå§‹åŒ–æ‰€æœ‰ key é»˜è®¤å€¼
+#### Scenario: 启动时初始化所有 key 默认值
 
-- **Given** åŽç«¯ `system_settings` è¡¨ä¸ºç©º
-- **When** `useAppConfigStore.initConfig()` å¹¶è¡Œè¯·æ±‚ä¸Šè¿° 22 ä¸ª key å…¨éƒ¨è¿”å›ž 404
-- **Then** store ç¼“å­˜æ¯ä¸ª key ä¸ºä¸Šè¡¨ `é»˜è®¤å€¼` åˆ—å¯¹åº” JSON å­—ç¬¦ä¸²ï¼ˆå¦‚ `app.auto_update` â†’ `"true"`ï¼Œ`storage.model_dir` â†’ `"\"D:\\\\Models\""`ï¼‰ï¼ŒUI æ¸²æŸ“å„æŽ§ä»¶å¯¹åº”é»˜è®¤æ€
+- **Given** 后端 `system_settings` 表为空
+- **When** `useAppConfigStore.initConfig()` 并行请求上述 22 个 key 全部返回 404
+- **Then** store 缓存每个 key 为上表 `默认值` 列对应 JSON 字符串（如 `app.auto_update` → `"true"`，`storage.model_dir` → `"\"D:\\\\Models\""`），UI 渲染各控件对应默认态
 
-#### Scenario: Dropdown é€‰é¡¹åŠ¨æ€åŠ è½½ï¼ˆagent.default_providerï¼‰
+#### Scenario: Dropdown 选项动态加载（agent.default_provider）
 
-- **Given** `agent.default_provider` å·²é…ç½®ä¸º `"comfyui"`
-- **When** æ¸²æŸ“è¯¥ Dropdown æŽ§ä»¶æ—¶
-- **Then** è§¦å‘ `GET /api/v1/ai-services/providers` èŽ·å–å½“å‰å¯ç”¨ provider åˆ—è¡¨ä½œä¸º optionsï¼›è‹¥è¿”å›žä¸ºç©ºæ•°ç»„ï¼ŒDropdown å±•å¼€æ˜¾ç¤º `text-xs text-muted-foreground px-3 py-2` "æš‚æ— å¯ç”¨é€‰é¡¹"
+- **Given** `agent.default_provider` 已配置为 `"comfyui"`
+- **When** 渲染该 Dropdown 控件时
+- **Then** 触发 `GET /api/v1/ai-services/providers` 获取当前可用 provider 列表作为 options；若返回为空数组，Dropdown 展开显示 `text-xs text-muted-foreground px-3 py-2` "暂无可用选项"
 
-#### Scenario: Stepper è¾¹ç•Œå€¼ä¸è§¦å‘ PUT
+#### Scenario: Stepper 边界值不触发 PUT
 
-- **Given** `task_queue.max_parallel` å½“å‰å€¼ä¸º `20`ï¼ˆå·²è¾¾ `max`ï¼‰
-- **When** ç”¨æˆ·ç‚¹å‡» `[+]` æŒ‰é’®
-- **Then** æŒ‰é’® `disabled` ä¸” `cursor-not-allowed`ï¼Œä¸è§¦å‘ PUTï¼Œ`configMap["task_queue.max_parallel"]` ä¸å˜
-
----
-
-### Requirement: REQ-SETTINGS-CFG-02 â€” é‡ç½®é»˜è®¤ + å¯¼å‡ºé…ç½®
-
-Settings é¡µé¢ footer æä¾›ä¸¤ä¸ªå…¨å±€æ“ä½œï¼š(1) "é‡ç½®é»˜è®¤" æŒ‰é’® â†’ è°ƒç”¨ `POST /api/v1/config/bulk` ç”¨ä¸Šè¡¨é»˜è®¤å€¼è¦†ç›–æ‰€æœ‰ keyï¼›(2) "å¯¼å‡ºé…ç½®" æŒ‰é’® â†’ ç”Ÿæˆ JSON æ–‡ä»¶ä¸‹è½½ï¼Œå†…å®¹ä¸ºå½“å‰ store ä¸­æ‰€æœ‰ `configMap` åºåˆ—åŒ–ç»“æžœã€‚
-
-#### Scenario: é‡ç½®é»˜è®¤æ¢å¤å‡ºåŽ‚å€¼
-
-- **Given** ç”¨æˆ·å·²å°† `ui.theme` æ”¹ä¸º `"light"`ã€`agent.concurrency` æ”¹ä¸º `8`
-- **When** ç”¨æˆ·ç‚¹å‡» footer "é‡ç½®é»˜è®¤" æŒ‰é’®å¹¶ç¡®è®¤
-- **Then** è§¦å‘ `POST /api/v1/config/bulk` body å«ä¸Šè¡¨å…¨éƒ¨ 22 æ¡é»˜è®¤å€¼ï¼›äº‹åŠ¡æäº¤åŽ `invalidateQueries` æ‰€æœ‰ keyï¼›UI æ¢å¤é»˜è®¤å€¼ï¼ˆ`ui.theme="dark"`ã€`agent.concurrency=3`ï¼‰
-
-#### Scenario: å¯¼å‡ºé…ç½®ç”Ÿæˆ JSON æ–‡ä»¶
-
-- **Given** å½“å‰ store `configMap` å« 22 æ¡é”®å€¼å¯¹
-- **When** ç”¨æˆ·ç‚¹å‡» footer "å¯¼å‡ºé…ç½®" æŒ‰é’®
-- **Then** æµè§ˆå™¨è§¦å‘ä¸‹è½½ `aigc-settings-{YYYYMMDD-HHmmss}.json`ï¼Œæ–‡ä»¶å†…å®¹ä¸º `JSON.stringify(Object.fromEntries(configMap), null, 2)`
+- **Given** `task_queue.max_parallel` 当前值为 `20`（已达 `max`）
+- **When** 用户点击 `[+]` 按钮
+- **Then** 按钮 `disabled` 且 `cursor-not-allowed`，不触发 PUT，`configMap["task_queue.max_parallel"]` 不变
 
 ---
 
-### Requirement: REQ-SETTINGS-SH-01 â€” é”®ç›˜å¿«æ·é”®
+### Requirement: REQ-SETTINGS-CFG-02 — 重置默认 + 导出配置
 
-`SystemSettingsPage` æ”¯æŒä»¥ä¸‹é”®ç›˜å¿«æ·é”®ï¼š
+Settings 页面 footer 提供两个全局操作：(1) "重置默认" 按钮 → 调用 `POST /api/v1/config/bulk` 用上表默认值覆盖所有 key；(2) "导出配置" 按钮 → 生成 JSON 文件下载，内容为当前 store 中所有 `configMap` 序列化结果。
 
-| å¿«æ·é”® | ä½œç”¨åŸŸ | è¡Œä¸º |
+#### Scenario: 重置默认恢复出厂值
+
+- **Given** 用户已将 `ui.theme` 改为 `"light"`、`agent.concurrency` 改为 `8`
+- **When** 用户点击 footer "重置默认" 按钮并确认
+- **Then** 触发 `POST /api/v1/config/bulk` body 含上表全部 22 条默认值；事务提交后 `invalidateQueries` 所有 key；UI 恢复默认值（`ui.theme="dark"`、`agent.concurrency=3`）
+
+#### Scenario: 导出配置生成 JSON 文件
+
+- **Given** 当前 store `configMap` 含 22 条键值对
+- **When** 用户点击 footer "导出配置" 按钮
+- **Then** 浏览器触发下载 `aigc-settings-{YYYYMMDD-HHmmss}.json`，文件内容为 `JSON.stringify(Object.fromEntries(configMap), null, 2)`
+
+---
+
+### Requirement: REQ-SETTINGS-SH-01 — 键盘快捷键
+
+`SystemSettingsPage` 支持以下键盘快捷键：
+
+| 快捷键 | 作用域 | 行为 |
 |--------|--------|------|
-| `â†‘` / `â†“` | CategoryNav focus | åœ¨åˆ†ç±»åˆ—è¡¨ä¸­ä¸Šä¸‹å¯¼èˆªï¼Œé«˜äº®é¡¹åˆ‡æ¢ |
-| `Enter` | CategoryNav focus | é€‰ä¸­å½“å‰é«˜äº®åˆ†ç±»ï¼Œè§¦å‘ SettingsContent é‡æ¸²æŸ“ |
-| `Esc` | CategorySearch focus | æ¸…ç©ºæœç´¢æ¡†å†…å®¹ |
-| `Ctrl+S` / `âŒ˜S` | SettingsContent focus | `preventDefault` + ä¸è§¦å‘æµè§ˆå™¨ä¿å­˜å¯¹è¯æ¡†ï¼ˆè‡ªåŠ¨ä¿å­˜å·²ç”Ÿæ•ˆï¼‰ |
+| `↑` / `↓` | CategoryNav focus | 在分类列表中上下导航，高亮项切换 |
+| `Enter` | CategoryNav focus | 选中当前高亮分类，触发 SettingsContent 重渲染 |
+| `Esc` | CategorySearch focus | 清空搜索框内容 |
+| `Ctrl+S` / `⌘S` | SettingsContent focus | `preventDefault` + 不触发浏览器保存对话框（自动保存已生效） |
 
-#### Scenario: â†‘â†“ é”®ç›˜å¯¼èˆªåˆ†ç±»
+#### Scenario: ↑↓ 键盘导航分类
 
-- **Given** CategoryNav å½“å‰ active åˆ†ç±»ä¸º "é€šç”¨"ï¼ˆç´¢å¼• 0ï¼‰
-- **When** ç”¨æˆ·æŒ‰ `â†“` é”® 2 æ¬¡
-- **Then** active åˆ†ç±»åˆ‡æ¢è‡³ "AI æœåŠ¡"ï¼ˆç´¢å¼• 3ï¼‰ï¼Œå·¦ä¾§ primary ç«–æ¡è·Ÿéšç§»åŠ¨ï¼›SettingsContent é‡æ¸²æŸ“å±•ç¤º AI æœåŠ¡ section
+- **Given** CategoryNav 当前 active 分类为 "通用"（索引 0）
+- **When** 用户按 `↓` 键 2 次
+- **Then** active 分类切换至 "AI 服务"（索引 3），左侧 primary 竖条跟随移动；SettingsContent 重渲染展示 AI 服务 section
 
-#### Scenario: Esc æ¸…ç©ºæœç´¢æ¡†
+#### Scenario: Esc 清空搜索框
 
-- **Given** CategorySearch è¾“å…¥æ¡†æœ‰ focus ä¸”å†…å®¹ä¸º "agent"
-- **When** ç”¨æˆ·æŒ‰ `Esc` é”®
-- **Then** æœç´¢æ¡†å†…å®¹æ¸…ç©ºï¼Œåˆ†ç±»åˆ—è¡¨æ¢å¤æ˜¾ç¤ºå…¨éƒ¨ 12 é¡¹ï¼Œ"é€šç”¨" ä¿æŒ active
+- **Given** CategorySearch 输入框有 focus 且内容为 "agent"
+- **When** 用户按 `Esc` 键
+- **Then** 搜索框内容清空，分类列表恢复显示全部 12 项，"通用" 保持 active
 
-#### Scenario: Ctrl+S ä¸å¼¹å‡ºæµè§ˆå™¨ä¿å­˜å¯¹è¯æ¡†
+#### Scenario: Ctrl+S 不弹出浏览器保存对话框
 
-- **Given** SettingsContent ä»»æ„æŽ§ä»¶èŽ·å¾— focus
-- **When** ç”¨æˆ·æŒ‰ `Ctrl+S`ï¼ˆmacOS `âŒ˜S`ï¼‰
-- **Then** `event.preventDefault()` é˜»æ­¢æµè§ˆå™¨é»˜è®¤ä¿å­˜è¡Œä¸ºï¼Œä¸å¼¹å‡ºä¿å­˜å¯¹è¯æ¡†ï¼Œæ— ä»»ä½•å‰¯ä½œç”¨
+- **Given** SettingsContent 任意控件获得 focus
+- **When** 用户按 `Ctrl+S`（macOS `⌘S`）
+- **Then** `event.preventDefault()` 阻止浏览器默认保存行为，不弹出保存对话框，无任何副作用
 
 ---
 
-### Requirement: REQ-SETTINGS-SOURCE-01 â€” è§†è§‰è¯æ®ç›®å½• + é‡æ¸²æŸ“ä¼ æ’­ < 100ms
+### Requirement: REQ-SETTINGS-SOURCE-01 — 视觉证据目录 + 重渲染传播 < 100ms
 
-æ‰€æœ‰ Settings ç›¸å…³è§†è§‰è¯æ®ï¼ˆæˆªå›¾ï¼‰è½ç›˜åˆ° `docs/verifications/settings/` ç›®å½•ï¼›é…ç½®å˜æ›´ï¼ˆPUTï¼‰æˆåŠŸåŽï¼Œreact-query invalidate + refetch + æŽ§ä»¶ UI é‡æ¸²æŸ“ æ€»ä¼ æ’­å»¶è¿Ÿ < 100msï¼ˆP95ï¼‰ã€‚
+所有 Settings 相关视觉证据（截图）落盘到 `docs/verifications/settings/` 目录；配置变更（PUT）成功后，react-query invalidate + refetch + 控件 UI 重渲染 总传播延迟 < 100ms（P95）。
 
-#### Scenario: PUT æˆåŠŸåŽ 100ms å†… UI åæ˜ 
+#### Scenario: PUT 成功后 100ms 内 UI 反映
 
-- **Given** Toggle å½“å‰æ˜¾ç¤º `false`
-- **When** `PUT /api/v1/config/agent.failover` body `{"value":"true"}` åœ¨ t=0 è¿”å›ž 200
-- **Then** åœ¨ t=100ms å†… Toggle dot ä½ç½®å·²å®Œæˆåˆ‡æ¢ï¼ˆ`right-0.5`ï¼‰ã€å®¹å™¨èƒŒæ™¯å˜ `bg-primary`ã€StatusBar æ–‡æœ¬æ¢å¤ "è®¾ç½®å·²è‡ªåŠ¨ä¿å­˜"
+- **Given** Toggle 当前显示 `false`
+- **When** `PUT /api/v1/config/agent.failover` body `{"value":"true"}` 在 t=0 返回 200
+- **Then** 在 t=100ms 内 Toggle dot 位置已完成切换（`right-0.5`）、容器背景变 `bg-primary`、StatusBar 文本恢复 "设置已自动保存"
 
-#### Scenario: è§†è§‰è¯æ® PNG è½ç›˜åˆ° docs/verifications/settings/
+#### Scenario: 视觉证据 PNG 落盘到 docs/verifications/settings/
 
-- **Given** Settings é¡µé¢å·²å®žçŽ°ä¸”éªŒæ”¶é˜¶æ®µéœ€æä¾›æˆªå›¾
-- **When** é€šè¿‡ Chrome headless `--screenshot` æŠ“å– default / hover / active / empty-search / error-backend äº”æ€
-- **Then** è¾“å‡º PNG æ–‡ä»¶ä½äºŽ `docs/verifications/settings/{YYYY-MM-DD}-{state}.png`ï¼Œæ–‡ä»¶æ»¡è¶³ PNG magicï¼ˆå‰ 8 å­—èŠ‚ `b'\x89PNG\r\n\x1a\n'`ï¼‰+ å¤§å° â‰¥ 5000 bytes + ä¿®æ”¹æ—¶é—´åœ¨æœ€è¿‘ 7 å¤©å†…
+- **Given** Settings 页面已实现且验收阶段需提供截图
+- **When** 通过 Chrome headless `--screenshot` 抓取 default / hover / active / empty-search / error-backend 五态
+- **Then** 输出 PNG 文件位于 `docs/verifications/settings/{YYYY-MM-DD}-{state}.png`，文件满足 PNG magic（前 8 字节 `b'\x89PNG\r\n\x1a\n'`）+ 大小 ≥ 5000 bytes + 修改时间在最近 7 天内
 
 ---
 
 ## Invariants
 
-- **INV-SET-01**: ä»»ä½• PUT è¯·æ±‚ `value` å¿…é¡»æ˜¯åˆæ³• JSON å­—ç¬¦ä¸²ï¼Œå¦åˆ™è¿”å›ž 400
-- **INV-SET-02**: agent LLM é»˜è®¤é¡¹ä¿®æ”¹åŽï¼Œagent é‡è¿žæ—¶è‡ªåŠ¨ç”Ÿæ•ˆï¼ˆæ— éœ€é‡å¯ Python sidecarï¼‰ï¼Œä¸”ä¸ç›´æŽ¥è¯»å– `ai_service_keys` è¡¨ï¼ˆä¸Ž Key æ± è§£è€¦ï¼‰
-- **INV-SET-03**: `POST /api/v1/config/bulk` å¿…é¡»æ˜¯åŽŸå­äº‹åŠ¡â€”â€”å…¨éƒ¨æˆåŠŸæˆ–å…¨éƒ¨å›žæ»šï¼Œä¸å…è®¸éƒ¨åˆ†å†™å…¥
-- **INV-SET-04**: `system_settings` è¡¨çš„ä¸»é”®æ˜¯ `key`ï¼ˆTEXT UNIQUEï¼‰ï¼Œä¸å…è®¸é‡å¤ keyï¼ŒPUT è‡ªåŠ¨ upsert
+- **INV-SET-01**: 任何 PUT 请求 `value` 必须是合法 JSON 字符串，否则返回 400
+- **INV-SET-02**: agent LLM 默认项修改后，agent 重连时自动生效（无需重启 Python sidecar），且不直接读取 `ai_service_keys` 表（与 Key 池解耦）
+- **INV-SET-03**: `POST /api/v1/config/bulk` 必须是原子事务——全部成功或全部回滚，不允许部分写入
+- **INV-SET-04**: `system_settings` 表的主键是 `key`（TEXT UNIQUE），不允许重复 key，PUT 自动 upsert
 
 ---
 
 ## Acceptance
 
-1. **CRUD ç«¯ç‚¹é¦–è½®é€šè¿‡**: `GET/PUT/DELETE /api/v1/config/{key}` å’Œ `POST /api/v1/config/bulk` å…¨éƒ¨ 4 ä¸ªç«¯ç‚¹åœ¨ curl éªŒè¯ä¸­è¿”å›žæ­£ç¡® HTTP çŠ¶æ€ç å’Œ JSON bodyï¼ˆ404 / 400 / 200 å…¨è¦†ç›–ï¼‰
-2. **reload ä¸ä¸¢**: é€šè¿‡ Settings UI ä¿®æ”¹ä»»æ„é…ç½®é¡¹ â†’ ç¡¬åˆ·æ–°ï¼ˆF5ï¼‰â†’ å€¼ä¿æŒä¸å˜ï¼ˆæ¥æºä¸º system_settings è¡¨ï¼Œéž localStorageï¼‰
-3. **è·¨æ ‡ç­¾é¡µåŒæ­¥ â‰¤ 500ms**: ä¸¤ä¸ªæµè§ˆå™¨æ ‡ç­¾é¡µåŒæ—¶æ‰“å¼€ Settings â†’ æ ‡ç­¾é¡µ A ä¿®æ”¹ â†’ æ ‡ç­¾é¡µ B åœ¨ 500ms å†… UI è‡ªåŠ¨æ›´æ–°ä¸ºæ–°å€¼
-4. **agent é‡è¿žç”Ÿæ•ˆ**: ä¿®æ”¹ `agent.default_model` â†’ agent æ‰§è¡Œ reconnectï¼ˆæ— éœ€é‡å¯ Python sidecarï¼‰â†’ agent ä½¿ç”¨æ–° model åå‘èµ· LLM è¯·æ±‚
+1. **CRUD 端点首轮通过**: `GET/PUT/DELETE /api/v1/config/{key}` 和 `POST /api/v1/config/bulk` 全部 4 个端点在 curl 验证中返回正确 HTTP 状态码和 JSON body（404 / 400 / 200 全覆盖）
+2. **reload 不丢**: 通过 Settings UI 修改任意配置项 → 硬刷新（F5）→ 值保持不变（来源为 system_settings 表，非 localStorage）
+3. **跨标签页同步 ≤ 500ms**: 两个浏览器标签页同时打开 Settings → 标签页 A 修改 → 标签页 B 在 500ms 内 UI 自动更新为新值
+4. **agent 重连生效**: 修改 `agent.default_model` → agent 执行 reconnect（无需重启 Python sidecar）→ agent 使用新 model 名发起 LLM 请求
 
 ---
 
 ## Closure Checklist
 
-> æ¥æº: define.md Â§Closure
+> 来源: define.md §Closure
 
-| # | äº§å‡ºç‰© | ç±»åž‹ | çŠ¶æ€ |
+| # | 产出物 | 类型 | 状态 |
 |---|--------|------|------|
-| 1 | `backend/src/modules/settings/routes.rs` | æºç  | âœ… |
-| 2 | `backend/src/modules/settings/services.rs` | æºç  | âœ… |
-| 3 | `backend/src/modules/settings/types.rs` | æºç  | âœ… |
-| 4 | `frontend/src/pages/SystemSettingsPage.tsx` | æºç  | âœ… |
-| 5 | `frontend/src/stores/useAppConfigStore.ts`ï¼ˆä¿®æ”¹ï¼‰ | æºç  | âœ… |
-| 6 | 4 REST endpoint å¥‘çº¦éªŒè¯ | æµ‹è¯• | âœ… |
-| 7 | system_settings è¡¨ï¼ˆmigration 012ï¼Œå·²å­˜åœ¨ï¼‰ | DB | âœ… |
-| 8 | éªŒæ”¶é€šè¿‡ï¼šè®¾ç½®å˜æ›´ live ç”Ÿæ•ˆ + reload ä¸ä¸¢ + è·¨æ ‡ç­¾é¡µåŒæ­¥ | éªŒæ”¶ | âœ… |
+| 1 | `backend/src/modules/settings/routes.rs` | 源码 | ✅ |
+| 2 | `backend/src/modules/settings/services.rs` | 源码 | ✅ |
+| 3 | `backend/src/modules/settings/types.rs` | 源码 | ✅ |
+| 4 | `frontend/src/pages/SystemSettingsPage.tsx` | 源码 | ✅ |
+| 5 | `frontend/src/stores/useAppConfigStore.ts`（修改） | 源码 | ✅ |
+| 6 | 4 REST endpoint 契约验证 | 测试 | ✅ |
+| 7 | system_settings 表（migration 012，已存在） | DB | ✅ |
+| 8 | 验收通过：设置变更 live 生效 + reload 不丢 + 跨标签页同步 | 验收 | ✅ |
 
 ---
 
 ## E2E Checklist
 
-- [x] **Playwright: å•é¡µ CRUD é—­çŽ¯** â€” æ‰“å¼€ Settings â†’ ä¿®æ”¹ `agent.default_model` â†’ ç¡®è®¤ UI å±•ç¤ºæ–°å€¼ â†’ F5 reload â†’ ç¡®è®¤å€¼ä¸å˜
-- [x] **Playwright: è·¨æ ‡ç­¾é¡µåŒæ­¥** â€” ä¸¤ä¸ª tab æ‰“å¼€ Settings â†’ tab A ä¿®æ”¹ `ui.theme` â†’ tab B çš„ UI åœ¨ 500ms å†…è‡ªåŠ¨æ›´æ–°
-- [x] **Playwright: bulk å†™å…¥ + äº‹åŠ¡å›žæ»š** â€” `POST /api/v1/config/bulk` å« 3 æ¡åˆæ³•é…ç½® â†’ éªŒè¯ 3 æ¡å…¨éƒ¨å¯ GETï¼›å†å‘ä¸€æ¡å«éžæ³• JSON çš„ bulk â†’ éªŒè¯ 0 æ¡å†™å…¥ï¼ŒåŽŸæœ‰ 3 æ¡ä¸å—å½±å“
-- [x] **Playwright: agent é‡è¿žç”Ÿæ•ˆ** â€” ä¿®æ”¹ `agent.default_model` â†’ è§¦å‘ agent reconnectï¼ˆæˆ– disconnect/reconnectï¼‰â†’ éªŒè¯ agent ä¸‹ä¸€æ¬¡ LLM è¯·æ±‚ä½¿ç”¨æ–° model å
+- [x] **Playwright: 单页 CRUD 闭环** — 打开 Settings → 修改 `agent.default_model` → 确认 UI 展示新值 → F5 reload → 确认值不变
+- [x] **Playwright: 跨标签页同步** — 两个 tab 打开 Settings → tab A 修改 `ui.theme` → tab B 的 UI 在 500ms 内自动更新
+- [x] **Playwright: bulk 写入 + 事务回滚** — `POST /api/v1/config/bulk` 含 3 条合法配置 → 验证 3 条全部可 GET；再发一条含非法 JSON 的 bulk → 验证 0 条写入，原有 3 条不受影响
+- [x] **Playwright: agent 重连生效** — 修改 `agent.default_model` → 触发 agent reconnect（或 disconnect/reconnect）→ 验证 agent 下一次 LLM 请求使用新 model 名
 
 ---
 
-> **å®¡æ‰¹é—¨ç¦**: âœ… Spec å®Œæ•´ â€” 4 Requirements / 9 Scenarios / 4 Invariants / 4 Acceptance / 4 E2E / Closure Checklist 8 é¡¹ + ADDED Requirements 16 æ¡ / 33 Scenariosï¼ˆprototype åæŽ¨ï¼‰
+> **审批门禁**: ✅ Spec 完整 — 4 Requirements / 9 Scenarios / 4 Invariants / 4 Acceptance / 4 E2E / Closure Checklist 8 项 + ADDED Requirements 16 条 / 33 Scenarios（prototype 反推）+ §6 ADDED cross-cutting 3 Requirements / 9 Scenarios（后端业务逻辑契约）。
+
+---
+
+## 6. ADDED Requirements (后端业务逻辑契约 — 跨前端的 cross-cutting)
+
+> **追溯**: §1-§4 (REQ-1~4) 覆盖 system_settings 表 CRUD / agent LLM schema / SettingsPage 入口 / store 持久化语义；§5 (REQ-SETTINGS-*) 覆盖 UI 布局 / 状态机 / 错误边界 / 默认值键表等前端契约。
+> **本节 (REQ-SETTINGS-BE-03~05)**: 聚焦 **前端 UI 行为 → 后端持久化 / 并发约束 / 广播** 的 cross-cutting 业务逻辑层（不是 SQL migration，也不是按钮 hover 颜色），是 §1-§4 与 §5 之间的桥。
+> **来源**: §5 REQ-SETTINGS-STORE-01 提到 `staleTime=30s`、`cacheTime=5min`、`retry=1`，但**未规定 5 类控件的写防抖策略表**、未规定后端 ETag 乐观锁、未规定 agent reconnect 触发路径。本节补充这三类缺口。
+> **模块缩写**: `SETTINGS`
+
+### Requirement: REQ-SETTINGS-BE-03 — 5 类控件写防抖策略表 + write-behind 批量合并 (ADDED by 后端业务逻辑反推)
+
+> 来源: §5 REQ-SETTINGS-STORE-01 规定 store 行为但未细化"哪些控件需要 debounce、哪些不需要"；§5 REQ-SETTINGS-CFG-02 重置默认走 bulk 端点但未提及连续操作场景（用户在 5s 内连续修改 3 个 key 是否会被打散）。多 Tab/多窗口同时编辑同一 key 时，单纯依靠 PUT 也会产生覆盖风险。
+
+**5 类控件写防抖策略表**（覆盖 §5 全部 6 种 controlType + 1 个跨标签页 broadcast）：
+
+| 控件类型 / 场景 | 防抖策略 | 延迟 | 合并语义 | 触发时机 |
+|----------------|---------|------|---------|---------|
+| `toggle` / `segmented` / `dropdown` | **不防抖**（fire-and-forget PUT） | 0ms | 单 key 单请求 | 控件值变化即 PUT |
+| `stepper` 按钮级 | **不防抖**（每次点击单 PUT） | 0ms | 无 | 用户点击 [+] / [-] 即 PUT |
+| `text` / `text+browse` | **debounce 300ms** + PUT | 300ms | 仅最后一次输入 | 用户停止输入 300ms 后 PUT |
+| `button`（重置默认/导出）| **不防抖** | 0ms | 触发 bulk 或 download | 点击即触发 |
+| 跨标签页同步 signal | **localStorage broadcast**（storage event） | 0ms | 立即同步 | setConfig 成功后立即 broadcast |
+
+#### Scenario: Toggle 控件 fire-and-forget PUT（不防抖）
+
+- **WHEN** 用户点击 `agent.failover` Toggle 从 `false` 切到 `true`
+- **AND** 控件立即乐观更新为 `true`（来自 REQ-SETTINGS-STATE-01 saving 状态）
+- **THEN** 前端 `setConfig("agent.failover", true)` 立即触发 `PUT /api/v1/config/agent.failover` body `{"value":"true"}`，无 debounce 延迟
+- **AND** PUT 返回 5xx → 控件回弹至 `false`（来自 REQ-SETTINGS-ERR-01），不进行重试（避免 5xx 后用户主动再次点击的请求被错误合并）
+
+#### Scenario: Text 控件 300ms debounce 仅提交最后一次输入
+
+- **WHEN** 用户在 `storage.model_dir` 输入框连续输入字符（`D:` → `D:\M` → `D:\Mo` → `D:\Mod` → `D:\Mode` → `D:\Model`）
+- **AND** 相邻字符间隔 < 300ms
+- **THEN** 前端 `setConfig` 通过 lodash.debounce 包裹（300ms leading=false, trailing=true）
+- **AND** 300ms 内所有字符变更仅产生 1 次 PUT（最后一次输入 `D:\Model`），前 5 次 PUT 被丢弃
+- **AND** PUT 成功后 `queryClient.invalidateQueries(["config", "storage.model_dir"])` + 控件退出 `saving` 状态（来自 REQ-SETTINGS-STORE-01）
+
+#### Scenario: 同一 key 连续 PUT 被合并（同 value 跳过）
+
+- **WHEN** 用户在 200ms 内连续两次将 `ui.theme` 从 `dark` 改为 `light`（第 1 次 PUT 在第 0ms、第 2 次 PUT 在第 200ms）
+- **AND** Toggle 不防抖，因此两次 PUT 都会发出
+- **THEN** 前端在 setConfig 调用前比较 `newValue === store.configMap[key]`，若相同则跳过 PUT（来自 React 18 useEffect dependency 比较）
+- **AND** 后端 PUT 是幂等的（upsert），重复 PUT 不产生新版本号（来自 REQ-SETTINGS-BE-04 ETag）
+- **AND** net 效果：仅产生 1 次实际 PUT + 1 次 invalidateQueries
+
+#### Scenario: bulk reset 200ms 内连续点击防抖
+
+- **WHEN** 用户点击 footer "重置默认" 按钮（来自 REQ-SETTINGS-CFG-02）
+- **AND** 按钮在 PUT 进行中（`saving` 状态）被禁用（`disabled` 属性）
+- **THEN** 第 2 次点击（200ms 后按钮恢复）触发新的 bulk 端点 + invalidation
+- **AND** 后端 bulk 事务原子性保证（来自 REQ-SETTINGS-BE-01）：第 1 次 bulk 提交失败 → 第 2 次 bulk 重置会重试覆盖部分已写入的 key（最终一致性）
+
+#### Scenario: 跨标签页 storage event broadcast 立即触发（不防抖）
+
+- **WHEN** 标签页 A 调用 `setConfig("agent.default_model", "gpt-4o")` 成功（PUT 200）
+- **AND** 前端立即 `localStorage.setItem("config-sync-signal", JSON.stringify({key:"agent.default_model", value:"\\"gpt-4o\\"", ts:Date.now()}))`
+- **THEN** 标签页 B 在 500ms 内通过 storage event 接收 → 解析合法 JSON → key 匹配 → `queryClient.invalidateQueries(["config", "agent.default_model"])` + refetch + UI 更新（来自 REQ-SETTINGS-ERR-02）
+- **AND** broadcast 不参与 debounce，因为 storage event 本身已由浏览器实现异步分发（无需前端额外延迟）
+
+### Requirement: REQ-SETTINGS-BE-04 — system_settings 乐观锁 (ETag / version) + 412 Conflict 处理 (ADDED by 后端业务逻辑反推)
+
+> 来源: 多窗口/多 Tab 同时编辑同一 config key 时，单纯依靠 PUT upsert 会产生覆盖（无版本概念）。00-01 REQ-23 在 `user_layout` 表上引入了 ETag/乐观锁；system_settings 表同样需要此机制以保证审计可追溯。
+
+#### Scenario: PUT /api/v1/config/{key} 乐观锁（If-Match ETag）
+
+- **WHEN** 前端 PUT config 携带 header `If-Match: "<version>"`（首次 GET 响应中由后端签发的 version 字段）
+- **AND** body = `{"value": "<json-string>"}`
+- **THEN** 后端在 SQLite `system_settings` 表上比较 `version` 列；匹配 → version+1 + 200 + 新 ETag；不匹配 → 412 Precondition Failed + `AppError::Conflict` 信封 `{error:"version_conflict", detail:"current version is <latest>", latest_value:"<latest json>"}`
+- **AND** 前端收到 412 → 自动 GET 最新版本（返回 200 + 新 ETag）→ 合并字段（非冲突字段保留本地，冲突字段使用 latest_value）→ 重试一次 PUT
+- **AND** 二次重试仍 412 → 放弃并 StatusBar 红字提示"配置被其他实例覆盖，请刷新页面"
+
+#### Scenario: DELETE /api/v1/config/{key} 不参与 ETag 检查（幂等优先）
+
+- **WHEN** 前端 DELETE config 不携带 If-Match header（来自 REQ-SETTINGS-BE-02 DELETE 幂等语义）
+- **THEN** 后端跳过 version 检查直接 DELETE，返回 200 + `{"deleted": <bool>}`（即使 key 已被其他实例删除也仍返回 200）
+- **AND** 若需要审计追溯（哪个实例先删除）→ 后端在 system_settings_audit 表追加记录 `(key, action="delete", actor_instance_id, occurred_at)`，不阻塞 DELETE 响应
+
+#### Scenario: bulk 端点不参与 ETag（全量覆盖语义）
+
+- **WHEN** 前端 `POST /api/v1/config/bulk` body = `{"items":[{key, value}, ...]}`（来自 REQ-SETTINGS-BE-01）
+- **AND** bulk 请求不携带 If-Match header（重置默认场景天然覆盖所有 key）
+- **THEN** 后端在单个 SQLite 事务中执行全部 upsert（version 各自 +1）+ 返回 200 + `{"items_written": <n>, "items_failed": []}` 信封
+- **AND** 若任一 value 非合法 JSON → 事务回滚（来自 REQ-SETTINGS-BE-01），version 不递增
+
+### Requirement: REQ-SETTINGS-BE-05 — agent LLM 配置变更触发 reconnect (EventBus + agent reconnect signal) (ADDED by 后端业务逻辑反推)
+
+> 来源: §1 REQ-2 规定 agent 重连时读取新默认值，但未规定"何时触发 reconnect"。如果用户在前端修改 `agent.default_model` 后，agent 不主动重连，新值就永远不生效（用户必须手动 disconnect 再 connect，体验差）。
+
+#### Scenario: 修改 agent.* key 触发后端 emit agent:reconnect 事件
+
+- **WHEN** 前端 PUT `/api/v1/config/agent.default_model` 成功（200 + 新 version）
+- **AND** key 前缀匹配 `agent.*`（即 `agent.default_model` / `agent.default_provider` / `agent.system_prompt_suffix` / `agent.api_timeout` / `agent.concurrency` / `agent.failover`）
+- **THEN** 后端在 `EventBus` 上 emit `agent:reconnect` 事件 payload `{reason:"config_changed", changed_key:"agent.default_model", new_value:"\\"claude-sonnet-4\\""}`
+- **AND** agent sidecar（Python 或 Rust 实现）订阅 `agent:reconnect` 事件 → 收到事件后执行 disconnect → reconnect 流程（不重启 Python sidecar 进程，仅重置 LLM provider session）
+- **AND** reconnect 完成后 agent 发起一次"心跳"调用 `/api/v1/agent/health` 确认新 model 生效，UI StatusBar 显示"agent 已使用新 model: claude-sonnet-4"
+
+#### Scenario: agent.* key 修改不触发侧车重启（INV-SET-02 加固）
+
+- **WHEN** 用户连续修改 `agent.default_model` 三次（gpt-4o → claude-sonnet-4 → gpt-4o-mini）间隔 < 1s
+- **AND** 后端 EventBus 触发三次 `agent:reconnect` 事件
+- **THEN** agent sidecar 对三次事件做 500ms 去重合并（debounce trailing）：仅最后一次（gpt-4o-mini）触发实际 reconnect
+- **AND** Python sidecar 进程不重启（仅断开重连 LLM session），与 INV-SET-02 "无需重启 Python sidecar" 一致
+- **AND** sidecar 在 reconnect 期间不阻塞 EventBus 其他事件（如 telemetry 上报、toast 推送）的处理
+
+#### Scenario: 非 agent.* key 修改不触发 reconnect
+
+- **WHEN** 前端 PUT `/api/v1/config/ui.theme` 或 `storage.model_dir` 或 `task_queue.concurrency` 成功
+- **AND** key 前缀**不匹配** `agent.*`
+- **THEN** 后端**不** emit `agent:reconnect` 事件；agent sidecar 继续使用旧 model；用户修改仅影响 UI 渲染或后台任务调度
+- **AND** 这避免了不必要的 reconnect（每次改主题都重连会浪费 LLM session token），与 INV-SET-04 "system_settings 表 PUT 自动 upsert" 的最小变更原则一致
+
+#### Scenario: agent reconnect 失败回滚 + 状态回显
+
+- **WHEN** agent sidecar 收到 `agent:reconnect` 事件后尝试重连
+- **AND** 重连失败（LLM provider 返回 401/429/5xx 持续 3 次）
+- **THEN** agent sidecar emit `agent:reconnect:failed` 事件 payload `{failed_key:"agent.default_model", error:"401 unauthorized", attempted_at:ISO8601}`
+- **AND** 后端在 SSE `text/event-stream` 上 forward `event: agent-error` payload 给前端
+- **AND** 前端收到 → StatusBar 红字 "agent 重连失败: 401 unauthorized，已回滚到旧 model" + StatusBar 维持 5s
+- **AND** 后端 system_settings 表中的 `agent.default_model` **保留**新值（用户选择应当持久化），但 agent runtime 仍使用旧 model 直到下次成功 reconnect
+
+---

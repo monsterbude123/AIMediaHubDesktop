@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 01-03-asset-management — 关键设计决策
 
 ---

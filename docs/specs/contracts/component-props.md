@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Component Props Contract — 组件 Props 接口契约
 
 > Phase 3: UI/UX 重构 | 来源: prototypes/ 全模块组件树  
@@ -7,7 +11,9 @@
 
 ## 核心原则
 
-所有核心布局组件 **必须接受显式 Props**（纯展示组件），**禁止**直接读 Store。数据由父组件 `DesktopShell` 从 Store 取出后通过 Props 注入。
+所有核心布局组件 **必须接受显式 Props**（纯展示组件），数据由父组件 `DesktopShell` 从 Store 取出后通过 Props 注入。
+
+> 反模式：子组件禁止直接 import/读 Store，详见 `../../standards/component-patterns.md` §1.1
 
 ---
 

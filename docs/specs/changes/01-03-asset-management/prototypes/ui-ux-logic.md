@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 资产管理 — UI/UX 交互逻辑
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/assets.html`](../../../../../aigc-desktop-ui.design/pages/assets.html)（标题: 资产管理 — AIGC Media Hub）+ `lightbox.html` / `mount-dialog.html` / `dedup-wizard.html` / `scan-progress.html` / `recommend-panel.html`（同目录）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 01-01-ai-services — UI/UX 交互逻辑（占位）
 
 > **⚠️ 占位文件** — 本 change 处于 Stub 阶段，交互逻辑**等待 Designer 交付**后补全。

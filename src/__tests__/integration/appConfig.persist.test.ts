@@ -211,4 +211,42 @@ describe('appConfig.persist (Integration)', () => {
 
     expect(useAppConfigStore.getState().getSetting<string>('ui.theme')).toBe(originalTheme);
   });
+
+  // ── D13: setSetting API 成功后向 localStorage 写入 broadcast payload (commit 481cf12) ──
+
+  it('D13: setSetting API 成功 → localStorage settings:broadcast 写入 {changedKey, newValue, operation:"set", timestamp} payload', async () => {
+    const { useAppConfigStore, __resetAppConfigForTest } = await import('@/shared/stores/appConfigStore');
+    __resetAppConfigForTest();
+
+    // 清除 localStorage 的广播信号残留
+    localStorage.removeItem(SYNC_STORAGE_KEY);
+
+    // 捕获 timestamp 范围
+    const beforeTs = Date.now();
+
+    await act(async () => {
+      useAppConfigStore.getState().setSetting('ui.theme', 'dark');
+      // 等待 setSetting 的 microtask 完成（写入 broadcast 在 .then 内）
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // 验证 localStorage 中出现 settings:broadcast
+    const raw = localStorage.getItem(SYNC_STORAGE_KEY);
+    expect(raw).not.toBeNull();
+    const payload = JSON.parse(raw!);
+
+    // 验证字段
+    expect(payload.changedKey).toBe('ui.theme');
+    expect(payload.newValue).toBe(JSON.stringify('dark'));
+    expect(payload.operation).toBe('set');
+    expect(typeof payload.timestamp).toBe('string');
+    // timestamp 是 ISO 格式
+    const parsedTs = new Date(payload.timestamp).getTime();
+    expect(Number.isFinite(parsedTs)).toBe(true);
+    expect(parsedTs).toBeGreaterThanOrEqual(beforeTs);
+
+    // 清理
+    localStorage.removeItem(SYNC_STORAGE_KEY);
+  });
 });

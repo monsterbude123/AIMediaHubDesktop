@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 01-01-ai-services — Define（骨架）
 
 > **状态**: 🟡 Stub

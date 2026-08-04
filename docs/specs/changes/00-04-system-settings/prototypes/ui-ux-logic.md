@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — UI/UX 交互逻辑 v1.0
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/settings.html`](../../../../../aigc-desktop-ui.design/pages/settings.html)（标题: 系统设置 — AIGC Media Hub）

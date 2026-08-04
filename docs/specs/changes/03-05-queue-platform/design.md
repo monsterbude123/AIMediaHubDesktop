@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-05-queue-platform — 设计决策
 
 ## 决策 1：GenericTask 泛型设计

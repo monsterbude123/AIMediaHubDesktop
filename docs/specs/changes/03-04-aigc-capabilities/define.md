@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-04-aigc-capabilities — Define（骨架）
 
 > **状态**: 🟡 Stub

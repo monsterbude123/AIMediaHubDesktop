@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04 — 系统设置（System Settings）
 
 > **版本**: v1.0.0

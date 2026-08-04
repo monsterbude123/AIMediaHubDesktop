@@ -5,6 +5,7 @@ v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
 v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+layer: fact
 ---
 
 # 01-03-asset-management — 资产管理

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Domain Models — 领域模型
 
 > 权威源：`src/shared/types/` + `src/modules/models/types.ts` + `src/types/diagnostic.ts` + `src/support/feedback.ts`

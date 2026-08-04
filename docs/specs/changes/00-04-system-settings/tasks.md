@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — Tasks
 
 > 状态: V10 流水线执行清单（基于 spec.md §Requirements + define.md §Capabilities 1-5）

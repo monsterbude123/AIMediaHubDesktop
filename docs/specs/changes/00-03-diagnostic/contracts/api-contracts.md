@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # API Contracts — 00-03-diagnostic 诊断与健康监控
 
 > **模块**: 00-03-diagnostic（诊断问题 API + 源健康监控）

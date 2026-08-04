@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 01-02-tag-system — Define（骨架）
 
 > **状态**: 🟡 Stub

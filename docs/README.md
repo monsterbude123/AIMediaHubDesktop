@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # AIGC Media Hub v3 — 文档索引
 
 > 遵循 **fullstack4traev8 V7** 规范：DOC FIRST + Cockpit 驾驶舱 + 披露式分阶段开发。
@@ -76,4 +80,4 @@
 
 ---
 
-**文档状态**: v3.0.0-alpha.28 | 框架: fullstack4TraeV9.2 | 已完成: 7（[00-01-foundation](specs/changes/00-01-foundation/) + [00-02-app-shell](specs/changes/00-02-app-shell/) 含增量 C11/C12/C13/C14/C15 + [00-03-diagnostic](specs/changes/00-03-diagnostic/) + [01-03-asset-management](specs/changes/01-03-asset-management/) 含 25 增量 + [03-05-queue-platform](specs/changes/03-05-queue-platform/) + [03-06-bottom-panel](specs/changes/03-06-bottom-panel/) 批次 A） | Plan 完成: 1（[03-02-model-management](specs/changes/03-02-model-management/)）| 计划: 8（[00-04-system-settings](specs/changes/00-04-system-settings/) + [00-05-task-queue](specs/changes/00-05-task-queue/) + [01-01-ai-services](specs/changes/01-01-ai-services/) + [01-02-tag-system](specs/changes/01-02-tag-system/) + [01-04-mcp-tools](specs/changes/01-04-mcp-tools/) + [02-01-deepagents-infra](specs/changes/02-01-deepagents-infra/) + [03-01-plugin-system](specs/changes/03-01-plugin-system/) + [03-03-comfyui](specs/changes/03-03-comfyui/) + [03-04-aigc-capabilities](specs/changes/03-04-aigc-capabilities/) + 13-mvp-integration）| 最近变更: **2026-07-24 架构治理**（[ADR-029](adr.md#adr-029) 四层架构 + [ADR-030](adr.md#adr-030) 模块次序重排 + ARCHITECTURE.md §0.1 + §2 重写 + 状态卡新增 00-04-system-settings / 02-01-deepagents-infra 两条活跃变更）
+**文档状态**: v3.0.0-alpha.28 | 框架: fullstack4TraeV10.2 | 已完成: 7（[00-01-foundation](specs/changes/00-01-foundation/) + [00-02-app-shell](specs/changes/00-02-app-shell/) 含增量 C11/C12/C13/C14/C15 + [00-03-diagnostic](specs/changes/00-03-diagnostic/) + [01-03-asset-management](specs/changes/01-03-asset-management/) 含 25 增量 + [03-05-queue-platform](specs/changes/03-05-queue-platform/) + [03-06-bottom-panel](specs/changes/03-06-bottom-panel/) 批次 A） | Plan 完成: 1（[03-02-model-management](specs/changes/03-02-model-management/)）| 计划: 8（[00-04-system-settings](specs/changes/00-04-system-settings/) + [00-05-task-queue](specs/changes/00-05-task-queue/) + [01-01-ai-services](specs/changes/01-01-ai-services/) + [01-02-tag-system](specs/changes/01-02-tag-system/) + [01-04-mcp-tools](specs/changes/01-04-mcp-tools/) + [02-01-deepagents-infra](specs/changes/02-01-deepagents-infra/) + [03-01-plugin-system](specs/changes/03-01-plugin-system/) + [03-03-comfyui](specs/changes/03-03-comfyui/) + [03-04-aigc-capabilities](specs/changes/03-04-aigc-capabilities/) + 13-mvp-integration）| 最近变更: **2026-07-24 架构治理**（[ADR-029](adr.md#adr-029) 四层架构 + [ADR-030](adr.md#adr-030) 模块次序重排 + ARCHITECTURE.md §0.1 + §2 重写 + 状态卡新增 00-04-system-settings / 02-01-deepagents-infra 两条活跃变更）

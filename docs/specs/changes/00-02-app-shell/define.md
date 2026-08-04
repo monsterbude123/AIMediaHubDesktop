@@ -1,4 +1,8 @@
-﻿# 00-02-app-shell — Define
+---
+layer: fact
+---
+
+# 00-02-app-shell — Define
 
 > VS Code 风格 8 区域 IDE Workbench 容器。4 个 Zustand Store + 递归 SplitNode 分屏树 + 原生 HTML5 DnD 拖拽 + 响应式断点。
 
@@ -48,16 +52,3 @@
 
 15. 边界处理：空 Leaf 合并、DnD 拒绝回退、模块加载 ErrorBoundary、ResizeHandle clamp
 16. Store 单元测试 ×4 + 组件渲染测试 + DnD 交互测试 + E2E 冒烟测试
-
-## Closure
-
-- 所有 8 区域可视且可交互，面板可拖拽/折叠，尺寸 clamp 在 [min,max]
-- 分屏 DnD 拖拽 Tab 落点生效，DropOverlay 仅在 draggingTab 非空时出现
-- Store 字段重命名无遗留旧名，Props 由 DesktopShell 显式注入（组件不直读 Store）
-- 5 态全覆盖：default/hover/active/empty/error 在 prototype 视觉参照下正确渲染
-- 响应式 3 断点行为正确，Tauri 窗口 1024px+ 走 Desktop 路径
-- 所有不变量（I1-I5 + INV-DND + INV-LAYOUT-01/03）机械验证通过
-
-
-### 归档日期
-2026-07-28（V10 10.3.7 硬门禁全 PASS — 6/6 维度 PASS：code/uiux/boundary/drift_detect/artifact_schema + api N/A；190 前端测试 + E2E 100% 勾选 + ModuleDef/SidebarTabDef drift 0 项 + 6 件标准件齐全 + DOC SYNC GATE 通过）

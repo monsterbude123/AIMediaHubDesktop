@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Event Contracts — 事件契约
 
 > 覆盖 SSE 事件流（后端→前端）和 CustomEvent（前端内部事件总线）。

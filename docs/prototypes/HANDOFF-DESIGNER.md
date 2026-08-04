@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Trae Designer 交付清单 — 原型 ↔ HTML Design 联动
 
 > **生成日期**: 2026-07-24

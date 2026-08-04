@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Validation Rules — 00-01-foundation 模块
 
 > **权威源**:

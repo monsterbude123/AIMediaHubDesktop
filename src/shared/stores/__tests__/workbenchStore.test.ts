@@ -28,6 +28,8 @@ const initialWorkbenchState = {
   activeLeafId: null,
   draggingTab: null,
   dropZone: null,
+  collapsedLeafIds: [] as string[],
+  collapsedLeafSnapshots: {} as Record<string, { splitId: string; sizes: number[] }>,
   closedTabHistory: [] as Array<{ tab: { id: string; moduleId: string; title: string; icon: string; data?: unknown; dirty?: boolean }; leafId: string; index: number }>,
 };
 
@@ -330,6 +332,284 @@ describe('workbenchStore', () => {
       store.splitTab(tab2.id, root.id, 'right');
       const newRoot = useWorkbenchStore.getState().root;
       expect(newRoot.type).toBe('split');
+    }
+  });
+
+  // ── B6-B10: toggleLeafCollapse + closeTab cleanup (commit 59df40b) ──
+
+  it('B6: toggleLeafCollapse 收起后该 leaf 的 size 设为 0，其他兄弟按比例放大 100', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab2Id = root.tabs[1].id;
+      store.splitTab(tab2Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    expect(afterSplit.type).toBe('split');
+    if (afterSplit.type === 'split') {
+      // 收起前的初始 sizes 是 [50, 50]
+      expect(afterSplit.sizes).toEqual([50, 50]);
+
+      const leftLeaf = afterSplit.children[0];
+      if (leftLeaf.type === 'leaf') {
+        store.toggleLeafCollapse(leftLeaf.id);
+
+        const state = useWorkbenchStore.getState();
+        expect(state.root.type).toBe('split');
+        if (state.root.type === 'split') {
+          // sizes 总和仍是 100
+          const sum = state.root.sizes.reduce((a: number, b: number) => a + b, 0);
+          expect(sum).toBe(100);
+          // 被收起的 leaf 的 size 是 0
+          if (leftLeaf.type === 'leaf') {
+            const idx = state.root.children.findIndex(
+              (c) => c.type === 'leaf' && c.id === leftLeaf.id,
+            );
+            expect(state.root.sizes[idx]).toBe(0);
+          }
+          // 另一个 leaf 的 size 是 100（剩余空间全部归它）
+          const otherIdx = 1 - (leftLeaf.type === 'leaf' ? 0 : 0);
+          expect(state.root.sizes[otherIdx]).toBe(100);
+        }
+      }
+    }
+  });
+
+  it('B7: toggleLeafCollapse 收起后保存 sizes 快照到 collapsedLeafSnapshots', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab2Id = root.tabs[1].id;
+      store.splitTab(tab2Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const splitId = afterSplit.id;
+      const leftLeaf = afterSplit.children[0];
+      if (leftLeaf.type === 'leaf') {
+        store.toggleLeafCollapse(leftLeaf.id);
+
+        const state = useWorkbenchStore.getState();
+        // collapsedLeafIds 包含被收起的 leafId
+        expect(state.collapsedLeafIds).toContain(leftLeaf.id);
+        // 快照保存
+        expect(state.collapsedLeafSnapshots[leftLeaf.id]).toBeDefined();
+        expect(state.collapsedLeafSnapshots[leftLeaf.id].splitId).toBe(splitId);
+        expect(state.collapsedLeafSnapshots[leftLeaf.id].sizes).toEqual([50, 50]);
+      }
+    }
+  });
+
+  it('B8: toggleLeafCollapse 展开后从快照恢复 sizes，并清理 collapsedLeafIds / collapsedLeafSnapshots', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab2Id = root.tabs[1].id;
+      store.splitTab(tab2Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const leftLeaf = afterSplit.children[0];
+      if (leftLeaf.type === 'leaf') {
+        const leafId = leftLeaf.id;
+
+        // 收起
+        store.toggleLeafCollapse(leafId);
+        expect(useWorkbenchStore.getState().collapsedLeafIds).toContain(leafId);
+
+        // 展开
+        store.toggleLeafCollapse(leafId);
+
+        const state = useWorkbenchStore.getState();
+        // collapsedLeafIds 不再包含该 leafId
+        expect(state.collapsedLeafIds).not.toContain(leafId);
+        // 快照被清理
+        expect(state.collapsedLeafSnapshots[leafId]).toBeUndefined();
+        // sizes 恢复为 [50, 50]
+        if (state.root.type === 'split') {
+          expect(state.root.sizes).toEqual([50, 50]);
+        }
+      }
+    }
+  });
+
+  it('B9: toggleLeafCollapse 兄弟 leaf 全部 size=0 → no-op（不抛出）', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    if (root.type === 'leaf') {
+      const tab2Id = root.tabs[1].id;
+      store.splitTab(tab2Id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const leftLeaf = afterSplit.children[0];
+      const rightLeaf = afterSplit.children[1];
+      if (leftLeaf.type === 'leaf' && rightLeaf.type === 'leaf') {
+        // 收起第一个 leaf
+        store.toggleLeafCollapse(leftLeaf.id);
+        // 此时 sizes = [0, 100]
+        const mid = useWorkbenchStore.getState().root;
+        if (mid.type === 'split') {
+          expect(mid.sizes[0]).toBe(0);
+          expect(mid.sizes[1]).toBe(100);
+        }
+
+        // 试图收起第二个 leaf 时: 此时第二个 leaf size=100, 兄弟 size=0, remainingTotal=0
+        // 生产代码 remainingTotal <= 0 → return
+        // 不应抛错
+        expect(() => store.toggleLeafCollapse(rightLeaf.id)).not.toThrow();
+
+        // state 应保持不变或符合预期: 第二个 leaf 不应被加入 collapsedLeafIds
+        // (因为 no-op)
+        const state = useWorkbenchStore.getState();
+        expect(state.collapsedLeafIds).not.toContain(rightLeaf.id);
+      }
+    }
+  });
+
+  it('B10: closeTab 当被关闭的 tab 所在 leaf 因 collapseEmptyLeaf 被移除时 → collapsedLeafIds/Snapshots 中该 leafId 同步清理', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    let targetTabId = '';
+    let targetLeafId = '';
+    if (root.type === 'leaf') {
+      targetTabId = root.tabs[0].id;
+      targetLeafId = root.id;
+      const tab2Id = root.tabs[1].id;
+      // 分屏，tab2 进入新 leaf
+      store.splitTab(tab2Id, root.id, 'right');
+    }
+
+    // 收起 targetLeaf（left leaf）
+    store.toggleLeafCollapse(targetLeafId);
+    expect(useWorkbenchStore.getState().collapsedLeafIds).toContain(targetLeafId);
+
+    // 关闭 targetTab → targetLeaf 变空 → collapseEmptyLeaf 移除 targetLeaf
+    store.closeTab(targetTabId);
+
+    const state = useWorkbenchStore.getState();
+    // collapsedLeafIds / Snapshots 不再包含被移除的 leafId
+    expect(state.collapsedLeafIds).not.toContain(targetLeafId);
+    expect(state.collapsedLeafSnapshots[targetLeafId]).toBeUndefined();
+  });
+
+  // ── C11-C12: moveTab + splitTab 跨 Leaf 边界 (commit 59df40b) ──
+
+  it('C11: moveTab 跨 leaf 移动 tab → 源 leaf 空时自动 collapse，目标 leaf 收到 tab 且激活', () => {
+    const store = useWorkbenchStore.getState();
+    store.openModule('assets');
+    store.openModule('ai-services');
+
+    const root = useWorkbenchStore.getState().root;
+    let sourceLeafId = '';
+    let tabToMove = '';
+    if (root.type === 'leaf') {
+      sourceLeafId = root.id;
+      // 把第一个 tab 移动到自身的同 leaf 不会被执行（无效果）
+      // 所以先分屏
+      store.splitTab(root.tabs[1].id, root.id, 'right');
+    }
+
+    const afterSplit = useWorkbenchStore.getState().root;
+    if (afterSplit.type === 'split') {
+      const leftLeaf = afterSplit.children[0];
+      const rightLeaf = afterSplit.children[1];
+      if (leftLeaf.type === 'leaf' && rightLeaf.type === 'leaf') {
+        sourceLeafId = leftLeaf.id;
+        const targetLeafId = rightLeaf.id;
+
+        // 取 left leaf 第一个 tab（应只有一个）
+        const targetTab = leftLeaf.tabs[0];
+        tabToMove = targetTab.id;
+
+        // moveTab: 从 left 移到 right
+        store.moveTab(tabToMove, targetLeafId);
+
+        const state = useWorkbenchStore.getState();
+        // 源 leaf 应被移除（因为变空），root 应不再是包含 sourceLeafId 的 split
+        // 实际: 由于只有 leftLeaf 被移空，root 应只剩 rightLeaf，被提升为单 leaf
+        expect(state.root.type).toBe('leaf');
+        if (state.root.type === 'leaf') {
+          expect(state.root.id).toBe(targetLeafId);
+          // 移动的 tab 在 target leaf 中并被激活
+          expect(state.root.tabs.some((t) => t.id === tabToMove)).toBe(true);
+          expect(state.root.activeTabId).toBe(tabToMove);
+        }
+        // activeLeafId 切换到 target leaf
+        expect(state.activeLeafId).toBe(targetLeafId);
+      }
+    }
+  });
+
+  it('C12: splitTab 单 tab 同 leaf 时不调用 removeTab，直接构造 split 防止 targetLeaf 被移除', () => {
+    const store = useWorkbenchStore.getState();
+    // 注册多个模块以便 split 时两个 leaf 都有 tab
+    useModuleRegistryStore.getState().registerModule({
+      id: 'mod-split-1',
+      name: 'Split 1',
+      icon: 'Box',
+      order: 100,
+      component: () => null,
+    });
+    useModuleRegistryStore.getState().registerModule({
+      id: 'mod-split-2',
+      name: 'Split 2',
+      icon: 'Box',
+      order: 101,
+      component: () => null,
+    });
+
+    // 打开第一个 tab
+    store.openModule('mod-split-1');
+    const root = useWorkbenchStore.getState().root;
+    expect(root.type).toBe('leaf');
+    if (root.type === 'leaf') {
+      const leafId = root.id;
+      const tabId = root.tabs[0].id;
+
+      // 单 tab 同 leaf split：在边界场景下，应当不丢失 targetLeaf
+      // zone='right' 时会创建新 leaf 包含 tab，原 targetLeaf 被清空
+      // 由于 sourceLeaf === targetLeaf 且只有一个 tab，触发 isSingleTabSameLeaf 分支
+      store.splitTab(tabId, leafId, 'right');
+
+      const state = useWorkbenchStore.getState();
+      // root 应是 split，包含两个 leaf
+      expect(state.root.type).toBe('split');
+      if (state.root.type === 'split') {
+        expect(state.root.children.length).toBe(2);
+        // 两个 children 都应是 leaf
+        expect(state.root.children[0].type).toBe('leaf');
+        expect(state.root.children[1].type).toBe('leaf');
+        // targetLeafId 应仍然存在（保留原 id），可能 tabs 为空
+        const stillExists = state.root.children.some(
+          (c) => c.type === 'leaf' && c.id === leafId,
+        );
+        expect(stillExists).toBe(true);
+        // 移动的 tab 在新 leaf 中
+        const containsTab = state.root.children.some(
+          (c) => c.type === 'leaf' && c.tabs.some((t) => t.id === tabId),
+        );
+        expect(containsTab).toBe(true);
+      }
     }
   });
 });

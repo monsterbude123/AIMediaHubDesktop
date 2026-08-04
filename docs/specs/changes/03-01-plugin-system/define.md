@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-01-plugin-system — Define（骨架）
 
 > **状态**: 🟡 Stub

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-03-diagnostic — Tasks
 
 > 状态: V10 流水线执行清单（基于 spec.md §1-9 + define.md §7 Closure）

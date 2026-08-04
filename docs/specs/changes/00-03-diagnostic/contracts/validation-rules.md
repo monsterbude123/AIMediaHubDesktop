@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Validation Rules — 00-03-diagnostic 字段校验
 
 > **模块**: 00-03-diagnostic（诊断与健康监控）

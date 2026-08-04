@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 贡献指南 — AIGC Media Hub v3
 
 > **版本**: v3.0.0-alpha.6 | **框架**: fullstack4traev8 V7

@@ -1,3 +1,7 @@
+---
+layer: log
+---
+
 # Review: 00-04-system-settings (2026-07-29)
 
 > **Change ID**: `00-04-system-settings`

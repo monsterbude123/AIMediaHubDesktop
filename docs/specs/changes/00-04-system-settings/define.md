@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — Define
 
 > **状态**: 🟢 review
@@ -33,8 +37,4 @@ system_settings 表（已存在）
    ↓ agent 启动时通过 /api/v1/config/agent.default_* 读 LLM 默认
 ```
 
-## Closure
-
-`backend/src/modules/settings/` 下 3 文件（routes/services/types）+ `frontend/src/pages/SystemSettingsPage.tsx` + 修改 `useAppConfigStore.ts`。契约：4 endpoint + 1 table。验收：设置变更 live 生效、reload 不丢、跨标签页同步。
-
-> Capabilities: 5 | Lines: 40 | Spec/Prototypes/Contract 已就绪
+> Capabilities: 5 | Lines: 40

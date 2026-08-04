@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 安全策略 — AIGC Media Hub v3
 
 > **版本**: v3.0.0-alpha.6

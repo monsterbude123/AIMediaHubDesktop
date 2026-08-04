@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — API Contracts
 
 > **状态**: 🟢 approved

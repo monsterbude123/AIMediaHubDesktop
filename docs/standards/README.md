@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 项目级标准索引（Project Standards Index）
 
 > **生效**: 2026-07-17 起所有 change 应用

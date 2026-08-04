@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Test Skeleton — 00-01-foundation 契约测试骨架
 
 > 格式：ADDED（Review） | 变更走 ADDITIVE 流程

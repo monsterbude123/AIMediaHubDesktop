@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Events — 00-02-app-shell
 
 > Store 间通信事件契约
@@ -30,4 +34,4 @@ interface AppShellEvent extends CustomEvent {
 
 - Shell 组件通过 `window.dispatchEvent` 发送
 - 业务模块通过 `window.addEventListener` 订阅
-- 禁止直接 import Shell Store
+- 反模式：禁止直接 import Shell Store，详见 `../../../../standards/component-patterns.md` §1.1

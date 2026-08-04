@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-01-foundation — Define
 
 > **状态**: Active (V10 5 维度硬门禁全 PASS，详见 `../../reports/review-latest.md`)
@@ -18,11 +22,11 @@
 
 2. **C2 — 欢迎页 + 连接状态监控 + EventBus 事件订阅** — WelcomePage(WelcomeHeader + QuickActionCard 2×2 + RecentItemsList ≤5 项 + QuickStartTips) / EmptyState(TriangleAlert + 重新加载) 三态覆盖；StatusBar ConnectionStatus 每 10s poll `/api/v1/health` 绿/黄/红三态 + toast 通知；前端通过 `EventSource` 订阅 `/api/v1/events/plugin` SSE 流入 `EventBus`(`on` / `off` / `emit`)。`(合并自原 C3 + C4 + C5)`
 
-3. **C3 — 后端 HTTP/SSE 基座 + 统一契约** — Tauri v2 进程内嵌 Axum（`tokio::spawn`）监听 `127.0.0.1:18080`（figment 四层配置可覆盖），前端 HTTP `fetch()` 调用，**不混用 Tauri IPC**。7 个 API 端点（health / plugins CRUD / SSE）统一走 `ApiResponse<T>` 信封（`success` / `data` / `error` / `warning` / `request_id`），4 级 `AppError` 枚举（Critical/Error/Warning/Info）经 `IntoResponse` 自动转 HTTP 状态码。前端 `ApiClient` 封装 get/post/put/delete/patch + `createEventSource` + AbortController 30s 超时。`(新增 — 原策划遗漏)`
+3. **C3 — 后端 HTTP/SSE 基座 + 统一契约** — Tauri 进程内嵌 Axum 监听本地端口，前端 HTTP `fetch()` 调用，**不混用 Tauri IPC**。7 个 API 端点（health / plugins CRUD / SSE）统一走响应信封与统一错误体系，前端 `ApiClient` 统一封装。`(新增 — 原策划遗漏)`
 
-4. **C4 — SQLite 数据基座 + 12 张核心表** — SQLite WAL 模式 + `sqlx::migrate!` 编译时 embed，12 张核心表（assets / aigc_meta / ai_service_configs / ai_service_keys / tag_categories / tags / asset_tags / aigc_tasks / pool_configs / plugin_registry / storage_mounts / system_settings）覆盖 8 大领域；`PRAGMA foreign_keys=ON` 启用级联；DAO 层封装查询/写入/事务。`(新增 — 原策划遗漏)`
+4. **C4 — SQLite 数据基座 + 12 张核心表** — 12 张核心表（assets / aigc_meta / ai_service_configs / ai_service_keys / tag_categories / tags / asset_tags / aigc_tasks / pool_configs / plugin_registry / storage_mounts / system_settings）覆盖 8 大领域；启用外键级联；DAO 层封装查询/写入/事务。`(新增 — 原策划遗漏)`
 
-5. **C5 — 插件注册表 + 日志/事件基座** — `PluginRegistry` 内存模型（`HashMap<String, PluginInfo>` + `Arc<RwLock<>>`），启动时扫描 `src/plugins/` 目录解析 `manifest.json`，JSON Schema 校验 + `platform_version` 兼容性检查，DB 持久化（`plugin_registry` 表）+ 增量 rescan；`tokio::sync::broadcast::channel(256)` → SSE → 前端 `EventSource` 事件广播；`tracing-subscriber` (stdout) + `tracing-appender` (按天滚动 `logs/app.log.YYYY-MM-DD`) 双通道日志。`(新增 — 原策划遗漏)`
+5. **C5 — 插件注册表 + 日志/事件基座** — `PluginRegistry` 内存模型，启动时扫描 `src/plugins/` 目录解析 `manifest.json`，JSON Schema 校验 + 平台版本兼容性检查，DB 持久化 + 增量 rescan；事件经 broadcast → SSE → 前端 `EventSource` 事件广播；`tracing` 双通道日志（stdout + 按天滚动文件）。`(新增 — 原策划遗漏)`
 
 ## Non-Goals
 
@@ -114,48 +118,5 @@ Tauri main()
 - `cargo clippy --lib` 0 foundation warning
 - `cargo tauri dev` 可启动 + 前端可通过 `http://127.0.0.1:18080/api/v1/*` 调用
 
-### 验收对齐
-
-- `acceptance-scorecard-2026-07-25.md` 92/100（PASS 阈值 80）— Spec 对齐 22/25 + 契约一致 23/25 + 测试质量 18/20 + 代码质量 14/15 + 安全性 15/15
-- 5 个 E2E Checklist 已勾，1 个 FAIL (E2E-10 SSE 通知) 待 implementer 补 Playwright 用例（见 F1）
-
 > Capabilities: 5 | Lines: ~50 | ✅ ≤80
-
----
-
-## Closure (00-01-foundation)
-
-### P0 必须完成（已实现）
-- [x] REQ-01 AppShell 5 区域（前端 src/components/00-foundation/）
-- [x] REQ-02 模块切换（前端 src/shared/stores/）
-- [x] REQ-03 欢迎页（前端 WelcomeContent.tsx）
-- [x] REQ-04 连接状态监控（前端 health hook）
-- [x] REQ-05 空态兜底（前端 EmptyState）
-- [x] REQ-06 Axum + 18080（后端 lib.rs:245-377）
-- [x] REQ-07 AppError 4 级（后端 utils/error.rs）
-- [x] REQ-08 SQLite 数据基座（后端 12 核心 + 8 增量，spec.md 已对齐）
-- [x] REQ-09 PluginRegistry（后端 services/plugin_registry.rs:110-664）
-- [x] REQ-10 SSE 广播（后端 api/events.rs + SseBroadcaster）
-
-### 验收（acceptance-audit.py 2026-07-28）
-- [x] code: 279 tests passed
-- [x] api: 5/5 端点 200
-- [x] uiux: 190 vitest
-- [x] boundary: 12/12 E2E
-- [x] artifact_schema: 6 件齐全
-
-### 实施日期
-2026-07-28
-
-### 归档日期
-2026-07-28（V10 10.3.4 硬门禁全 PASS — 5/5 维度 PASS + 0 integration violations + 13 E2E passed + 10/10 标准件齐全）
-
-### 归档动作（reviewer 验证 7 步）
-1. ✅ 后端 18080 listen（PID 42740，sqlx V1-V20 全量 migration 重 init 后稳定运行）
-2. ✅ acceptance-audit 5 维度 PASS（code/api/uiux/boundary/artifact_schema）
-3. ✅ integration-contract 0 hard violations（9 advisory = 历史负债不 REJECT）
-4. ✅ Playwright 13 passed（12.9s，e2e-03~09 7 个 spec 文件）
-5. ✅ DOC SYNC GATE（spec.md v10_note 升级 + define.md 引用 review-latest.md + acceptance-scorecard 已删）
-6. ✅ 10 件标准件齐全（spec/define/design/tasks + 4 contracts + 2 prototypes）
-7. ✅ API 端点真实验证（health/plugins/models/events/plugin 4 端点真实 200）
 

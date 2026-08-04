@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-05-task-queue — Tasks (V10 占位)
 
 > **状态**: 🟡 V10 流水线占位

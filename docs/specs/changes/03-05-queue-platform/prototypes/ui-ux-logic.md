@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 队列平台 — UI/UX 交互逻辑
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/queue-platform.html`](../../../../../aigc-desktop-ui.design/pages/queue-platform.html)（标题: 队列平台 — AIGC Media Hub）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Store Contracts — 00-03-diagnostic Store 契约
 
 > **模块**: 00-03-diagnostic（诊断与健康监控）

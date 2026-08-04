@@ -5,6 +5,7 @@ v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
 v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+layer: fact
 ---
 
 # 01-01-ai-services — Spec（骨架）
@@ -63,7 +64,7 @@ v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /sp
 - **INV-AI-02**: Provider 必须有至少 1 个活跃 Key 才能被 agent 调用
 - **INV-AI-03**: agent 调用记录必须在 `ai_service_usage_log` 表（每日聚合）
 
-## §4 ADDED Requirements（UI 状态机 + 错误边界 + 持久化 + 并发 + API 行为）
+## 4. ADDED Requirements (prototype 反推)
 
 > **变更范围**: 由 prototype HTML (`aigc-desktop-ui.design/pages/ai-services.html`) 反推，对骨架 REQ-1~REQ-5 进行 UI 层 + 持久化层 + 并发约束 + 错误边界 + API 行为的细粒度补全。**权威实现**:
 > - 前端: `src/features/ai-services/` (Zustand store + React 组件)
@@ -304,6 +305,275 @@ Provider CRUD 端点 + 「被 agent 引用时不允许删除」约束（已在 R
 - **WHEN** 用户在 Provider 列表勾选 OpenAI + Gemini 点击「批量禁用」
 - **THEN** 并发调用 `PUT /api/v1/ai-services/{id}` 设置 `enabled=false`（最多 6 并发）
 - **AND** 完成后 Provider 列表显示「活跃 Provider 1/4」（仅 ComfyUI）+ StatusBar 「已连接」dot 变灰
+
+---
+
+### Requirement: REQ-AISVC-STATE-02 — Provider 健康检查五态机与冷却门禁 (Capability: provider-health-state-machine)
+
+每个 Provider 的健康状态 MUST 严格使用 `unknown`、`checking`、`healthy`、`degraded`、`unhealthy`，并仅允许 `unknown|healthy|degraded|unhealthy → checking` 与 `checking → healthy|degraded|unhealthy`；冷却期内禁止进入 `checking`。
+
+#### Scenario: 首次加载从 unknown 进入 checking
+
+- **GIVEN** 应用完成 Provider 列表加载且 Provider 为启用状态，内存健康状态初始化为 `unknown`
+- **WHEN** 首次健康扫描触发且 `cooldown_until` 为空或早于当前时间
+- **THEN** Provider 原子转换为 `checking` 并发起一次最长 10 秒的健康请求
+- **AND** 卡片、详情面板与状态栏同步显示检测中，禁止并发发起第二次检查
+
+#### Scenario: checking 按延迟阈值转换为 healthy 或 degraded
+
+- **GIVEN** Provider 当前状态为 `checking` 且健康请求返回 HTTP 2xx
+- **WHEN** 端到端延迟小于或等于 3000ms
+- **THEN** 状态转换为 `healthy`，连续失败计数清零并记录 `last_checked_at`
+- **AND** 延迟大于 3000ms 且小于或等于 10000ms 时改为 `degraded`，界面显示黄色状态与实测延迟
+
+#### Scenario: checking 连续失败转换为 unhealthy 并开启冷却
+
+- **GIVEN** Provider 当前状态为 `checking`，滚动 60 秒窗口内已存在 2 次网络错误、HTTP 5xx 或 10 秒超时
+- **WHEN** 第 3 次健康请求再次发生上述失败，或任意一次返回 HTTP 401/403
+- **THEN** 状态转换为 `unhealthy`，写入服务端字段 `cooldown_until = now + 60s`
+- **AND** 卡片显示离线，重新连接按钮展示剩余冷却秒数且不可调用上游服务
+
+#### Scenario: 冷却到期后重新检查并恢复
+
+- **GIVEN** Provider 为 `unhealthy` 且 `cooldown_until` 已到期
+- **WHEN** 下一次 30 秒调度扫描或用户点击重新连接
+- **THEN** 状态转换为 `checking` 并只发起一次健康请求
+- **AND** 请求成功时转换为 `healthy` 并清空 `cooldown_until`，失败时重新写入 60 秒冷却
+
+### Requirement: REQ-AISVC-ERR-02 — Provider POST/PUT/DELETE 错误边界 (Capability: provider-mutation-errors)
+
+Provider 变更 MUST 在确认成功响应后提交本地状态；网络错误、401 与 409 均保留服务端已确认数据，并通过统一错误 envelope 呈现。
+
+#### Scenario: POST 网络错误不插入临时 Provider
+
+- **GIVEN** 新增 Provider 表单包含合法 `name`、`base_url` 与 `protocol`
+- **WHEN** `POST /api/v1/ai-services` 因断网、连接拒绝或 10 秒超时未取得 HTTP 响应
+- **THEN** 列表不得插入 Provider，表单保持打开并保留用户输入
+- **AND** 界面显示错误码 `AISVC_NETWORK_ERROR` 与重试按钮，不自动重放 POST
+
+#### Scenario: PUT 网络错误回滚编辑态
+
+- **GIVEN** Provider 已存在且用户修改 `base_url` 或启用状态
+- **WHEN** `PUT /api/v1/ai-services/{id}` 因断网、连接拒绝或 10 秒超时未取得 HTTP 响应
+- **THEN** 卡片和详情面板恢复服务端最近一次确认值
+- **AND** 编辑表单保留未保存值并标记保存失败，不触发模型刷新或健康扫描
+
+#### Scenario: DELETE 网络错误保留 Provider 与引用
+
+- **GIVEN** 用户确认删除一个未被 Agent 引用的 Provider
+- **WHEN** `DELETE /api/v1/ai-services/{id}` 因断网、连接拒绝或 10 秒超时未取得 HTTP 响应
+- **THEN** Provider、密钥、模型与调用统计均保持不变
+- **AND** 删除按钮恢复可用并显示 `AISVC_NETWORK_ERROR`，不发起自动第二次 DELETE
+
+#### Scenario: 401 终止变更并要求重新认证
+
+- **GIVEN** 任一 Provider POST、PUT 或 DELETE 请求携带缺失或失效的应用会话凭据
+- **WHEN** 服务端返回 HTTP 401 与错误码 `AISVC_UNAUTHORIZED`
+- **THEN** 客户端丢弃本次乐观变更并打开重新认证入口
+- **AND** 响应和日志不得包含 Provider 密钥明文、主密钥或 Authorization 值
+
+#### Scenario: 409 删除冲突展示引用清单
+
+- **GIVEN** Provider 正被一个或多个 Agent 配置引用
+- **WHEN** 客户端调用 `DELETE /api/v1/ai-services/{id}`
+- **THEN** 服务端返回 HTTP 409、错误码 `AISVC_PROVIDER_IN_USE` 与 `details.reference_ids`
+- **AND** 客户端保留 Provider 并在确认框展示引用数量，禁止级联删除
+
+### Requirement: REQ-AISVC-ERR-03 — 密钥加密失败与冷却调用错误边界 (Capability: credential-and-cooldown-errors)
+
+密钥加解密失败与 Provider 冷却 MUST 采用可判定错误码，失败路径不得落盘、回显或记录凭据明文。
+
+#### Scenario: Key 加密失败执行事务回滚
+
+- **GIVEN** 用户提交一个非空 API Key，服务端已生成 `key_id`
+- **WHEN** AES-256-GCM 加密、96-bit nonce 生成或安全凭据库主密钥读取失败
+- **THEN** 服务端回滚 `ai_service_keys` 写入并返回 HTTP 500、错误码 `AISVC_KEY_ENCRYPTION_FAILED`
+- **AND** 客户端清空密钥输入缓冲区，响应、应用日志与审计日志均不含明文 Key
+
+#### Scenario: cooldown 期间阻止健康检查与业务调用
+
+- **GIVEN** Provider 的 `cooldown_until` 晚于当前时间
+- **WHEN** 客户端请求健康检查、Chat、生成、模型刷新或重新连接
+- **THEN** 服务端不连接 Provider，上述请求统一返回 HTTP 429 与错误码 `AISVC_PROVIDER_COOLDOWN`
+- **AND** 响应头 `Retry-After` 为向上取整的剩余秒数，错误 envelope 的 `details.cooldown_until` 返回 UTC 时间
+
+#### Scenario: Key 解密失败隔离故障 Key
+
+- **GIVEN** 已存密文的认证标签校验失败或安全凭据库主密钥不可用
+- **WHEN** 调用编排层读取该 Key
+- **THEN** 当前 Key 标记为 `unavailable`，返回内部错误码 `AISVC_KEY_DECRYPTION_FAILED` 并进入既定 failover
+- **AND** 若无后续可用 Key，外部响应为 HTTP 503、错误码 `AISVC_NO_USABLE_KEY`，不得返回解密细节
+
+### Requirement: REQ-AISVC-STORE-02 — AI 服务 UI 持久化、恢复与清除语义 (Capability: ai-services-persistence)
+
+前端 MUST 只在 localStorage 键 `aigc-ai-services-store-v1` 保存非敏感偏好；凭据、健康结果、冷却计时器与请求日志不得写入该键。
+
+#### Scenario: reload 从版本化 key 恢复非敏感偏好
+
+- **GIVEN** `aigc-ai-services-store-v1` 包含 `version=1`、`selectedProviderId`、`activeTab`、`detailPanelOpen`、`healthScanEnabled` 与 `updatedAtEpochMs`
+- **WHEN** 页面在记录写入后 30 天内重新加载
+- **THEN** store 恢复选中 Provider、`providers|keys` Tab 与详情面板开关
+- **AND** 健康状态初始化为 `unknown`，随后按 3 秒防抖规则发起扫描
+
+#### Scenario: 超过保留期的数据回退默认值
+
+- **GIVEN** `updatedAtEpochMs` 距当前时间超过 `retentionDays=30` 天
+- **WHEN** store 执行 hydration
+- **THEN** 删除 `aigc-ai-services-store-v1` 并采用工厂默认值
+- **AND** 不从过期记录恢复 Provider 选择、Tab 或面板状态
+
+#### Scenario: 损坏或版本不匹配的数据安全降级
+
+- **GIVEN** localStorage 值不是合法 JSON，或 `version` 不等于 `1`
+- **WHEN** store 执行 hydration
+- **THEN** 捕获解析错误并采用工厂默认值，页面保持可操作
+- **AND** 仅删除 `aigc-ai-services-store-v1`，不得清空同源其他 localStorage 数据
+
+#### Scenario: 页面卸载与应用卸载清除不同数据层
+
+- **GIVEN** 页面持有健康扫描定时器、AbortController 与内存凭据缓存 `aigc-ai-services-credential-cache-v1`
+- **WHEN** 页面触发 `beforeunload` 或模块卸载
+- **THEN** 取消定时器和在途请求，覆盖并清空内存凭据字节，同时保留非敏感 UI 偏好
+- **AND** 应用卸载或执行清除 AI 服务数据时删除 localStorage 键、数据库凭据密文与安全凭据库别名 `aigc.ai-services.credentials.master-key.v1`
+
+### Requirement: REQ-AISVC-CONC-01 — 健康扫描 3 秒防抖与单飞约束 (Capability: health-scan-concurrency)
+
+启动、配置保存、定时扫描与测试连接共享按 Provider 隔离的 3000ms 防抖器，并保证每个 Provider 同时最多一个健康请求。
+
+#### Scenario: 3 秒窗口内多触发合并为一次扫描
+
+- **GIVEN** 同一 Provider 在 3000ms 内连续收到启动、Tab 切换与手动测试连接触发
+- **WHEN** 防抖窗口结束
+- **THEN** 仅发起一次健康请求，状态只发生一次 `unknown|healthy|degraded|unhealthy → checking` 转换
+- **AND** 所有触发方订阅同一个 Promise 结果并接收相同 `last_checked_at`
+
+#### Scenario: 在途扫描期间拒绝并发请求
+
+- **GIVEN** 同一 Provider 已存在一个未完成的健康请求
+- **WHEN** 30 秒调度器或用户再次点击测试连接
+- **THEN** 不创建第二个网络请求，调用方复用在途请求结果
+- **AND** 不增加连续失败计数，也不重复写入健康日志
+
+#### Scenario: 配置变更取消旧端点扫描
+
+- **GIVEN** 旧 `base_url` 的健康请求仍在执行
+- **WHEN** PUT 成功保存新 `base_url`
+- **THEN** 使用 AbortController 取消旧请求，旧结果不得覆盖 Provider 状态
+- **AND** 新端点在 3000ms 防抖后进入 `checking`，10 秒超时从新请求发起时重新计时
+
+### Requirement: REQ-AISVC-CONC-02 — Key failover 三次上限与失败冷却 (Capability: bounded-key-failover)
+
+`failover` 策略 MUST 按优先级尝试最多 3 个不同且启用的 Key；单个业务请求不得重复使用已失败 Key，也不得超过 3 次上游调用。
+
+#### Scenario: 第二或第三个 Key 成功后立即停止
+
+- **GIVEN** Provider 至少有 3 个启用 Key，按 `priority` 升序排列
+- **WHEN** 第 1 个 Key 返回 401 或可重试失败，第 2 个或第 3 个 Key 返回 HTTP 2xx
+- **THEN** 返回成功 envelope，并记录实际尝试次数与成功 `key_id`
+- **AND** 成功后不再调用后续 Key，外部响应不得暴露 Key 标识或密钥尾号
+
+#### Scenario: 可用 Key 超过三个仍限制为三次
+
+- **GIVEN** Provider 有 4 个或更多启用 Key
+- **WHEN** 前 3 个 Key 均发生网络错误、HTTP 401、429、5xx 或 10 秒超时
+- **THEN** 本次请求在第 3 次失败后终止，第 4 个 Key 不得被调用
+- **AND** 返回 HTTP 503、错误码 `AISVC_FAILOVER_EXHAUSTED` 与 `details.attempts=3`
+
+#### Scenario: 请求语义 4xx 不切换 Key
+
+- **GIVEN** 第 1 个 Key 对上游请求返回 HTTP 400、404 或 422
+- **WHEN** 响应表明请求参数或模型名无效而非 Key 认证失败
+- **THEN** 立即返回对应 4xx 错误，不尝试第 2 个 Key
+- **AND** 不增加 Key 失败计数，不写入 Provider 冷却时间
+
+#### Scenario: 三次失败开启 Provider 60 秒冷却
+
+- **GIVEN** 一个业务请求已经尝试 3 个不同 Key 且全部为可重试失败
+- **WHEN** failover 达到上限
+- **THEN** 原子写入 `cooldown_until = now + 60s` 并将 Provider 转换为 `unhealthy`
+- **AND** 60 秒内的新业务请求在选 Key 前返回 `AISVC_PROVIDER_COOLDOWN`，不得触发任何上游调用
+
+### Requirement: REQ-AISVC-API-01 — Provider CRUD 端点、状态码与 envelope (Capability: provider-api-contract)
+
+`GET/POST/PUT/DELETE /api/v1/ai-services` 系列端点 MUST 使用统一 envelope：成功为 `data` 非空、`error=null`，失败为 `data=null`、`error={code,message,details}`；两者均含 `meta={request_id,timestamp}`。
+
+#### Scenario: GET 列表返回过滤结果与分页元数据
+
+- **GIVEN** 数据库存在不同 `enabled` 与 `type` 的 Provider
+- **WHEN** 调用 `GET /api/v1/ai-services?enabled=true&type=openai`
+- **THEN** 返回 HTTP 200，`data.items` 仅含匹配项且每项包含 `id,name,base_url,protocol,enabled,health_status,cooldown_until`
+- **AND** `meta` 包含 `request_id`、UTC `timestamp`、`total`，列表不得包含 Key 密文或明文
+
+#### Scenario: POST 创建与重复冲突使用确定状态码
+
+- **GIVEN** 请求体包含合法 `name`、HTTPS 或 localhost `base_url`、受支持 `protocol`
+- **WHEN** 调用 `POST /api/v1/ai-services`
+- **THEN** 创建成功返回 HTTP 201 与完整 Provider `data`；字段校验失败返回 422、错误码 `AISVC_VALIDATION_ERROR`
+- **AND** 同一规范化 `base_url + protocol` 已存在时返回 HTTP 409、错误码 `AISVC_PROVIDER_DUPLICATE`
+
+#### Scenario: PUT 更新采用完整错误映射
+
+- **GIVEN** 客户端提交 Provider 可更新字段
+- **WHEN** 调用 `PUT /api/v1/ai-services/{id}`
+- **THEN** 成功返回 HTTP 200 与更新后 `data`；ID 不存在返回 404、错误码 `AISVC_PROVIDER_NOT_FOUND`
+- **AND** 版本字段与当前记录不一致时返回 409、错误码 `AISVC_VERSION_CONFLICT`，不得覆盖较新记录
+
+#### Scenario: DELETE 成功、缺失与引用冲突可判定
+
+- **GIVEN** 客户端调用 `DELETE /api/v1/ai-services/{id}`
+- **WHEN** Provider 存在且无 Agent 引用
+- **THEN** 返回 HTTP 200，`data.deleted_id` 等于请求 ID，关联 Key 与模型在同一事务内删除
+- **AND** ID 不存在返回 404 `AISVC_PROVIDER_NOT_FOUND`；存在引用返回 409 `AISVC_PROVIDER_IN_USE`
+
+### Requirement: REQ-AISVC-API-02 — API Key 端点与密文响应契约 (Capability: credential-api-contract)
+
+Key 创建、列表与删除端点 MUST 采用统一 envelope，服务端仅接收一次明文并永久禁止在响应中返回明文、密文、nonce、认证标签或主密钥别名。
+
+#### Scenario: POST Key 加密成功只返回脱敏元数据
+
+- **GIVEN** Provider 存在且请求体包含非空 `api_key`、整数 `priority` 与 `enabled`
+- **WHEN** 调用 `POST /api/v1/ai-services/{id}/keys`
+- **THEN** 使用 AES-256-GCM 加密并返回 HTTP 201，`data` 仅含 `id,provider_id,masked_value,priority,enabled,created_at`
+- **AND** `masked_value` 格式为固定掩码加最后 4 位，数据库事务提交前完成认证标签校验
+
+#### Scenario: GET Key 列表永不返回密码材料
+
+- **GIVEN** Provider 存在多个已加密 Key
+- **WHEN** 调用 `GET /api/v1/ai-services/{id}/keys`
+- **THEN** 返回 HTTP 200 与按 `priority,id` 排序的脱敏条目
+- **AND** JSON 字段中不得出现 `api_key`、`ciphertext`、`nonce`、`auth_tag` 或安全凭据库别名
+
+#### Scenario: DELETE Key 保持幂等边界与最少可用约束
+
+- **GIVEN** 客户端调用 `DELETE /api/v1/ai-services/{id}/keys/{key_id}`
+- **WHEN** Key 存在且删除后仍满足 Provider 的启用约束
+- **THEN** 返回 HTTP 200 与 `data.deleted_key_id`，密文记录在事务内删除
+- **AND** Key 不存在返回 404 `AISVC_KEY_NOT_FOUND`；删除最后一个启用 Key 会返回 409 `AISVC_LAST_ENABLED_KEY`
+
+### Requirement: REQ-AISVC-CFG-01 — 持久化键、默认值、保留期与加密参数 (Capability: ai-services-configuration-defaults)
+
+AI 服务模块 MUST 使用以下固定配置：localStorage 键 `aigc-ai-services-store-v1`、安全凭据库别名 `aigc.ai-services.credentials.master-key.v1`、AES-256-GCM、30 天 UI 偏好保留期、3 秒扫描防抖、10 秒超时、最多 3 次 failover 与 60 秒冷却。
+
+#### Scenario: 首次启动装载全部工厂默认值
+
+- **GIVEN** localStorage 与 AI 服务数据库均无历史配置
+- **WHEN** 模块首次初始化
+- **THEN** 使用 `activeTab=providers`、`selectedProviderId=null`、`detailPanelOpen=true`、`healthScanEnabled=true`、`healthScanIntervalMs=30000`
+- **AND** 使用 `healthScanDebounceMs=3000`、`healthTimeoutMs=10000`、`failoverMaxAttempts=3`、`cooldownMs=60000`、`retentionDays=30`
+
+#### Scenario: 每个 Key 使用独立 AES-256-GCM 参数
+
+- **GIVEN** 安全凭据库已保存 256-bit 主密钥别名 `aigc.ai-services.credentials.master-key.v1`
+- **WHEN** 服务端加密一个新 API Key
+- **THEN** 为该 Key 生成独立 96-bit 随机 nonce 与 128-bit authentication tag，AAD 固定为 `provider_id:key_id:v1`
+- **AND** 数据库只保存 `encrypted_key,nonce,auth_tag,key_version=1,last_four`，主密钥不得写入数据库或 localStorage
+
+#### Scenario: 保留期与清除动作按固定键执行
+
+- **GIVEN** UI 偏好已保存且凭据密文已写入数据库
+- **WHEN** UI 偏好超过 30 天、用户执行清除 AI 服务数据或应用卸载
+- **THEN** 过期清理仅移除 `aigc-ai-services-store-v1`；显式清除或卸载同时删除 AI 服务密文记录
+- **AND** 显式清除或卸载删除安全凭据库别名并覆盖内存缓存，不触碰同源其他模块的持久化键
 
 ## BDD Scenarios（Stub）
 

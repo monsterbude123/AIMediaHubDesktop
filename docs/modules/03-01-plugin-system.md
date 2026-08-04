@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 模块 0: 插件系统
 
 > **版本**: v3.0.0-alpha.9  
@@ -285,12 +289,14 @@ Phase 1 的插件隔离是基于**约定**的，不是沙箱级别的：
 
 ### 9.1 纯展示组件模式
 
-所有 00-01-foundation 组件遵循**纯展示组件**约定：只接收 `Props`，禁止直接 import Store。
+所有 00-01-foundation 组件遵循**纯展示组件**约定：只接收 `Props`，数据由父组件注入。
+
+> 反模式：子组件禁止直接 import/读 Store，详见 `../standards/component-patterns.md` §1.1
 
 | 规则 | 说明 | 正确示例 |
 |------|------|---------|
 | Props 驱动 | 组件只通过 Props 接口接收数据 | `ActivityBarIcon(Props)`, `NavLink(Props)` |
-| 禁止 Store | 组件文件内禁止 `import { useXxxStore }` | 所有 00-01-foundation 组件 0 Store import |
+| 禁止 Store | 组件文件内禁止 `import { useXxxStore }` — 详见 `../standards/component-patterns.md` §1.2 | 所有 00-01-foundation 组件 0 Store import |
 | Props 对齐契约 | Props 类型必须与 `docs/specs/contracts/component-props.md` 定义一致 | `ActivityBarIconProps` 字段名/类型完全对齐契约 |
 
 **示例 — ActivityBarIcon / NavLink 纯 Props 模式**：
@@ -338,9 +344,8 @@ QuickActionCard.tsx        ← 纯 Props 组件（最深叶子）
 > 源码验证: `DesktopShell.tsx` 第 29-37 行集中 import Store；`WelcomeContent.tsx` 第 13-23 行 Props 接口；`QuickActionCard.tsx` 第 6-11 行 Props 接口。三者均无跨层 Store 引用。
 
 **禁止模式**：
-- ❌ 子组件内部 `import { useLayoutStore }` 直接读数据 — 绕过 Props 注入
-- ❌ 跨层透传 Store 引用 — 必须逐层拆解为具体字段
-- ❌ Context 绕过 Props — 00-01-foundation 暂不引入 Context（保持简单）
+
+> 反模式：子组件禁止直接 import/读 Store、禁止跨层透传 Store 引用、禁止 Context 绕过 Props — 详见 `../standards/component-patterns.md` §1.1。00-01-foundation 暂不引入 Context（保持简单）。
 
 ### 9.3 组件目录约定
 
@@ -360,7 +365,7 @@ src/components/{NN}-{name}/     ← 新建模块组件放此
 | 约定 | 说明 |
 |------|------|
 | 目录名 | `{NN}-{kebab-case}`，NN = 模块编号（00=foundation, 01=layout, ...） |
-| 一组件一文件 | 禁止将多个组件写在同一文件 |
+| 一组件一文件 | 禁止将多个组件写在同一文件（详见 `../standards/component-patterns.md` §11） |
 | 测试放 `__tests__/` | 与 Vitest 默认配置对齐 |
 | contract.test.tsx 必含 | 每个组件目录必须有此文件（见 §9.4） |
 

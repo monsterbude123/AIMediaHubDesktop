@@ -1,4 +1,8 @@
-﻿# 08 — 诊断问题 API（Diagnostic Issues API）
+---
+layer: fact
+---
+
+# 08 — 诊断问题 API（Diagnostic Issues API）
 
 > **版本**: v1.0.0
 > **日期**: 2026-07-10

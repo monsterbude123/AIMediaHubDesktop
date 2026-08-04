@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # API Contracts — 00-01-foundation 模块
 
 > 权威源：`src-tauri/src/api/health.rs` + `src-tauri/src/api/plugins.rs` + `src-tauri/src/api/events.rs`

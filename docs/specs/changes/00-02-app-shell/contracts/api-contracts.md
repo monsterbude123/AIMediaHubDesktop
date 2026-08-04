@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # API Contracts — 00-02-app-shell
 
 > 本模块为纯前端 UI 布局，无后端 API 交互

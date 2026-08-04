@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # define.md — 04 模型管理完整模块
 
 > 变更号: 03-02-model-management | 日期: 2026-07-23 | 状态: 📐 Define | 覆盖旧版（root_path 子任务并入 C5.2）

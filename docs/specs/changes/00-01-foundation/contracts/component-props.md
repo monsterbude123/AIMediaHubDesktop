@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Component Props Contract — 00-01-foundation 模块
 
 > 权威源：`src/components/00-foundation/*.tsx` + `src/components/layout/*.tsx`
@@ -8,7 +12,9 @@
 
 ## §0 核心原则（继承自项目级契约）
 
-所有组件 **必须接受显式 Props**（纯展示组件），**禁止**直接读 Store。数据由父组件 `DesktopShell` 从 Store 取出后通过 Props 注入。
+所有组件 **必须接受显式 Props**（纯展示组件），数据由父组件 `DesktopShell` 从 Store 取出后通过 Props 注入。
+
+> 反模式：子组件禁止直接 import/读 Store，详见 `../../../../standards/component-patterns.md` §1.1
 
 参见 `../../contracts/component-props.md` §核心原则
 

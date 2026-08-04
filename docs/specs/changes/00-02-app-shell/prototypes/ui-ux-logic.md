@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 应用外壳 — UI/UX 交互逻辑 v2.0
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/workbench.html`](../../../../../aigc-desktop-ui.design/pages/workbench.html)（标题: 工作台 — AIGC Media Hub）+ 同目录 `sidebar-states.html` / `split-screen.html` / `command-palette.html`

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 16 — 任务队列面板（BottomPanel Queue Tab）
 
 > **版本**: v1.1.0

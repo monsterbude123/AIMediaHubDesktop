@@ -1,8 +1,12 @@
+---
+layer: fact
+---
+
 # AIGC Media Hub v3 — 系统级需求规格
 
 > 版本: v3.0.0-alpha.28
 > 最后更新: 2026-07-25
-> 合并引擎: spec-merge.py (fullstack4traev9)
+> 合并引擎: spec-merge.py (fullstack4TraeV10)
 
 ---
 

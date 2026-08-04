@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Store Contracts — 00-01-foundation 模块
 
 > 权威源：`src/shared/stores/layoutStore.ts` + `src/shared/stores/moduleRegistryStore.ts` + `src/shared/stores/recentItemsStore.ts`

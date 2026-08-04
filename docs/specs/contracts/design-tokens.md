@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Design Tokens Contract — CSS 令牌契约
 
 > Phase 3: UI/UX 重构 | 来源: prototypes/ 全模块提取  

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-01-foundation — 设计决策
 
 ## Axum + HTTP 而非 Tauri IPC

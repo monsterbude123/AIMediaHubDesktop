@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 底部面板 — UI/UX 交互逻辑
 
 > **Change**: 03-06-bottom-panel | **配对**: design-prompt.md（视觉规范）

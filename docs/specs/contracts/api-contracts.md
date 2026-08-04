@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # API Contracts — API 接口契约
 
 > 基于 GitNexus 分析的 71 个端点，按模块聚合。

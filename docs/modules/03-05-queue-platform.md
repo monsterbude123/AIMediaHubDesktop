@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 21 — 队列平台（多模块基座）
 
 > **版本**: v1.0.0
@@ -178,7 +182,7 @@
 
 ### 6.2 必须遵守的 5 段必含（来自 [queue-integration.md §1-§5](../standards/queue-integration.md)）
 
-1. **5 emoji 视觉**（`statusEmoji.ts`）— 禁止自定义状态色
+1. **5 emoji 视觉**（`statusEmoji.ts`）— 复用 7 emoji（反模式：禁止自定义状态色，详见 [queue-integration.md §8.1](../standards/queue-integration.md)）
 2. **4 批量按钮**（`batchActions.ts`）— 暂停/取消/重试/清除
 3. **乐观更新**（`optimisticUpdate` + `rollbackUpdate`）— snapshot 模式
 4. **SSE 命名空间**（`eventAliases.ts`）— 4 module × 8 = 32 事件
@@ -186,10 +190,11 @@
 
 ### 6.3 禁止行为
 
+> 反模式清单详见 [queue-integration.md §8.1](../standards/queue-integration.md)（禁止自定义状态 emoji、跨 module 批量操作等）
+
 - ❌ 禁止修改 09/18/02 原 API（21 是消费方扩展，零修改）
 - ❌ 禁止直接操作 taskPlatformStore（必须走 actions）
-- ❌ 禁止新建状态 emoji（必须复用 7 emoji）
-- ❌ 禁止跨 module 跨 store 共享状态（必须经 INV-008 严格隔离）
+- ❌ 禁止跨 module 跨 store 共享状态（必须经 INV-008 严格隔离，详见 [queue-integration.md §8.1](../standards/queue-integration.md)）
 
 ---
 

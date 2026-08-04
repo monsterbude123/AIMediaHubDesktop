@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 01-03-asset-management — Define
 
 > 合并模块: 02-asset-management + 03-default-asset-mount + 25-asset-deduplication

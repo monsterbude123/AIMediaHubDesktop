@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 项目基础建设 — UI/UX 交互逻辑
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/welcome.html`](../../../../../aigc-desktop-ui.design/pages/welcome.html)（标题: 欢迎 — AIGC Media Hub）

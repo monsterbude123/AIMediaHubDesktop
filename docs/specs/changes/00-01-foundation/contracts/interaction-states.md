@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Interaction States Contract — 00-01-foundation 模块
 
 > 权威源：`src/components/00-foundation/*.tsx` + spec.md §Capabilities

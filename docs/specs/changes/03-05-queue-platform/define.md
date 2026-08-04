@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-05-queue-platform — Define
 
 > 来源: spec.md + design.md + prototypes/ui-ux-logic.md + contracts/（store/component/domain/api/event/interaction）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 队列平台接入标准 v1.0
 
 > **项目级标准**: 本文件从 [03-05-queue-platform Contract 阶段](file:///d:/workspace/ai-dev/AIGCMediaDesktop/docs/archive/done/21-queue-platform/) 提炼（2026-07-13）— 所有「任务类模块」接入队列平台的事实唯一源

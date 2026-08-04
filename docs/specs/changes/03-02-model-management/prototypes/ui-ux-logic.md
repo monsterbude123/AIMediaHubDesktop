@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 模型管理 — UI/UX 交互逻辑
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/models.html`](../../../../../aigc-desktop-ui.design/pages/models.html)（标题: 模型管理 — AIGC Media Hub）+ `model-archive.html` / `model-download.html` / `model-scanner.html` / `recommend-panel.html`

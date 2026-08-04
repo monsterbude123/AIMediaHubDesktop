@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 模型管理 — 设计提示词
 
 > 基于 `aigc-desktop-ui.design/pages/models.html` 已有视觉产出，提炼可交付设计师/实现者的设计规范。

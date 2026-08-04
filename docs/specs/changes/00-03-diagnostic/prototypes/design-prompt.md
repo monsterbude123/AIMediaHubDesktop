@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 诊断系统 — 设计提示词
 
 > **视觉源**: [`aigc-desktop-ui.design/pages/diagnostic.html`](../../../../../aigc-desktop-ui.design/pages/diagnostic.html)（标题: 诊断 — AIGC Media Hub）+ `error-fallback.html` + `toast-feedback.html`（同目录）

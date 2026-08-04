@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Validation Rules — 00-02-app-shell
 
 > 面板尺寸约束与状态校验规则

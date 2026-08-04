@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Domain Models — 00-03-diagnostic 领域模型
 
 > **模块**: 00-03-diagnostic（诊断与健康监控）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-05-task-queue — 设计提示词（占位）
 
 > **⚠️ 占位文件** — 本 change 处于 Stub 阶段，原型内容**等待 Designer 交付**后补全。

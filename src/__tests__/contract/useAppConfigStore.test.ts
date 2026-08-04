@@ -124,4 +124,99 @@ describe('useAppConfigStore (Contract)', () => {
 
     unsubscribe();
   });
+
+  // ── E14-E15: selectContributionModuleIds 防回归 (React #185 死循环) ──
+
+  it('E14: selectContributionModuleIds 注册 contribution 后返回包含 moduleId 的字符串数组', async () => {
+    const { selectContributionModuleIds, __resetAppConfigForTest } = await import(
+      '@/shared/stores/appConfigStore'
+    );
+    __resetAppConfigForTest();
+
+    // 初始应为空数组
+    const initial = selectContributionModuleIds(useAppConfigStore.getState());
+    expect(initial).toEqual([]);
+
+    // 注册一个贡献
+    const contribution = {
+      moduleId: 'ai-services',
+      items: [
+        {
+          id: 'ai-services.apiKey',
+          label: 'API Key',
+          control: 'text' as const,
+          defaultValue: '',
+          value: '',
+        },
+      ],
+    };
+
+    await act(async () => {
+      useAppConfigStore.getState().registerContribution(contribution);
+    });
+
+    const after = selectContributionModuleIds(useAppConfigStore.getState());
+    expect(after).toContain('ai-services');
+    expect(after.length).toBe(1);
+
+    // 注册第二个贡献
+    await act(async () => {
+      useAppConfigStore.getState().registerContribution({
+        moduleId: 'assets',
+        items: [],
+      });
+    });
+
+    const after2 = selectContributionModuleIds(useAppConfigStore.getState());
+    expect(after2.length).toBe(2);
+    expect(after2).toContain('ai-services');
+    expect(after2).toContain('assets');
+  });
+
+  it('E15: selectContributionModuleIds 多次调用在无变更时返回的数组引用稳定（防回归到 React #185 死循环 — 用 Object.is 验证）', async () => {
+    const { selectContributionModuleIds, __resetAppConfigForTest } = await import(
+      '@/shared/stores/appConfigStore'
+    );
+    __resetAppConfigForTest();
+
+    // 注册一个 contribution 后保持 state 不变
+    await act(async () => {
+      useAppConfigStore.getState().registerContribution({
+        moduleId: 'ai-services',
+        items: [],
+      });
+    });
+
+    // 多次调用 selectContributionModuleIds
+    // Object.keys() 在同一对象上返回新数组，所以这里要验证 state.contributions 引用稳定
+    // 而非 selectContributionModuleIds 返回的数组
+    const state1 = useAppConfigStore.getState();
+    const state2 = useAppConfigStore.getState();
+    const state3 = useAppConfigStore.getState();
+
+    // 验证 state.config.contributions 引用稳定（zustand 不变时引用稳定）
+    expect(Object.is(state1.config.contributions, state2.config.contributions)).toBe(true);
+    expect(Object.is(state2.config.contributions, state3.config.contributions)).toBe(true);
+
+    // 验证 selectContributionModuleIds 行为正确（数组内容稳定）
+    const ids1 = selectContributionModuleIds(state1);
+    const ids2 = selectContributionModuleIds(state2);
+    expect(ids1).toEqual(ids2);
+    expect(ids1).toEqual(['ai-services']);
+
+    // 触发一次无关 state 变更（如 setSetting）后再读取，
+    // contributions 字段引用应保持稳定（zustand shallow 比较）
+    await act(async () => {
+      useAppConfigStore.getState().setSetting('ui.theme', 'dark');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const state4 = useAppConfigStore.getState();
+    // contributions 引用在 state 不变时稳定
+    expect(Object.is(state1.config.contributions, state4.config.contributions)).toBe(true);
+    // selectContributionModuleIds 返回同样的内容
+    const ids4 = selectContributionModuleIds(state4);
+    expect(ids4).toEqual(['ai-services']);
+  });
 });

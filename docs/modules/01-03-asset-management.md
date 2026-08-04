@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 模块 1: 资产管理
 
 > **版本**: v3.0.0-alpha.19
@@ -359,7 +363,9 @@ preview=true: 走 (a)(b)(c) 不执行 (d)(e), 返回与执行同结构 (DedupeRe
 
 响应式行为（xs/sm/md+ 断点、紧凑模式、响应式契约、移动端降级、触摸支持、验证清单）**全部继承自框架级规范** → `../standards/module-integration.md` §7。
 
-本模块消费 `useResponsive()` hook（框架提供），禁止自行处理窗口大小变化 / 自行定义断点表。
+本模块消费 `useResponsive()` hook（框架提供）。
+
+> 反模式：禁止自行处理窗口 resize / 自行定义断点表，详见 `../standards/module-integration.md` §7
 
 ---
 
@@ -406,7 +412,9 @@ preview=true: 走 (a)(b)(c) 不执行 (d)(e), 返回与执行同结构 (DedupeRe
 | 音频 | 音频播放器，中央 ♪ 图标 + 进度条 + ▶ 播放按钮 + 当前时间/总时长 |
 | 文本 | 文本内容 `whitespace-pre-wrap` 直接渲染，overflow 滚动 |
 
-**颜色令牌映射**（禁止 `slate-*` 硬编码）：
+**颜色令牌映射**：
+
+> 反模式：禁止硬编码颜色（如 `slate-*`），详见 `../standards/component-patterns.md` §2.2
 
 | 元素 | 令牌 |
 |------|------|

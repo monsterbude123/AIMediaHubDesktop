@@ -1,4 +1,8 @@
-﻿# 模块 10: Workbench App Shell
+---
+layer: fact
+---
+
+# 模块 10: Workbench App Shell
 
 > **版本**: v3.0.0-alpha.22  
 > **依赖**: `00-base-prepare` ✅、`01-scaffold-foundation` ✅  

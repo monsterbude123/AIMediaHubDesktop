@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — Event Contracts
 
 > **状态**: 🟢 approved

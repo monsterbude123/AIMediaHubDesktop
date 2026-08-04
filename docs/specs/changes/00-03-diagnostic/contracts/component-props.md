@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Component Props — 00-03-diagnostic 组件 Props 契约
 
 > **模块**: 00-03-diagnostic（诊断与健康监控）

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 15 — 问题面板（BottomPanel Problems Tab）
 
 > **版本**: v1.0.0

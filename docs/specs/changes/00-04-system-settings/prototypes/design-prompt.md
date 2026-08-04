@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-04-system-settings — 设计提示词 v1.0
 
 > **变更摘要**: 从零构建 SystemSettingsPage 设计提示词。Settings 入口位于 ActivityBar ⚙️ 图标，页面布局为左侧 CategoryNav（w-56）+ 右侧 SettingsGroup 滚动词，遵循翡翠绿暗色主题体系，基于 `aigc-desktop-ui.design/pages/settings.html` 视觉源。

@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # Event Contracts — 00-03-diagnostic 事件契约
 
 > **模块**: 00-03-diagnostic（诊断与健康监控）

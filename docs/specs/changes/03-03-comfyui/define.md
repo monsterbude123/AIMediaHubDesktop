@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 03-03-comfyui — Define（骨架）
 
 > **状态**: 🟡 Stub

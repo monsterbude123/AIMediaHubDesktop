@@ -5,6 +5,7 @@ v10_source: migrate-v9-to-v10
 v10_keep: spec.md + prototypes/ + contracts/
 v10_drop: plan.md + tasks.md + checklist.md + _invalidated/
 v10_note: 本 change 已完成 V10 简化迁移，AI 重新进入时按 Trae /spec → Spec-Enhancer 走 5 阶段
+layer: fact
 ---
 
 # 03-04-aigc-capabilities — Spec（骨架）
@@ -612,3 +613,84 @@ RecommendPanel（参考 `recommend-panel.html`）渲染 6 个能力卡片网格 
 - **AND** 接收 JSON 响应 `{text:"转写文本", language:"zh", duration:5.2}`
 - **AND** 响应 DTO `content` 字段 = 转写文本，`artifacts` 数组为空（纯 JSON 能力）
 - **AND** usage 字段记录 audio_seconds=5.2 → 按 Provider 计费规则换算 cost_usd
+
+## 5. ADDED Requirements (prototype 反推)
+
+### Requirement: AIGCCAP-PROTO-STATE-01 — 能力生命周期与用户启用状态转换
+能力注册状态严格按 `draft → active → disabled → deprecated` 转换；仅 `draft → active`、`active → disabled`、`disabled → active`、`disabled → deprecated` 合法。用户启用集合只允许包含 `active` 能力，用户禁用时从集合移除并立即阻止新调用。
+
+#### Scenario: draft 发布为 active
+- **GIVEN** `chat` 为 `draft`，用户启用集合为空
+- **WHEN** 管理端将 `chat` 转换为 `active`
+- **THEN** 注册状态为 `active`，新用户默认集合包含 `chat`，已有用户集合不被改写
+
+#### Scenario: 用户禁用 active 能力
+- **GIVEN** `image_gen` 为 `active` 且用户已启用
+- **WHEN** POST `/api/v1/aigc/capabilities/disable` body `{ "capability_id":"image_gen" }`
+- **THEN** 返回 200，集合移除该 id，后续 invoke 返回 503 `capability_disabled`，执行中任务继续到终态
+
+### Requirement: AIGCCAP-PROTO-ERR-01 — invoke 错误边界
+服务区分输入校验、凭据、限流和 Provider 执行失败，返回稳定错误码、HTTP 状态与操作字段，凭据内容不得进入响应或日志。
+
+#### Scenario: 输入 schema 校验失败
+- **GIVEN** `chat` 的 input_schema 要求非空 `messages`
+- **WHEN** invoke body 缺少 `messages`
+- **THEN** 返回 422 `{ "error":"invalid_input", "field":"messages" }`，不创建任务且不调用 Provider
+
+#### Scenario: 凭据缺失与限流
+- **GIVEN** `tts` 没有可用 Provider 凭据
+- **WHEN** 客户端调用 tts invoke
+- **THEN** 返回 401 `{ "error":"credentials_missing", "action":"configure_provider" }`
+- **AND** Provider 返回 429 时响应 429、`Retry-After: 30`，任务标记 `rate_limited` 且最多重试一次
+
+### Requirement: AIGCCAP-PROTO-PERSIST-01 — localStorage 偏好持久化
+前端使用 `localStorage` key `aigc-capabilities-store-v1` 保存 `{ enabledCapabilityIds: string[], updatedAt: string }`；JSON 无效或版本不匹配时恢复默认集合并覆盖为合法 JSON。
+
+#### Scenario: 启用切换跨刷新保持
+- **GIVEN** 用户启用集合为 `['chat','vision']`
+- **WHEN** 用户禁用 `vision` 后刷新应用
+- **THEN** localStorage 集合和初始化结果均为 `['chat']`，capability id 去重并排序
+
+#### Scenario: 存储损坏时恢复默认值
+- **GIVEN** `aigc-capabilities-store-v1` 不是合法 JSON
+- **WHEN** RecommendPanel 初始化
+- **THEN** 使用内置默认集合并写回 v1 合法对象
+
+### Requirement: AIGCCAP-PROTO-CONCURRENCY-01 — 防抖、SSE 单连接与记录去重
+同一 capability 的 invoke 点击防抖 1 秒；同一 task 的 streaming SSE 仅允许一个活动连接；相同用户、capability、输入哈希的调用记录在 60 秒内只保留一条。
+
+#### Scenario: 1 秒内重复点击只创建一个任务
+- **GIVEN** 用户已提交一次 `chat` invoke
+- **WHEN** 1 秒内再次提交相同请求
+- **THEN** 第二次返回首个 `task_id`，不新增任务且不重复扣费
+
+#### Scenario: SSE 单连接且记录去重
+- **GIVEN** task `t-1` 已有活动 SSE，且相同输入哈希记录创建于 60 秒内
+- **WHEN** 客户端再次连接 SSE 并提交相同 invoke
+- **THEN** SSE 返回 409 `stream_already_connected`，invoke 返回首条记录的 `task_id`，窗口内仅一条记录
+
+### Requirement: AIGCCAP-PROTO-API-01 — 列表、启停、invoke 与 SSE 行为
+API 提供 `POST /api/v1/aigc/capabilities/invoke`、`GET /api/v1/aigc/capabilities/list`、`POST /api/v1/aigc/capabilities/enable`、`POST /api/v1/aigc/capabilities/disable`；异步 invoke 返回 `task_id`，SSE `/api/v1/aigc/events/{task_id}` 推送 `queued`、`progress`、`completed` 或 `failed`。
+
+#### Scenario: 列表与启停状态一致
+- **GIVEN** `chat` 为 active 且用户未启用
+- **WHEN** GET list 后 POST enable body `{ "capability_id":"chat" }`
+- **THEN** 首次列表为 `enabled=false`，enable 返回 200，随后列表为 `enabled=true` 且包含 input_schema
+
+#### Scenario: 异步 invoke 推送终态
+- **GIVEN** `image_gen` 已启用且 `stream=true`
+- **WHEN** POST invoke body `{ "capability_id":"image_gen", "input":{ "prompt":"sunrise" }, "stream":true }`
+- **THEN** 返回 202 和 `task_id`，SSE 推送 `queued`、至少一个 `progress`、最终 `completed`；失败终态为 `failed` 并含稳定 error code
+
+### Requirement: AIGCCAP-PROTO-DEFAULTS-01 — 内置 key、默认值与记录保留
+系统内置 6 个 key：`chat=true`、`image_gen=true`、`tts=true`、`asr=true`、`vision=true`、`embed=false`；用户可禁用列表仅接受这 6 个 key，调用记录保留 30 天后由 reaper 删除。
+
+#### Scenario: 首次初始化固定默认表
+- **GIVEN** capability 注册表为空且用户首次打开设置页
+- **WHEN** 系统初始化
+- **THEN** 写入 6 个 key 和对应默认值，未知 key 的 enable/disable 返回 404 `capability_not_found`
+
+#### Scenario: 30 天后清理调用记录
+- **GIVEN** 一条记录早于当前时间 30 天，另一条未满 30 天
+- **WHEN** 每日 reaper 执行
+- **THEN** 删除过期记录及去重索引，保留未过期记录，不影响注册表和用户启用集合

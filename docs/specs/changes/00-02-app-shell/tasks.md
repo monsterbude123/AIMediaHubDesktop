@@ -1,3 +1,7 @@
+---
+layer: fact
+---
+
 # 00-02-app-shell — Tasks
 
 > 状态: V10 流水线执行清单（基于 spec.md 核心区域 + E2E 场景）
